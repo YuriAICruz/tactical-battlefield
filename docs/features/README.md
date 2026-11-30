@@ -23,6 +23,7 @@ Rules for every task here:
 | 09 | [Text mode](09-text-mode.md) | none (design only for now) | S |
 | 10 | [Conversation mode](10-conversation-mode.md) | none (design only for now) | M |
 | 11 | [Campaign: sequence of game events](11-campaign.md) | 09, 10 | M |
+| 12 | [Refactor to the Google C++ Style Guide](12-google-style-refactor.md) | none (coordinate P6/P7 with game feature 18) | L |
 
 01 to 04 are independent and can be done in any order. The game project can start its non-DLL work (Lua host, terminal, renderer) in parallel; it needs 08 before it can use the new APIs.
 

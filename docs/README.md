@@ -92,3 +92,4 @@ Link against `Battlefield` (CMake target) – it brings the include path and the
 * [building.md](building.md) – requirements, configure/build/install, other compilers
 * [testing.md](testing.md) – the test DLL, its C API, the runner, how to add tests
 * [unreal-port-notes.md](unreal-port-notes.md) – what changed versus the Unreal module, and known quirks
+* [style/](style) – Google C++ style refactor: rule digest, audits and cross-repo impact (see [feature 12](features/12-google-style-refactor.md))
