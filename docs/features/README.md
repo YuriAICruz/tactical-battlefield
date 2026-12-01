@@ -10,16 +10,18 @@ Rules for every task here:
 
 ## Order and dependencies
 
+Finished features (01 to 08) live in [`finished/`](finished/). Open designs stay in this folder.
+
 | # | Feature | Depends on | Size |
 |---|---------|------------|------|
-| 01 | [Bug fixes that block the game](01-bugfixes.md) | none | S |
-| 02 | [Unit attribute bag](02-unit-attributes.md) | none | S |
-| 03 | [Tile tags](03-tile-tags.md) | none | S |
-| 04 | [Unit turn state (acted/waited)](04-unit-turn-state.md) | none | S |
-| 05 | [Weapon definitions and range bands](05-weapon-definitions.md) | 02 | M |
-| 06 | [Attack resolve hook](06-attack-resolve-hook.md) | 05 | M |
-| 07 | [Custom action registry](07-action-registry.md) | 04, 05 | M |
-| 08 | [Release: tests, docs, install](08-release.md) | all | S |
+| 01 | [Bug fixes that block the game](finished/01-bugfixes.md) | none | S |
+| 02 | [Unit attribute bag](finished/02-unit-attributes.md) | none | S |
+| 03 | [Tile tags](finished/03-tile-tags.md) | none | S |
+| 04 | [Unit turn state (acted/waited)](finished/04-unit-turn-state.md) | none | S |
+| 05 | [Weapon definitions and range bands](finished/05-weapon-definitions.md) | 02 | M |
+| 06 | [Attack resolve hook](finished/06-attack-resolve-hook.md) | 05 | M |
+| 07 | [Custom action registry](finished/07-action-registry.md) | 04, 05 | M |
+| 08 | [Release: tests, docs, install](finished/08-release.md) | all | S |
 | 09 | [Text mode](09-text-mode.md) | none (design only for now) | S |
 | 10 | [Conversation mode](10-conversation-mode.md) | none (design only for now) | M |
 | 11 | [Campaign: sequence of game events](11-campaign.md) | 09, 10 | M |
