@@ -141,7 +141,7 @@ is blocked/occupied/off-board, or creation fails. `SpawnUnit` can also be used o
 ## 10. Known placeholders and quirks (kept from the Unreal module)
 
 These behaviours were transpiled as-is; they are documented rather than silently "fixed" so the DLL matches the
-original game logic. Candidates for a future clean-up (the other quirks of the original were fixed, see `features/01-bugfixes.md`):
+original game logic. Candidates for a future clean-up (the other quirks of the original were fixed, see `features/finished/01-bugfixes.md`):
 
 1. `armor` and `dodge` are stored but not used by any formula.
 2. `ApplyStatus` / `RemoveStatus` check the attacker's **AP** but spend **movement** points.
