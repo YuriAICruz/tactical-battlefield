@@ -9,6 +9,7 @@ add_library(Battlefield SHARED
   Private/Core/Grid.cpp
   Private/Core/GridEntity.cpp
   Private/Core/TeamSystem.cpp
+  Private/Core/TextSequence.cpp
   Private/Core/Troupe.cpp
   Private/Core/StatusEffects/BaseStatusEffect.cpp
   Private/Core/StatusEffects/StatusEffect.cpp

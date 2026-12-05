@@ -8,6 +8,7 @@ add_library(BattlefieldTests SHARED
   Private/Tests/BattlefieldQueryTests.cpp
   Private/Tests/GridTests.cpp
   Private/Tests/TeamTests.cpp
+  Private/Tests/TextSequenceTests.cpp
 )
 
 target_include_directories(BattlefieldTests
