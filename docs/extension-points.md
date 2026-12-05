@@ -134,6 +134,47 @@ Rules: callbacks fire after the state is updated; `Advance`/`Skip` called from i
 `true` and run after the callback returns (an auto-advance client is safe); `AddPage` is only accepted before `Start`;
 the sequence never blocks or waits on a timer, pace is the client's job.
 
+## Conversation mode (`Core/Conversation.h`)
+
+A dialogue between characters is a graph of lines. The DLL runs the graph and records what the player chose; the
+client owns the text, portraits and voice. A line only carries a `speakerId`, a `textId` (both resolved by the client)
+and opaque `params` (mood, portrait...).
+
+```cpp
+FConversation talk;
+talk.OnLineShown = [&](const FConversationLine& line)
+{
+    ui.Draw(lookupSpeaker(line.speakerId), lookupText(line.textId), line.choices.size());
+};
+talk.OnFinished = [&] { ui.Close(); };
+
+FConversationLine hello; hello.id = "hello"; hello.speakerId = "captain"; hello.textId = "cap_hello";
+talk.AddLine(hello);
+FConversationLine offer; offer.id = "offer"; offer.speakerId = "captain"; offer.textId = "cap_offer";
+offer.choices.push_back({ "accept", "answer", "trust", 1 });   // textId, next, attribute, value
+offer.choices.push_back({ "refuse", "" });                      // empty next: ends the conversation
+talk.AddLine(offer);
+FConversationLine answer; answer.id = "answer"; answer.speakerId = "captain"; answer.textId = "cap_thanks";
+talk.AddLine(answer);
+
+talk.Start();           // validates the graph, OnLineShown(hello)
+talk.Advance();         // confirm pressed: OnLineShown(offer)
+talk.Choose(0);         // OnChoiceMade(offer, 0), trust = 1, OnLineShown(answer)
+talk.Advance();         // after the last line: OnFinished
+int32 trust = talk.GetResult().at("trust");
+```
+
+Rules: a line without choices is advanced with `Advance()` (to its `next`, else the following line in list order, else
+the conversation ends); a line with choices waits for `Choose(index)`, and the index refers to the full list (the client
+may hide choices but must pass the original index). `Advance` on a choice line, `Choose` on a plain line or with an index
+out of range return `false` and change nothing. `Start()` returns `false` (and stays `NotStarted`) when the list is empty
+or a `next` (line or choice) names an unknown id; loops are allowed. `AddLine` rejects an empty or duplicate id and is
+only accepted before `Start`. Callbacks fire after the state is updated; `OnChoiceMade` fires before `OnLineShown` or
+`OnFinished` of the target. `Advance`/`Choose`/`Skip` called from inside a callback are queued, return `true` when they
+are valid for the current line, and run after the callback returns (checked again then). `Skip` finishes at once and
+records nothing for the pending line; attributes already chosen stay in `GetResult()`. `Reset` clears state, result
+and queue, and keeps the lines.
+
 ## The rule: hooks must not mutate the battle
 
 | Callback | May mutate the battle? |
@@ -142,6 +183,7 @@ the sequence never blocks or waits on a timer, pace is the client's job.
 | `FActionDef::canUse`, `getTargets` | **No.** They are queries; the DLL may call `canUse` while building a menu. |
 | `FActionDef::execute` | **Yes.** It is the action itself and may call controller methods. It may also register or unregister actions. |
 | `FTextSequence::OnPageShown`, `OnFinished` | Independent of the battle. May call `Advance`/`Skip` (queued until the callback returns). |
+| `FConversation::OnLineShown`, `OnChoiceMade`, `OnFinished` | Independent of the battle. May call `Advance`/`Choose`/`Skip` (queued until the callback returns). |
 | Event callbacks (`OnUnit*`, `OnTurn*`...) | Allowed but discouraged: they run in the middle of the operation that raised them. Prefer queueing the reaction and applying it afterwards. |
 
 ## Lifetime

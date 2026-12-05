@@ -22,6 +22,7 @@ the controller, and the controller is the only place where the pieces are combin
 | `FAttackResult` | `Events/AttackResult.h` | `{damage, hit, critical, userValue}` returned by the client's `FBattleController::OnResolveAttack` hook; also what `PreviewAttack` returns. |
 | `FActionDef` | `Core/Action.h` | Client-defined action: id, name, `apCost`, `endsUnitTurn` and optional `canUse` / `getTargets` / `execute` callbacks. Registered with `FBattleController::RegisterAction`, listed by `FBattleQueries::GetAvailableActions`, run by `PerformAction`. |
 | `FTextSequence` / `FTextPage` | `Core/TextSequence.h` | Text mode: an ordered list of pages (`textId` + opaque `params`) the player advances (`Start`, `Advance`, `Skip`, `Reset`). States `NotStarted`/`Showing`/`Finished`. Standalone: knows nothing about the battle, never stores or renders text. |
+| `FConversation` / `FConversationLine` / `FConversationChoice` | `Core/Conversation.h` | Conversation mode: a dialogue graph of lines (`speakerId`, `textId`, optional `next`, optional choices, opaque `params`). The client drives it with `Advance`/`Choose`/`Skip`; chosen choices record attributes in `GetResult()`. States `NotStarted`/`Showing`/`Finished`. Standalone, never stores or renders text. |
 | `FBattleQueries` | `Core/BattleQueries.h` | Read-only questions about the battle (incl. `GetAttackArea` and `GetAttackableTargetsFrom` for weapon range bands). Obtained from `FBattleController::GetQueryController()`. |
 | `FBattleController` | `Core/BattleController.h` | Mutating operations + all battle-level events. Owns the troupes and team system, borrows the grid. |
 | `FGridMath` | `Math/GridMath.h` | Grid ↔ world coordinate conversion (plain, centred, with offset). |
@@ -54,6 +55,7 @@ All events are `std::function` members that may be left empty.
 | Controller | `OnActionPerformed` | unit, action id (fired by `PerformAction`, after `OnUnitActionPerformed`) |
 | Controller | `OnStatusAdded/Removed/Triggered` | unit, status type |
 | Text sequence | `OnPageShown`, `OnFinished` | page + index / none (fire after the state update; `Advance`/`Skip` called inside are queued) |
+| Conversation | `OnLineShown`, `OnChoiceMade`, `OnFinished` | line / line + choice index / none (fire after the state update; `Advance`/`Choose`/`Skip` called inside are queued) |
 | Unit | `OnDeath`, `OnReceiveDamage`, `OnReceivedHeal`, `OnStatusAdded/Removed/Triggered` | raw unit-level hooks (the controller installs its own on spawn) |
 
 ## DLL boundary
