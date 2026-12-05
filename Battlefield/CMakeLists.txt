@@ -6,6 +6,7 @@ add_library(Battlefield SHARED
   Private/Core/BattleController.cpp
   Private/Core/BattleQueries.cpp
   Private/Core/BattlefieldData.cpp
+  Private/Core/Campaign.cpp
   Private/Core/Conversation.cpp
   Private/Core/Grid.cpp
   Private/Core/GridEntity.cpp
