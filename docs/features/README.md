@@ -22,7 +22,7 @@ Finished features (01 to 08) live in [`finished/`](finished/). Open designs stay
 | 06 | [Attack resolve hook](finished/06-attack-resolve-hook.md) | 05 | M |
 | 07 | [Custom action registry](finished/07-action-registry.md) | 04, 05 | M |
 | 08 | [Release: tests, docs, install](finished/08-release.md) | all | S |
-| 09 | [Text mode](09-text-mode.md) | none (design only for now) | S |
+| 09 | [Text mode](09-text-mode.md) | none (DLL side implemented) | S |
 | 10 | [Conversation mode](10-conversation-mode.md) | none (design only for now) | M |
 | 11 | [Campaign: sequence of game events](11-campaign.md) | 09, 10 | M |
 

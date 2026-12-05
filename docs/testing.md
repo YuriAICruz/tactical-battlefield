@@ -4,7 +4,7 @@
 
 `BattlefieldTests.dll` contains the 166 automation tests of the Unreal module, transpiled from
 `Source/Battlefield/Private/Tests` (the bodies are the originals; only the framework underneath changed), plus the
-12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` and 13 for `features/finished/07-action-registry.md` (243 in total), spread over the suites below.
+12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md` and 10 for `features/09-text-mode.md` (253 in total), spread over the suites below.
 
 | Suite (name prefix) | Source file | Tests | Covers |
 |---|---|---|---|
@@ -13,6 +13,7 @@
 | `Hellmarch.Battlefield.Grid.*` | `GridTests.cpp` | 62 | bounds, tiles, tile tags, grid↔world maths, neighbours, BFS and weighted paths, weighted distance/areas |
 | `Hellmarch.Battlefield.Controller.*` | `BattlefieldControllerTests.cpp` | 54 | spawn (incl. name/attribute/weapon copy), move, attack (incl. range bands, resolve hook, preview, action registry), end turn, death removal, victory |
 | `Hellmarch.Battlefield.Query.*` | `BattlefieldQueryTests.cpp` | 35 | movement area, targets, attack area, available actions, visibility, line of sight, valid actions, winner |
+| `Hellmarch.Battlefield.Text.*` | `TextSequenceTests.cpp` | 10 | text mode: page order and index, params copy, finish once, skip, rejected calls, queued calls from callbacks, reset and second run |
 | `Hellmarch.Battlefield.Flow.*` | `BattlefieldFlowTests.cpp` | 27 | start battle, full turn cycles, an AI-vs-AI simulation, every controller event, unit wait state |
 
 ## Running

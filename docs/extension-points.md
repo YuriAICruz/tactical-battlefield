@@ -108,6 +108,32 @@ spend `apCost` → `OnUnitActionPerformed` and `OnActionPerformed(unit, id)` →
 Client-defined status effects derive from `FBaseStatusEffect` and are handed over with
 `unit->AddStatusEffect(std::make_unique<MyEffect>(unit, typeId))`.
 
+## Text mode (`Core/TextSequence.h`)
+
+A story text (intro, chapter, ending) is a list of pages. The DLL runs the sequence; the client owns the text.
+A page only carries a `textId` (resolved by the client: Lua table, localisation file...) and opaque `params`
+(background, music, pace...).
+
+```cpp
+FTextSequence intro;
+intro.OnPageShown = [&](const FTextPage& page, int32 index)
+{
+    ui.Draw(lookup(page.textId), page.params);   // the reference is valid only during this call
+};
+intro.OnFinished = [&] { ui.Close(); };
+
+FTextPage p; p.textId = "intro_1"; intro.AddPage(p);
+p.textId = "intro_2"; p.params["bg"] = 3; intro.AddPage(p);
+intro.Start();          // OnPageShown(intro_1, 0)
+intro.Advance();        // confirm pressed: OnPageShown(intro_2, 1)
+intro.Skip();           // cancel pressed: OnFinished
+intro.Reset();          // run it again (pages are kept)
+```
+
+Rules: callbacks fire after the state is updated; `Advance`/`Skip` called from inside a callback are queued, return
+`true` and run after the callback returns (an auto-advance client is safe); `AddPage` is only accepted before `Start`;
+the sequence never blocks or waits on a timer, pace is the client's job.
+
 ## The rule: hooks must not mutate the battle
 
 | Callback | May mutate the battle? |
@@ -115,6 +141,7 @@ Client-defined status effects derive from `FBaseStatusEffect` and are handed ove
 | `OnResolveAttack` (and `PreviewAttack`) | **No.** Read-only queries (`GetQueryController()`, unit getters) only. Asserted in debug builds: `SpawnUnit`, `MoveUnit`, `MoveUnitRaw`, `AttackUnitWithWeapon`, `AttackUnitRaw`, `HealUnitRaw`, `WaitUnit`, `PerformAction` and `EndTurn` trip an `assert` while the hook runs. |
 | `FActionDef::canUse`, `getTargets` | **No.** They are queries; the DLL may call `canUse` while building a menu. |
 | `FActionDef::execute` | **Yes.** It is the action itself and may call controller methods. It may also register or unregister actions. |
+| `FTextSequence::OnPageShown`, `OnFinished` | Independent of the battle. May call `Advance`/`Skip` (queued until the callback returns). |
 | Event callbacks (`OnUnit*`, `OnTurn*`...) | Allowed but discouraged: they run in the middle of the operation that raised them. Prefer queueing the reaction and applying it afterwards. |
 
 ## Lifetime
