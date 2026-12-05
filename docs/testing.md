@@ -4,7 +4,7 @@
 
 `BattlefieldTests.dll` contains the 166 automation tests of the Unreal module, transpiled from
 `Source/Battlefield/Private/Tests` (the bodies are the originals; only the framework underneath changed), plus the
-12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md` and 15 for `features/10-conversation-mode.md` (268 in total), spread over the suites below.
+12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` and 26 for `features/11-campaign.md` (294 in total), spread over the suites below.
 
 | Suite (name prefix) | Source file | Tests | Covers |
 |---|---|---|---|
@@ -15,6 +15,7 @@
 | `Hellmarch.Battlefield.Query.*` | `BattlefieldQueryTests.cpp` | 35 | movement area, targets, attack area, available actions, visibility, line of sight, valid actions, winner |
 | `Hellmarch.Battlefield.Text.*` | `TextSequenceTests.cpp` | 10 | text mode: page order and index, params copy, finish once, skip, rejected calls, queued calls from callbacks, reset and second run |
 | `Hellmarch.Battlefield.Conversation.*` | `ConversationTests.cpp` | 15 | conversation mode: list order and explicit jumps, choices and recorded result, ending choice, rejected calls, `AddLine`/`Start` validation incl. graph check, skip, loops, queued calls from callbacks, reset |
+| `Hellmarch.Battlefield.Campaign.*` | `CampaignTests.cpp` | 26 | campaign: the nine-node flow, defeat with and without `onDefeat`, `onVictory` branches, outcome rules per node kind, `AddNode`/`Start` validation, calls before `Start` and after the end, `GotoNode`, callback order and state, queued calls and `Reset` inside callbacks, attribute bag, `Save`/`Restore` round trips and corrupt snapshots, a real `FBattleController` skirmish driving a node |
 | `Hellmarch.Battlefield.Flow.*` | `BattlefieldFlowTests.cpp` | 27 | start battle, full turn cycles, an AI-vs-AI simulation, every controller event, unit wait state |
 
 ## Running

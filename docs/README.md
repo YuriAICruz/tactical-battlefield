@@ -15,7 +15,7 @@ libraries on other platforms) without Unreal installed.
 | Project | Output | What it is |
 |---|---|---|
 | [`Battlefield/`](../Battlefield) | `Battlefield.dll` | The game core: grid, units, teams, battle controller, queries, events. |
-| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 268 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
+| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 294 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
 
 ```
 BattlefieldCpp/
@@ -32,7 +32,7 @@ BattlefieldCpp/
 └─ BattlefieldTests/           PROJECT 2 – the tests DLL
    ├─ Public/BattlefieldTests.h   C API of the DLL
    ├─ Private/Framework/          automation-test shim + exported entry points
-   ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Conversation and Flow tests
+   ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Conversation, Campaign and Flow tests
    └─ Runner/main.cpp             console host for the DLL
 ```
 

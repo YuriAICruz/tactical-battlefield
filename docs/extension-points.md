@@ -175,6 +175,71 @@ are valid for the current line, and run after the callback returns (checked agai
 records nothing for the pending line; attributes already chosen stay in `GetResult()`. `Reset` clears state, result
 and queue, and keeps the lines.
 
+## Campaign (`Core/Campaign.h`)
+
+A campaign is an ordered list of nodes (intro text, skirmish, conversation...). The DLL only sequences them; what a
+node contains (story text, dialogue, map, units) is client data found through `resource`. `FCampaign` knows nothing
+about `FBattleController`: the client forwards the result of each node.
+
+```cpp
+FCampaign campaign;
+campaign.OnNodeEntered = [&](const FCampaignNode& node)
+{
+    switch (node.kind)
+    {
+    case ECampaignNodeKind::Text:         ui.ShowStory(node.resource);   break; // FTextSequence, then CompleteNode(Completed)
+    case ECampaignNodeKind::Conversation: ui.ShowTalk(node.resource);    break; // FConversation, then CompleteNode(Completed)
+    case ECampaignNodeKind::Skirmish:     StartSkirmish(node.resource);  break; // FBattleController
+    case ECampaignNodeKind::Custom:       HandleCustom(node);            break;
+    }
+};
+campaign.OnCampaignFinished = [&] { ui.ShowEnding(); };
+campaign.OnCampaignFailed   = [&](const FCampaignNode& node) { ui.ShowGameOver(node.id); };
+
+FCampaignNode intro; intro.id = "intro"; intro.kind = ECampaignNodeKind::Text; intro.resource = "story/intro";
+campaign.AddNode(intro);
+FCampaignNode map1; map1.id = "map_01"; map1.kind = ECampaignNodeKind::Skirmish; map1.resource = "maps/first_skirmish";
+map1.onDefeat = "retreat";                     // optional route; without it a defeat fails the campaign
+campaign.AddNode(map1);
+// ... more nodes
+campaign.Start();                              // validates routes, OnNodeEntered(intro)
+
+// text node: from FTextSequence::OnFinished       -> campaign.CompleteNode(ECampaignOutcome::Completed);
+// skirmish node: from FBattleController::OnWinnerDeclared
+battle.OnWinnerDeclared = [&](ETeams winner)
+{
+    campaign.CompleteNode(winner == ETeams::Player ? ECampaignOutcome::Victory : ECampaignOutcome::Defeat);
+};
+
+campaign.SetAttribute("gold", 120);            // client flags (route, gold, survivors...)
+FCampaign::FSnapshot save = campaign.Save();   // plain data: the client writes it (Lua table, JSON...)
+campaign.Restore(save);                        // later: re-enters the saved node, OnNodeEntered fires
+```
+
+Next-node rule, in order: `Defeat` with `onDefeat` goes there, without it the campaign is `Failed`; `Completed` or
+`Victory` with `onVictory` goes there; otherwise the next node in list order, and `Finished` after the last one.
+A `Text` or `Conversation` node only accepts `Completed`, a `Skirmish` only `Victory` or `Defeat`, `Custom` accepts
+any outcome; anything else returns `false` and changes nothing. `AddNode` rejects an empty or duplicate id and is only
+accepted before `Start`. `Start()` returns `false` (and stays `NotStarted`) when the list is empty, it was already
+started, or an `onVictory`/`onDefeat` names an unknown id. `GotoNode(id)` jumps while `InNode` without completing the
+node it leaves (no `OnNodeCompleted`, the left node is not marked completed); unknown id returns `false`.
+`CompleteNode`/`GotoNode` before `Start` or after `Finished`/`Failed` return `false`.
+
+Callbacks fire after the state is updated, in this order: `OnNodeCompleted` (the node that ended, already moved on to
+the next one), then `OnNodeEntered` / `OnCampaignFinished` / `OnCampaignFailed`. `CompleteNode`/`GotoNode` called from
+inside a callback return `true` when valid and run after the callback returns (checked again then), so a node with
+nothing to show can complete itself without unbounded recursion. `AddNode`, `Start` and `Restore` called from inside a
+callback return `false`. `Reset()` is allowed anywhere, also inside a callback: it clears the state, the completed ids,
+the attributes and the queue (nodes are kept) and stops the operation that was running. The `FCampaignNode&` passed to a
+callback is valid only during that call.
+
+`Save()` returns the state, the current node id (only while `InNode`), the completed ids in completion order and the
+attributes. `Restore()` replaces all of that and returns `false`, changing nothing, if the current node or a completed
+id is unknown, the snapshot is inconsistent (`InNode` without a node, another state with a node, a state value out of
+range), or the campaign's routes are invalid. A restored `InNode` fires `OnNodeEntered`; restoring `Finished`/`Failed`
+fires nothing. A completed id means `CompleteNode` ended that node with any outcome, so a defeated node is listed too.
+Mid-skirmish saves are out of scope: a restored skirmish node restarts its map.
+
 ## The rule: hooks must not mutate the battle
 
 | Callback | May mutate the battle? |
@@ -184,6 +249,7 @@ and queue, and keeps the lines.
 | `FActionDef::execute` | **Yes.** It is the action itself and may call controller methods. It may also register or unregister actions. |
 | `FTextSequence::OnPageShown`, `OnFinished` | Independent of the battle. May call `Advance`/`Skip` (queued until the callback returns). |
 | `FConversation::OnLineShown`, `OnChoiceMade`, `OnFinished` | Independent of the battle. May call `Advance`/`Choose`/`Skip` (queued until the callback returns). |
+| `FCampaign::OnNodeEntered`, `OnNodeCompleted`, `OnCampaignFinished`, `OnCampaignFailed` | Independent of the battle. May call `CompleteNode`/`GotoNode` (queued until the callback returns) and `Reset`. |
 | Event callbacks (`OnUnit*`, `OnTurn*`...) | Allowed but discouraged: they run in the middle of the operation that raised them. Prefer queueing the reaction and applying it afterwards. |
 
 ## Lifetime

@@ -23,6 +23,7 @@ the controller, and the controller is the only place where the pieces are combin
 | `FActionDef` | `Core/Action.h` | Client-defined action: id, name, `apCost`, `endsUnitTurn` and optional `canUse` / `getTargets` / `execute` callbacks. Registered with `FBattleController::RegisterAction`, listed by `FBattleQueries::GetAvailableActions`, run by `PerformAction`. |
 | `FTextSequence` / `FTextPage` | `Core/TextSequence.h` | Text mode: an ordered list of pages (`textId` + opaque `params`) the player advances (`Start`, `Advance`, `Skip`, `Reset`). States `NotStarted`/`Showing`/`Finished`. Standalone: knows nothing about the battle, never stores or renders text. |
 | `FConversation` / `FConversationLine` / `FConversationChoice` | `Core/Conversation.h` | Conversation mode: a dialogue graph of lines (`speakerId`, `textId`, optional `next`, optional choices, opaque `params`). The client drives it with `Advance`/`Choose`/`Skip`; chosen choices record attributes in `GetResult()`. States `NotStarted`/`Showing`/`Finished`. Standalone, never stores or renders text. |
+| `FCampaign` / `FCampaignNode` | `Core/Campaign.h` | Campaign: an ordered list of nodes (`id`, `kind` Text/Conversation/Skirmish/Custom, client `resource` id, opaque `params`, optional `onVictory`/`onDefeat` routes). The client reports each node's outcome with `CompleteNode`; the DLL applies the next-node rule, tracks completed ids and an attribute bag, and exposes `Save`/`Restore` plain data. States `NotStarted`/`InNode`/`Finished`/`Failed`. Standalone: owns no grid and no battle, never looks inside a node. |
 | `FBattleQueries` | `Core/BattleQueries.h` | Read-only questions about the battle (incl. `GetAttackArea` and `GetAttackableTargetsFrom` for weapon range bands). Obtained from `FBattleController::GetQueryController()`. |
 | `FBattleController` | `Core/BattleController.h` | Mutating operations + all battle-level events. Owns the troupes and team system, borrows the grid. |
 | `FGridMath` | `Math/GridMath.h` | Grid ↔ world coordinate conversion (plain, centred, with offset). |
@@ -56,6 +57,7 @@ All events are `std::function` members that may be left empty.
 | Controller | `OnStatusAdded/Removed/Triggered` | unit, status type |
 | Text sequence | `OnPageShown`, `OnFinished` | page + index / none (fire after the state update; `Advance`/`Skip` called inside are queued) |
 | Conversation | `OnLineShown`, `OnChoiceMade`, `OnFinished` | line / line + choice index / none (fire after the state update; `Advance`/`Choose`/`Skip` called inside are queued) |
+| Campaign | `OnNodeEntered`, `OnNodeCompleted`, `OnCampaignFinished`, `OnCampaignFailed` | node / node + outcome / none / defeated node (fire after the state update; `CompleteNode`/`GotoNode` called inside are queued) |
 | Unit | `OnDeath`, `OnReceiveDamage`, `OnReceivedHeal`, `OnStatusAdded/Removed/Triggered` | raw unit-level hooks (the controller installs its own on spawn) |
 
 ## DLL boundary
