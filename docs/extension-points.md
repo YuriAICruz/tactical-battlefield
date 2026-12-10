@@ -240,6 +240,50 @@ range), or the campaign's routes are invalid. A restored `InNode` fires `OnNodeE
 fires nothing. A completed id means `CompleteNode` ended that node with any outcome, so a defeated node is listed too.
 Mid-skirmish saves are out of scope: a restored skirmish node restarts its map.
 
+## Battle state history (`Core/BattleHistory.h`)
+
+`FBattleHistory` keeps a list of compact battle states so the game can rewind. The client decides when to capture
+(every turn phase, or after every action for a per-move undo) and attaches whatever it keeps outside the DLL (Lua
+state, RNG seed) as an opaque blob. The DLL consumes no randomness, so a rewound battle replays identically if the
+client restores its own RNG from that blob.
+
+```cpp
+FBattleHistory history;                          // FBattleHistory history(50) keeps only the last 50 records
+battle.OnTurnStarted = [&](ETeams) { history.Capture(battle, lua.SaveState()); };
+history.Capture(battle, lua.SaveState());        // the first phase (StartBattle fires no OnTurnStarted)
+
+// Client-defined status effects the unit no longer has are rebuilt by the client:
+battle.OnRestoreStatusEffect = [&](FBaseUnit& unit, uint8 type, uint32 ticks) -> std::unique_ptr<FBaseStatusEffect>
+{
+    return lua.MakeStatus(unit, type);           // must be built for `unit` with that type; ticks are set by the DLL
+};
+battle.OnStateRestored = [&](int32 turn, ETeams team) { ui.ReloadUnits(); };  // re-read unit pointers here
+
+// Player asks to go back to the start of their previous turn:
+std::vector<uint8> luaState;
+if (history.RewindTo(battle, index, &luaState)) // drops every later record
+{
+    lua.LoadState(luaState);
+}
+
+uint64 now = battle.GetStateHash();              // same value a capture would store
+int32 seen = history.FindByHash(now);            // last record with that state, -1 if none
+```
+
+What a record holds: turn, current team, `requireWait`, the next unit id, the tile layer (weights and tags) and for
+every unit its profile (team, name, tag, max health, armor, aim, dodge, base AP/move), attributes, weapons, equipped
+index, health, current AP/move, waited flag, grid position and status effects with their ticks. Not in a record:
+callbacks, registered actions, `OnResolveAttack`. The client blob is stored with the record but is not part of the
+hash.
+
+Restore rules: the record is decoded and checked first; on failure (bad index, grid size mismatch, a client status
+effect that cannot be rebuilt, or a call from inside any controller callback or hook) it returns `false` and nothing
+changes. Units present now and in the record are updated in place, so their pointers stay valid; units spawned after
+the record are destroyed; units missing now are recreated with the same id and wired to the controller events again.
+Built-in `FStatusEffect` objects are rebuilt by the DLL; a client effect is kept when the unit still has an effect
+object of that type, otherwise `OnRestoreStatusEffect` builds it. No per-unit or turn event fires during a restore;
+`OnStateRestored` fires once at the end. `Capture` is allowed anywhere, including inside callbacks.
+
 ## The rule: hooks must not mutate the battle
 
 | Callback | May mutate the battle? |
@@ -250,6 +294,8 @@ Mid-skirmish saves are out of scope: a restored skirmish node restarts its map.
 | `FTextSequence::OnPageShown`, `OnFinished` | Independent of the battle. May call `Advance`/`Skip` (queued until the callback returns). |
 | `FConversation::OnLineShown`, `OnChoiceMade`, `OnFinished` | Independent of the battle. May call `Advance`/`Choose`/`Skip` (queued until the callback returns). |
 | `FCampaign::OnNodeEntered`, `OnNodeCompleted`, `OnCampaignFinished`, `OnCampaignFailed` | Independent of the battle. May call `CompleteNode`/`GotoNode` (queued until the callback returns) and `Reset`. |
+| `OnRestoreStatusEffect` | **No.** It runs while a restore is being checked; it only builds and returns the effect. A restore called from it is refused. |
+| `OnStateRestored` | **Yes.** The restore is finished when it fires. |
 | Event callbacks (`OnUnit*`, `OnTurn*`...) | Allowed but discouraged: they run in the middle of the operation that raised them. Prefer queueing the reaction and applying it afterwards. |
 
 ## Lifetime
@@ -259,3 +305,6 @@ Mid-skirmish saves are out of scope: a restored skirmish node restarts its map.
 * `const FWeaponDef*` from `GetEquippedWeapon()` and `const FActionDef*` from `GetAvailableActions` are only valid
   until the weapon list or the action registry changes.
 * `AddStatusEffect(std::unique_ptr<...>)` transfers ownership to the unit; a rejected effect is destroyed.
+* `FBattleHistory::Restore` destroys units spawned after the record: `FBaseUnit*` the client holds for them dangle
+  afterwards. Re-read the unit list in `OnStateRestored`. A record only restores through the history that captured it
+  (its bytes point into that history's pool).

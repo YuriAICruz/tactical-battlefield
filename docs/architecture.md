@@ -24,8 +24,10 @@ the controller, and the controller is the only place where the pieces are combin
 | `FTextSequence` / `FTextPage` | `Core/TextSequence.h` | Text mode: an ordered list of pages (`textId` + opaque `params`) the player advances (`Start`, `Advance`, `Skip`, `Reset`). States `NotStarted`/`Showing`/`Finished`. Standalone: knows nothing about the battle, never stores or renders text. |
 | `FConversation` / `FConversationLine` / `FConversationChoice` | `Core/Conversation.h` | Conversation mode: a dialogue graph of lines (`speakerId`, `textId`, optional `next`, optional choices, opaque `params`). The client drives it with `Advance`/`Choose`/`Skip`; chosen choices record attributes in `GetResult()`. States `NotStarted`/`Showing`/`Finished`. Standalone, never stores or renders text. |
 | `FCampaign` / `FCampaignNode` | `Core/Campaign.h` | Campaign: an ordered list of nodes (`id`, `kind` Text/Conversation/Skirmish/Custom, client `resource` id, opaque `params`, optional `onVictory`/`onDefeat` routes). The client reports each node's outcome with `CompleteNode`; the DLL applies the next-node rule, tracks completed ids and an attribute bag, and exposes `Save`/`Restore` plain data. States `NotStarted`/`InNode`/`Finished`/`Failed`. Standalone: owns no grid and no battle, never looks inside a node. |
+| `FBattleHistory` / `FBattleStateRecord` | `Core/BattleHistory.h` | State history for rewind: `Capture` packs the controller's state into a compact record (a few hundred bytes for 20 units) plus a 64-bit hash; `Restore`/`RewindTo` put it back. Data that rarely changes (unit profiles, attribute maps, weapon lists, tile layer, client blobs) lives once in a de-duplicated, reference-counted pool. Owns no battle. See [features/12-battle-state-history.md](features/12-battle-state-history.md). |
+| `FBattleStateCodec` | `Private/Core/BattleStateCodec.h` (internal) | Canonical varint encoding of a battle state, its FNV-1a 64 hash, and validate-then-apply restore. Friend of the controller, units, status effects, team system, troupes and grid, so the public classes have no extra setters. |
 | `FBattleQueries` | `Core/BattleQueries.h` | Read-only questions about the battle (incl. `GetAttackArea` and `GetAttackableTargetsFrom` for weapon range bands). Obtained from `FBattleController::GetQueryController()`. |
-| `FBattleController` | `Core/BattleController.h` | Mutating operations + all battle-level events. Owns the troupes and team system, borrows the grid. |
+| `FBattleController` | `Core/BattleController.h` | Mutating operations + all battle-level events. Owns the troupes and team system, borrows the grid. `GetStateHash()` gives the 64-bit identity of the current battle state. Client callbacks run inside a depth counter, so a state restore is refused while one runs. |
 | `FGridMath` | `Math/GridMath.h` | Grid ↔ world coordinate conversion (plain, centred, with offset). |
 | `FBattlefieldLog` | `Platform/BattlefieldLog.h` | Optional log sink replacing `UE_LOG`. |
 
@@ -55,6 +57,8 @@ All events are `std::function` members that may be left empty.
 | Controller | `OnUnitDied`, `OnUnitActionPerformed`, `OnUnitWaited` | unit |
 | Controller | `OnActionPerformed` | unit, action id (fired by `PerformAction`, after `OnUnitActionPerformed`) |
 | Controller | `OnStatusAdded/Removed/Triggered` | unit, status type |
+| Controller | `OnStateRestored` | turn, team (fired once after `FBattleHistory::Restore`; no per-unit event fires during a restore) |
+| Controller | `OnRestoreStatusEffect` (factory hook) | unit, status type, ticks → a new client status effect (only for client types the unit no longer has) |
 | Text sequence | `OnPageShown`, `OnFinished` | page + index / none (fire after the state update; `Advance`/`Skip` called inside are queued) |
 | Conversation | `OnLineShown`, `OnChoiceMade`, `OnFinished` | line / line + choice index / none (fire after the state update; `Advance`/`Choose`/`Skip` called inside are queued) |
 | Campaign | `OnNodeEntered`, `OnNodeCompleted`, `OnCampaignFinished`, `OnCampaignFailed` | node / node + outcome / none / defeated node (fire after the state update; `CompleteNode`/`GotoNode` called inside are queued) |

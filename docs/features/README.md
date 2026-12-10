@@ -25,7 +25,7 @@ Finished features (01 to 08) live in [`finished/`](finished/). Open designs stay
 | 09 | [Text mode](09-text-mode.md) | none (DLL side implemented) | S |
 | 10 | [Conversation mode](10-conversation-mode.md) | none (DLL side implemented) | M |
 | 11 | [Campaign: sequence of game events](11-campaign.md) | 09, 10 (DLL side implemented) | M |
-| 12 | [Battle state history (rewind)](12-battle-state-history.md) | none | M |
+| 12 | [Battle state history (rewind)](12-battle-state-history.md) | none (DLL side implemented) | M |
 
 01 to 04 are independent and can be done in any order. The game project can start its non-DLL work (Lua host, terminal, renderer) in parallel; it needs 08 before it can use the new APIs.
 

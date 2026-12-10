@@ -1,6 +1,6 @@
 # 12 Battle state history: compact per-turn state records for rewind
 
-Status: **open**. Depends on nothing new (uses `FBattleController`, `FGrid`, `FBaseUnit`, `FTeamSystem` as they are).
+Status: **implemented** (DLL side). Only the game-side task below is open. Depends on nothing new (uses `FBattleController`, `FGrid`, `FBaseUnit`, `FTeamSystem` as they are).
 
 The client wants a list of battle states, one per turn (or per action), so the player can **rewind** to an earlier point. Each entry must be small: a full copy of every unit (names, weapon lists, attribute maps as strings) every turn wastes memory, and almost none of it changes between turns.
 
@@ -39,7 +39,7 @@ Not in a record: callbacks, the action registry and `OnResolveAttack` (client co
 Rules for the encoding:
 - **Canonical**: units sorted by id, maps sorted by key, no padding. The same state always gives the same bytes, so the same hash.
 - **Varints**: small numbers (HP 17, AP 3, x 12) take one byte; full `int32` range still works.
-- **Hash**: FNV-1a 64 over the record bytes, with the referenced pool blobs folded in by their own hash, so two records with the same hash describe the same full state. No new dependency.
+- **Hash**: FNV-1a 64 over the record bytes, with the referenced pool blobs folded in by their own hash, so two records with the same hash describe the same full state. The client blob is not hashed, so the hash is the battle's alone and equals `FBattleController::GetStateHash()`. No new dependency.
 
 Rough size, 20 units, one status effect on average: header ~6 bytes, ~12 bytes per unit, so **about 250 bytes per record** plus 8 for the hash. 200 turn phases ≈ 50 KB. The pool adds one copy of each distinct profile, attribute map and weapon list. Attributes that change every turn (XP) cost one new attribute blob per change, still far less than a full copy.
 
@@ -59,8 +59,8 @@ class BATTLEFIELD_API FBattleHistory
 public:
     explicit FBattleHistory(int32 maxRecords = 0);   // 0 = unlimited; over the cap the oldest record is dropped
 
-    // Packs the controller's current state. Returns the new record index, -1 on failure
-    // (no grid, or called from inside a controller callback).
+    // Packs the controller's current state. Returns the new record index, -1 when the controller has no grid.
+    // Allowed inside callbacks (it only reads).
     int32 Capture(const FBattleController& controller, const std::vector<uint8>& clientData = {});
 
     // Puts the controller back in record `index`. Validates the whole record before changing anything:
@@ -75,8 +75,9 @@ public:
 
     int32 GetCount() const;
     const FBattleStateRecord& GetRecord(int32 index) const;
-    int32 FindByHash(uint64 hash) const;             // last record with that hash (bytes compared), -1 if none
+    int32 FindByHash(uint64 hash) const;             // last record with that hash, -1 if none
     size_t GetMemoryUsage() const;                   // records + pool, in bytes
+    int32 GetPoolBlobCount() const;                  // distinct blobs in the pool
 };
 
 // Added to FBattleController
@@ -137,10 +138,10 @@ FBattleStateCodec ..> FBattleController : friend access
 - **Validate, then apply.** The record is decoded into a temporary state and checked first (grid size, every status type rebuildable, pool references valid). Only then is the controller changed, so a failed restore changes nothing.
 - **Units kept in place.** A unit present now and in the record is updated in place, so the client's `FBaseUnit*` stays valid.
 - **Units spawned after the record** are destroyed (removed from grid, troupe and team system). Pointers to them become invalid; `OnStateRestored` is the client's signal to re-read its unit list.
-- **Units destroyed after the record** (`FTroupe::DestroyActor`) are recreated from their pool profile **with the same id**. Dead units are not destroyed by the battle, so this only happens when the client destroys units itself.
+- **Units destroyed after the record** (`FTroupe::DestroyActor`) are recreated from their pool profile **with the same id**. Dead units are not destroyed by the battle, so this happens when a new `StartBattle` cleared the old units (or a client destroyed units itself).
 - **Status effects** are rebuilt with their `ticks`: built-in types by the DLL, client types through `OnRestoreStatusEffect` (required for any type the DLL cannot build).
 - **Events**: no per-unit events (`OnUnitMoved`, `OnUnitDamaged`, `OnStatusAdded`...) fire during a restore; `OnStateRestored(turn, team)` fires once after it.
-- **Not from callbacks**: `Capture` and `Restore` return `-1` / `false` when called from inside a controller callback or hook (same guard as `OnResolveAttack`).
+- **Not from callbacks**: `Restore` returns `false` when called from inside any controller callback or hook (events, `OnResolveAttack`, action `canUse`/`execute`, `OnRestoreStatusEffect`). `Capture` only reads, so it is allowed anywhere, which is what makes capturing in `OnTurnStarted` work.
 - **Turn and winner**: turn number, current team and `requireWait` are restored; winner state follows from the restored units.
 
 ## Runtime sequence (turn-by-turn history and rewind)
@@ -181,12 +182,12 @@ note right : records 1 and 2 dropped
 The rewind UI and its limits (how many rewinds, only on the player phase...), saving the history to disk (the client may serialise the records; `bytes` and pool blobs are plain data), the Lua state format inside the client blob, replays and networking. Saving a battle in the middle of a campaign skirmish is not required here, but this task makes it possible later.
 
 ## Tasks
-- [ ] `Private/Core/BattleStateCodec.h/.cpp`: canonical varint encoding of the header and unit entries, decode into a temporary state, apply; `friend` access in `FBattleController`, `FBaseUnit`, `FBaseStatusEffect` (ticks), `FTeamSystem`, `FTroupe` (spawn with a given id) and `FGrid` (tile layer).
-- [ ] State pool: blobs de-duplicated by content hash, reference counted so `Truncate` / record cap release unused blobs.
-- [ ] `Public/Core/BattleHistory.h` and `Private/Core/BattleHistory.cpp`: `FBattleStateRecord`, `FBattleHistory` as sketched, added to the `Battlefield` target.
-- [ ] FNV-1a 64 hashing of records with referenced blobs folded in; `FBattleController::GetStateHash()`.
-- [ ] Restore rules above: validate-then-apply, units kept in place / destroyed / recreated with the same id, status rebuild with `OnRestoreStatusEffect`, `OnStateRestored`, callback guard.
-- [ ] Tests in `BattlefieldTests/Private/Tests/BattleHistoryTests.cpp` (add the file to `BattlefieldTests/CMakeLists.txt`):
+- [x] `Private/Core/BattleStateCodec.h/.cpp`: canonical varint encoding of the header and unit entries, decode into a temporary state, apply; `friend` access in `FBattleController`, `FBaseUnit`, `FBaseStatusEffect` (ticks), `FTeamSystem`, `FTroupe` (spawn with a given id) and `FGrid` (tile layer).
+- [x] State pool: blobs de-duplicated by content hash, reference counted so `Truncate` / record cap release unused blobs.
+- [x] `Public/Core/BattleHistory.h` and `Private/Core/BattleHistory.cpp`: `FBattleStateRecord`, `FBattleHistory` as sketched, added to the `Battlefield` target.
+- [x] FNV-1a 64 hashing of records with referenced blobs folded in; `FBattleController::GetStateHash()`.
+- [x] Restore rules above: validate-then-apply, units kept in place / destroyed / recreated with the same id, status rebuild with `OnRestoreStatusEffect`, `OnStateRestored`, callback guard.
+- [x] Tests in `BattlefieldTests/Private/Tests/BattleHistoryTests.cpp` (add the file to `BattlefieldTests/CMakeLists.txt`):
   - capture → change → restore gives the same `GetStateHash()` as at capture time, and every unit field (position, HP, AP, move, waited, equipped weapon, attributes, weapons, statuses with ticks) matches;
   - the same state captured twice gives the same hash and the same bytes (canonical encoding); any single field change gives a different hash;
   - `RewindTo` drops later records; `Truncate` and the record cap release pool blobs (`GetMemoryUsage` goes down);
@@ -198,8 +199,21 @@ The rewind UI and its limits (how many rewinds, only on the player phase...), sa
   - client blob round trip;
   - no per-unit events during restore, `OnStateRestored` fires once;
   - integration: play three turns, rewind to turn 1, replay the same moves, the hash matches the original turn 3 record.
-- [ ] Docs: `FBattleHistory` and the new events in `architecture.md`, a rewind section in `extension-points.md` (capture in `OnTurnStarted`, client blob, `OnRestoreStatusEffect`), the new suite and test count in `testing.md`, the test count in `README.md`, this file moved to `finished/` when done.
+- [x] Docs: `FBattleHistory` and the new events in `architecture.md`, a rewind section in `extension-points.md` (capture in `OnTurnStarted`, client blob, `OnRestoreStatusEffect`), the new suite and test count in `testing.md`, the test count in `README.md`, this file moved to `finished/` once the game side is done.
 - [ ] Game side (separate task in `BattlefieldGame/docs/features`): capture in `OnTurnStarted`, Lua state and RNG into the client blob, rewind UI.
+
+## Implementation notes
+- Record layout (all varints, signed values zig-zag): `version turn team requireWait nextId tiles(ref) hasClient [client(ref)] unitCount`, then per unit `id profile(ref) attributes(ref) weapons(ref) flags [x y] health ap move equipped statusCount {slot<<1|builtin type ticks}`. Units are written per troupe (Player, Enemy, Neutral) in troupe order, so a restore puts back the same iteration order too. The layout is documented in `Private/Core/BattleStateCodec.h`.
+- Refs are pool indexes (varints, so one byte for the first 128 blobs). The hash folds in each blob's content hash instead of the index, so it does not depend on the pool.
+- Measured: a 20-unit record with 10 status effects is under 300 bytes (`RecordSizeBudgetTest`); 101 captures where only HP changes add no pool blob (`PoolDeduplicatesUnchangedDataTest`).
+- The pool is reference counted per use; `Truncate`, `RewindTo` and the record cap walk the dropped record's refs and free blobs that reach zero. Freed slots are reused.
+- A dead unit keeps its last grid position (the grid does that too) but is not on its tile; both facts are recorded (`hasPosition`, `onTile`) and restored.
+- A unit whose id exists but whose team differs from the record is treated as missing: it is destroyed and recreated.
+- Built-in effects are recognised by their dynamic type (`typeid == FStatusEffect`). A client effect still present on a kept unit is kept as the same object (no factory call); otherwise `OnRestoreStatusEffect` must return an effect built for that unit with that type, or the restore fails before anything changes. Factories run during the check phase.
+- The controller now routes every client callback through `Notify`, which counts callback depth; `Restore` is refused while the depth is above zero. Per-unit hooks moved into `InstallUnitHooks`, which the restore also calls for recreated units.
+- `FindByHash` compares hashes only (a 64-bit collision between two different states is not guarded against).
+- Added `GetPoolBlobCount()` (not in the sketch) for clients and tests.
+- 16 tests in the `Hellmarch.Battlefield.History.*` suite.
 
 ## Done when
 A client can capture the battle every turn for a few hundred bytes per record, rewind to any of them with one call, get back exactly the state it captured (same hash), and the DLL still knows nothing about what units, weapons or statuses mean.
