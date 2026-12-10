@@ -4,6 +4,7 @@ add_library(BattlefieldTests SHARED
   Private/Framework/TestExports.cpp
   Private/Tests/ActorTests.cpp
   Private/Tests/BattlefieldControllerTests.cpp
+  Private/Tests/BattleHistoryTests.cpp
   Private/Tests/BattlefieldFlowTests.cpp
   Private/Tests/BattlefieldQueryTests.cpp
   Private/Tests/CampaignTests.cpp

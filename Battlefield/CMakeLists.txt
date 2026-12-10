@@ -4,6 +4,8 @@ add_library(Battlefield SHARED
   Private/Platform/BattlefieldLog.cpp
   Private/Core/BaseUnit.cpp
   Private/Core/BattleController.cpp
+  Private/Core/BattleHistory.cpp
+  Private/Core/BattleStateCodec.cpp
   Private/Core/BattleQueries.cpp
   Private/Core/BattlefieldData.cpp
   Private/Core/Campaign.cpp
