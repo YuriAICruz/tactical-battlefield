@@ -14,8 +14,12 @@ static constexpr uint8 MAX_EFFECTS_PER_UNIT = 8;
 
 class FTeamSystem;
 
+class FBattleStateCodec;
+
 class BATTLEFIELD_API FBaseUnit : public FGridEntity
 {
+	friend class FBattleStateCodec; // state history: packs and restores private state
+
 public:
 	struct FTurnResources
 	{

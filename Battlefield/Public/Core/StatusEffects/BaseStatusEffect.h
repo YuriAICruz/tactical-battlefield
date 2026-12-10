@@ -3,8 +3,12 @@
 
 class FBaseUnit;
 
+class FBattleStateCodec;
+
 class BATTLEFIELD_API FBaseStatusEffect
 {
+	friend class FBattleStateCodec; // state history: packs and restores private state
+
 public:	
 	FBaseStatusEffect(FBaseUnit* target) : mpUnit(target) {  }
 	virtual ~FBaseStatusEffect() = default;

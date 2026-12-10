@@ -1,6 +1,7 @@
 #include "Core/BattleController.h"
 #include <cassert>
 #include "Core/TeamSystemHelper.h"
+#include "Core/BattleStateCodec.h"
 #include "Enums/Teams.h"
 #include "Platform/BattlefieldLog.h"
 
@@ -53,49 +54,8 @@ FBaseUnit* FBattleController::SpawnUnit(ETeams team, const FBaseUnit::FCombatSta
 		BF_LOG(Error, "FBattleController/SpawnUnit: failed to move actor");
 		return nullptr;
 	}
-	if (OnUnitSpawned)
-	{
-		OnUnitSpawned(unit, position);
-	}
-	unit->OnDeath = [this](const FBaseUnit* target)
-	{
-		UnitDied(target);
-	};
-	unit->OnReceiveDamage = [this](const FBaseUnit* target, int32 damage)
-	{
-		if (OnUnitDamaged)
-		{
-			OnUnitDamaged({target, damage});
-		}
-	};
-	unit->OnReceivedHeal = [this](const FBaseUnit* target, int32 value)
-	{
-		if (OnUnitHealed)
-		{
-			OnUnitHealed({target, value});
-		}
-	};
-	unit->OnStatusAdded = [this](const FBaseUnit* target, uint8 effect)
-	{
-		if (OnStatusAdded)
-		{
-			OnStatusAdded(target, effect);
-		}
-	};
-	unit->OnStatusRemoved = [this](const FBaseUnit* target, uint8 effect)
-	{
-		if (OnStatusRemoved)
-		{
-			OnStatusRemoved(target, effect);
-		}
-	};
-	unit->OnStatusTriggered = [this](const FBaseUnit* target, uint8 effect)
-	{
-		if (OnStatusTriggered)
-		{
-			OnStatusTriggered(target, effect);
-		}
-	};
+	Notify(OnUnitSpawned, unit, position);
+	InstallUnitHooks(unit);
 
 	return unit;
 }
@@ -117,10 +77,7 @@ bool FBattleController::MoveUnit(FBaseUnit* unit, FGrid::FGridCoordinate destina
 	if (mpGrid->MoveUnitToTile(destination, unit))
 	{
 		unit->SpendMovementPoints(cost);
-		if (OnUnitMoved)
-		{
-			OnUnitMoved({unit, from, destination});
-		}
+		Notify(OnUnitMoved, FBattleMoveEvent{unit, from, destination});
 		return true;
 	}
 
@@ -143,10 +100,7 @@ bool FBattleController::MoveUnitRaw(FBaseUnit* unit, FGrid::FGridCoordinate dest
 	if (mpGrid->MoveUnitToTile(destination, unit))
 	{
 		unit->SpendMovementPoints(cost);
-		if (OnUnitMoved)
-		{
-			OnUnitMoved({unit, from, destination});
-		}
+		Notify(OnUnitMoved, FBattleMoveEvent{unit, from, destination});
 		return true;
 	}
 
@@ -194,10 +148,7 @@ bool FBattleController::AttackUnitWithWeapon(FBaseUnit* attacker, FBaseUnit* tar
 	target->ReceiveDamage(damage);
 	attacker->SpendActionPoints(cost);
 
-	if (OnUnitDidAttacked)
-	{
-		OnUnitDidAttacked({attacker, target, damage, result.hit, result.critical, result.userValue});
-	}
+	Notify(OnUnitDidAttacked, FBattleAttackEvent{attacker, target, damage, result.hit, result.critical, result.userValue});
 	return true;
 }
 
@@ -214,6 +165,7 @@ FAttackResult FBattleController::ResolveAttack(FBaseUnit* attacker, FBaseUnit* t
 
 	assert(!mResolvingAttack && "OnResolveAttack must not trigger another attack resolution");
 	mResolvingAttack = true;
+	FCallbackScope scope(mCallbackDepth);
 	const FAttackResult result = OnResolveAttack(*attacker, *target, weapon);
 	mResolvingAttack = false;
 	return result;
@@ -267,10 +219,7 @@ bool FBattleController::AttackUnitRaw(FBaseUnit* healer, FBaseUnit* target, int3
 	target->ReceiveDamage(damage);
 	healer->SpendActionPoints(cost);
 
-	if (OnUnitDidAttacked)
-	{
-		OnUnitDidAttacked({healer, target, damage});
-	}
+	Notify(OnUnitDidAttacked, FBattleAttackEvent{healer, target, damage});
 	return true;
 }
 
@@ -305,10 +254,7 @@ bool FBattleController::HealUnitRaw(FBaseUnit* attacker, FBaseUnit* target, int3
 	target->ReceiveHeal(value);
 	attacker->SpendActionPoints(cost);
 
-	if (OnUnitDidHealed)
-	{
-		OnUnitDidHealed({attacker, target, value});
-	}
+	Notify(OnUnitDidHealed, FBattleHealEvent{attacker, target, value});
 	return true;
 }
 
@@ -414,27 +360,24 @@ bool FBattleController::PerformAction(FBaseUnit* unit, const FName& actionId, FG
 	{
 		return false;
 	}
-	if (action.canUse && !action.canUse(*unit))
 	{
-		return false;
-	}
-	if (action.execute && !action.execute(*unit, target))
-	{
-		return false;
+		FCallbackScope scope(mCallbackDepth);
+		if (action.canUse && !action.canUse(*unit))
+		{
+			return false;
+		}
+		if (action.execute && !action.execute(*unit, target))
+		{
+			return false;
+		}
 	}
 
 	if (action.apCost > 0)
 	{
 		unit->SpendActionPoints(action.apCost);
 	}
-	if (OnUnitActionPerformed)
-	{
-		OnUnitActionPerformed(unit);
-	}
-	if (OnActionPerformed)
-	{
-		OnActionPerformed(unit, action.id);
-	}
+	Notify(OnUnitActionPerformed, unit);
+	Notify(OnActionPerformed, unit, action.id);
 	if (action.endsUnitTurn)
 	{
 		WaitUnit(unit);
@@ -464,10 +407,7 @@ bool FBattleController::DoUnitAction(FBaseUnit* unit) const
 	}
 	unit->DoAction();
 	unit->SpendActionPoints(cost);
-	if (OnUnitActionPerformed)
-	{
-		OnUnitActionPerformed(unit);
-	}
+	Notify(OnUnitActionPerformed, unit);
 	return true;
 }
 
@@ -485,10 +425,7 @@ bool FBattleController::WaitUnit(FBaseUnit* unit) const
 	}
 
 	unit->Wait();
-	if (OnUnitWaited)
-	{
-		OnUnitWaited(unit);
-	}
+	Notify(OnUnitWaited, unit);
 	return true;
 }
 
@@ -522,27 +459,56 @@ bool FBattleController::StartBattle(const FBattleStartData& data)
 		}
 	}
 
-	if (OnBattleStarted)
-	{
-		OnBattleStarted(data);
-	}
+	Notify(OnBattleStarted, data);
 	return true;
 }
 
 void FBattleController::EndTurn()
 {
 	assert(!mResolvingAttack && "mutating the battle from OnResolveAttack");
-	if (OnTurnEnded)
-	{
-		OnTurnEnded(mTeamSystem.GetCurrentTeam());
-	}
+	Notify(OnTurnEnded, mTeamSystem.GetCurrentTeam());
 
 	mTeamSystem.EndTurn();
 	mTurnCount++;
-	if (OnTurnStarted)
+	Notify(OnTurnStarted, mTeamSystem.GetCurrentTeam());
+}
+
+void FBattleController::InstallUnitHooks(FBaseUnit* unit)
+{
+	unit->OnDeath = [this](const FBaseUnit* target)
 	{
-		OnTurnStarted(mTeamSystem.GetCurrentTeam());
+		UnitDied(target);
+	};
+	unit->OnReceiveDamage = [this](const FBaseUnit* target, int32 damage)
+	{
+		Notify(OnUnitDamaged, FBattleDamageEvent{target, damage});
+	};
+	unit->OnReceivedHeal = [this](const FBaseUnit* target, int32 value)
+	{
+		Notify(OnUnitHealed, FBattleHealedEvent{target, value});
+	};
+	unit->OnStatusAdded = [this](const FBaseUnit* target, uint8 effect)
+	{
+		Notify(OnStatusAdded, target, effect);
+	};
+	unit->OnStatusRemoved = [this](const FBaseUnit* target, uint8 effect)
+	{
+		Notify(OnStatusRemoved, target, effect);
+	};
+	unit->OnStatusTriggered = [this](const FBaseUnit* target, uint8 effect)
+	{
+		Notify(OnStatusTriggered, target, effect);
+	};
+
+}
+
+uint64 FBattleController::GetStateHash() const
+{
+	if (!mpGrid)
+	{
+		return 0;
 	}
+	return FBattleStateCodec::Encode(*this, nullptr, {}, nullptr);
 }
 
 const FGrid* FBattleController::GetGrid() const
@@ -553,19 +519,10 @@ const FGrid* FBattleController::GetGrid() const
 void FBattleController::UnitDied(const FBaseUnit* target) const
 {
 	mpGrid->RemoveUnitFromTile(target);
-	if (OnUnitDied)
-	{
-		OnUnitDied(target);
-	}
+	Notify(OnUnitDied, target);
 	if (mQueries.HasWinner())
 	{
-		if (OnWinnerDeclared)
-		{
-			OnWinnerDeclared(mQueries.GetWinner());
-		}
-		if (OnBattleEnded)
-		{
-			OnBattleEnded(mQueries.GetWinner());
-		}
+		Notify(OnWinnerDeclared, mQueries.GetWinner());
+		Notify(OnBattleEnded, mQueries.GetWinner());
 	}
 }
