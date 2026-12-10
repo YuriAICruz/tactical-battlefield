@@ -213,7 +213,7 @@ The rewind UI and its limits (how many rewinds, only on the player phase...), sa
 - The controller now routes every client callback through `Notify`, which counts callback depth; `Restore` is refused while the depth is above zero. Per-unit hooks moved into `InstallUnitHooks`, which the restore also calls for recreated units.
 - `FindByHash` compares hashes only (a 64-bit collision between two different states is not guarded against).
 - Added `GetPoolBlobCount()` (not in the sketch) for clients and tests.
-- 16 tests in the `Hellmarch.Battlefield.History.*` suite.
+- 19 tests in the `Hellmarch.Battlefield.History.*` suite, including three turn-determinism tests: replaying the same record with the same actions (10 times, from a Player-phase and an Enemy-phase record, and in fresh controllers) always gives the same result hash and event sequence.
 
 ## Done when
 A client can capture the battle every turn for a few hundred bytes per record, rewind to any of them with one call, get back exactly the state it captured (same hash), and the DLL still knows nothing about what units, weapons or statuses mean.
