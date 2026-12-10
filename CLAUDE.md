@@ -13,7 +13,7 @@ Workflows are written in PlantUML; render them with any PlantUML viewer.
 ### Rules for all work
 - Before starting, create a new branch from the current branch.
 - Always split commits by type: `test`, `feature`, `cpp`, `lua`, `cmake` (one commit per type, never mixed).
-- Confirm with the user before every commit (show the planned commits and files first).
+- **Never commit without the user's explicit consent.** Before any commit, show the planned commits (type, message, files) and wait for a clear "yes" in chat. A yes covers only the commits shown: a changed plan or a later commit needs a new yes. Passing tests, a finished task or an earlier approval is not consent. The same goes for amend, rebase, merge, cherry-pick and push.
 - Do NOT create a PR. At the end of the task, send the PR description in the final message.
 - Prefer PlantUML for workflows, flows, architecture and sequences in docs and reports; use plain text only when a diagram adds nothing.
 - Update docs along with the commit changes.
@@ -64,7 +64,7 @@ W --> L
 W --> M
 note bottom of W
   Each change goes into exactly one commit.
-  Confirm with the user before each commit.
+  Never commit without the user's explicit yes.
 end note
 @enduml
 ```
