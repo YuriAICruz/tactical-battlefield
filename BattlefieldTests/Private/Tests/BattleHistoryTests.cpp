@@ -633,3 +633,231 @@ bool ReplayAfterRewindMatchesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("controller agrees"), controller.GetStateHash(), originalLast);
 	return true;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Turn replay determinism: the same record, played with the same actions, must give the same turn result every time.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+	// Everything observable a turn produces: one entry per event, in order.
+	struct FTurnLog
+	{
+		std::vector<int64> events;
+
+		bool operator==(const FTurnLog& other) const { return events == other.events; }
+	};
+
+	// Wires a deterministic attack hook (damage = weapon damage + attacker STR, crit on even target HP) and logs
+	// attacks, damage, deaths, status ticks, turn starts and the winner.
+	void WireTurnLogging(FBattleController& controller, FTurnLog& log)
+	{
+		controller.OnResolveAttack = [](FBaseUnit& attacker, FBaseUnit& target, const FWeaponDef& weapon)
+		{
+			FAttackResult result;
+			result.damage = weapon.baseDamage + attacker.GetAttribute("STR");
+			result.critical = target.GetHealth() % 2 == 0;
+			result.hit = true;
+			return result;
+		};
+		controller.OnUnitDidAttacked = [&log](const FBattleAttackEvent& e)
+		{
+			log.events.insert(log.events.end(),
+			                  {1, e.Attacker->GetUnitId(), e.Target->GetUnitId(), e.Damage, e.Critical ? 1 : 0});
+		};
+		controller.OnUnitDamaged = [&log](const FBattleDamageEvent& e)
+		{
+			log.events.insert(log.events.end(), {2, e.Target->GetUnitId(), e.Target->GetHealth()});
+		};
+		controller.OnUnitDied = [&log](const FBaseUnit* unit) { log.events.insert(log.events.end(), {3, unit->GetUnitId()}); };
+		controller.OnStatusTriggered = [&log](const FBaseUnit* unit, uint8 type)
+		{
+			log.events.insert(log.events.end(), {4, unit->GetUnitId(), type});
+		};
+		controller.OnTurnStarted = [&log](ETeams team) { log.events.insert(log.events.end(), {5, static_cast<int64>(team)}); };
+		controller.OnWinnerDeclared = [&log](ETeams team) { log.events.insert(log.events.end(), {6, static_cast<int64>(team)}); };
+	}
+
+	// Scripted player and enemy actions. Units are looked up by name every time, so the script works on any
+	// controller holding the battle (including one where the units were recreated by a restore).
+	void PlayPhases(FBattleController& controller, int32 phases)
+	{
+		auto act = [&](const FName& name, int32 weapon, FGrid::FGridCoordinate step, const FName& targetName)
+		{
+			FBaseUnit* unit = FindByName(controller, name);
+			FBaseUnit* target = FindByName(controller, targetName);
+			if (!unit)
+			{
+				return;
+			}
+			unit->EquipWeapon(weapon);
+			controller.MoveUnit(unit, step);
+			if (target)
+			{
+				controller.AttackUnitWithWeapon(unit, target);
+			}
+			controller.WaitUnit(unit);
+		};
+
+		for (int32 phase = 0; phase < phases; ++phase)
+		{
+			switch (controller.GetQueryController()->GetCurrentTeam())
+			{
+			case ETeams::Player: // alm closes in with the sword, celica shoots with the bow
+				act("alm", 0, {5, 1}, "brigand");
+				act("celica", 1, {3, 2}, "archer");
+				break;
+			case ETeams::Enemy: // the brigand hits back, the archer (stunned) cannot act
+				act("brigand", 0, {6, 1}, "alm");
+				act("archer", 1, {6, 2}, "celica");
+				break;
+			default: // Neutral: no units
+				break;
+			}
+			controller.EndTurn();
+		}
+	}
+
+	void PlayRounds(FBattleController& controller, int32 rounds)
+	{
+		PlayPhases(controller, rounds * 3);
+	}
+
+	// The battle the replay tests start from: MakeBattle plus a stun on the archer, ticked once by an empty round,
+	// so the record holds a non-zero tick count (turn 3, Player phase).
+	void StartReplayBattle(FBattleController& controller)
+	{
+		controller.StartBattle(MakeBattle());
+		FindByName(controller, "archer")->AddStatusEffect(kStunType);
+		controller.EndTurn();
+		controller.EndTurn();
+		controller.EndTurn();
+	}
+}
+
+BATTLE_HISTORY_TEST(SameTurnReplayedManyTimesTest)
+
+bool SameTurnReplayedManyTimesTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller(&grid);
+	StartReplayBattle(controller);
+	FTurnLog log;
+	WireTurnLogging(controller, log);
+
+	FBattleHistory history;
+	history.Capture(controller);
+	const uint64 start = history.GetRecord(0).hash;
+
+	PlayRounds(controller, 2);
+	const FTurnLog firstLog = log;
+	const uint64 firstResult = controller.GetStateHash();
+	TestTrue(TEXT("the turns did something"), firstResult != start);
+	TestTrue(TEXT("attacks were logged"), std::ranges::count(firstLog.events, 1) > 0);
+	TestNull(TEXT("brigand died in round two"), FindByName(controller, "brigand"));
+
+	for (int32 run = 0; run < 10; ++run)
+	{
+		log.events.clear();
+		TestTrue(TEXT("restore the same record"), history.Restore(controller, 0));
+		TestEqual(TEXT("restored state is the record"), controller.GetStateHash(), start);
+		PlayRounds(controller, 2);
+		TestEqual(TEXT("same turn result hash"), controller.GetStateHash(), firstResult);
+		TestTrue(TEXT("same events in the same order"), log == firstLog);
+	}
+	TestEqual(TEXT("record untouched by the replays"), history.GetRecord(0).hash, start);
+
+	// The same check from a record taken in the middle of a round (Enemy phase).
+	TestTrue(TEXT("back to the start"), history.Restore(controller, 0));
+	PlayPhases(controller, 1);
+	const int32 enemyPhase = history.Capture(controller);
+	TestEqual(TEXT("record taken in the Enemy phase"), history.GetRecord(enemyPhase).team, ETeams::Enemy);
+	log.events.clear();
+	PlayPhases(controller, 4);
+	const FTurnLog enemyLog = log;
+	const uint64 enemyResult = controller.GetStateHash();
+	for (int32 run = 0; run < 10; ++run)
+	{
+		log.events.clear();
+		TestTrue(TEXT("restore the Enemy-phase record"), history.Restore(controller, enemyPhase));
+		PlayPhases(controller, 4);
+		TestEqual(TEXT("same result from the Enemy phase"), controller.GetStateHash(), enemyResult);
+		TestTrue(TEXT("same events from the Enemy phase"), log == enemyLog);
+	}
+	return true;
+}
+
+BATTLE_HISTORY_TEST(SameTurnInFreshControllerMatchesTest)
+
+bool SameTurnInFreshControllerMatchesTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller(&grid);
+	StartReplayBattle(controller);
+	FTurnLog log;
+	WireTurnLogging(controller, log);
+
+	FBattleHistory history;
+	history.Capture(controller);
+	PlayRounds(controller, 2);
+	const uint64 result = controller.GetStateHash();
+
+	// The same record in brand-new controllers: every unit is recreated, the turn must still play out the same.
+	for (int32 run = 0; run < 3; ++run)
+	{
+		FGrid otherGrid = TestsHelper::CreateTestGrid();
+		FBattleController other(&otherGrid);
+		FTurnLog otherLog;
+		WireTurnLogging(other, otherLog);
+		TestTrue(TEXT("restore into a fresh controller"), history.Restore(other, 0));
+		TestEqual(TEXT("fresh controller holds the record"), other.GetStateHash(), history.GetRecord(0).hash);
+		PlayRounds(other, 2);
+		TestEqual(TEXT("same turn result in a fresh controller"), other.GetStateHash(), result);
+		TestTrue(TEXT("same events in a fresh controller"), otherLog == log);
+	}
+	return true;
+}
+
+BATTLE_HISTORY_TEST(RepeatedRestoresAreStableTest)
+
+bool RepeatedRestoresAreStableTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller(&grid);
+	StartReplayBattle(controller);
+	FTurnLog log;
+	WireTurnLogging(controller, log);
+
+	FBattleHistory history;
+	history.Capture(controller);
+	PlayPhases(controller, 1);
+	history.Capture(controller); // Enemy phase
+	PlayPhases(controller, 4);
+	history.Capture(controller); // Neutral phase, next round
+	const int32 blobs = history.GetPoolBlobCount();
+	TestEqual(TEXT("record 1 is an Enemy phase"), history.GetRecord(1).team, ETeams::Enemy);
+	TestEqual(TEXT("record 2 is a Neutral phase"), history.GetRecord(2).team, ETeams::Neutral);
+
+	// Jump between the records in any order, many times: each restore lands exactly on its record, and capturing
+	// right after it produces the very same bytes without adding anything to the pool.
+	const int32 order[] = {2, 0, 2, 1, 2, 2, 0, 0, 1, 2, 1, 0};
+	for (int32 index : order)
+	{
+		TestTrue(TEXT("restore"), history.Restore(controller, index));
+		TestEqual(TEXT("hash is the record's"), controller.GetStateHash(), history.GetRecord(index).hash);
+		TestEqual(TEXT("turn is the record's"), controller.GetTurnNumber(), history.GetRecord(index).turn);
+		TestEqual(TEXT("team is the record's"), controller.GetQueryController()->GetCurrentTeam(),
+		          history.GetRecord(index).team);
+
+		const int32 copy = history.Capture(controller);
+		TestTrue(TEXT("recapture gives the same bytes"), history.GetRecord(copy).bytes == history.GetRecord(index).bytes);
+		history.Truncate(3);
+		TestEqual(TEXT("pool unchanged"), history.GetPoolBlobCount(), blobs);
+	}
+
+	// Restoring the same record twice in a row is the same as restoring it once.
+	history.Restore(controller, 1);
+	const uint64 once = controller.GetStateHash();
+	history.Restore(controller, 1);
+	TestEqual(TEXT("restore is idempotent"), controller.GetStateHash(), once);
+	return true;
+}
