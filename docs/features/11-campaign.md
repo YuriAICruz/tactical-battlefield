@@ -1,6 +1,6 @@
 # 11 Campaign: a sequence of game events
 
-Status: **design, not implemented**. All tasks below are open. Depends on [09 Text mode](09-text-mode.md) and [10 Conversation mode](10-conversation-mode.md), which run the content of the `Text` and `Conversation` nodes.
+Status: **implemented** (DLL side). Only the game-side task below is open. Depends on [09 Text mode](09-text-mode.md) and [10 Conversation mode](10-conversation-mode.md), which run the content of the `Text` and `Conversation` nodes.
 
 A campaign is an ordered list of **nodes** (an intro text, a skirmish, a conversation...). The DLL walks the list, tells the client which node is active, and moves on when the client reports that the node finished. The DLL does not know what a node *contains*: story text, dialogue lines, maps and units are client data (Lua on the game side), referenced only by id. This keeps the rule from the [features README](README.md): no game design in C++.
 
@@ -167,13 +167,13 @@ Rules:
 Story text and dialogue formats, speaker portraits, map and unit data, the text and conversation UI, carry-over of surviving units between maps (the client keeps what it needs in the attribute bag or its own save), score, rewards and difficulty.
 
 ## Tasks
-- [ ] `Public/Core/Campaign.h` and `Private/Core/Campaign.cpp`: the types above, added to the `Battlefield` target.
-- [ ] Node list validation: unique non-empty ids; `onVictory` / `onDefeat` must name existing ids (checked in `Start()`, which returns `false` otherwise).
-- [ ] Sequencing: `Start`, `CompleteNode` with the next-node rule, `GotoNode`, `Reset`, state and completed-id tracking.
-- [ ] Outcome validation per node kind (rule 4 above).
-- [ ] Callbacks fired after the state update; queueing of `CompleteNode` calls made from callbacks.
-- [ ] Attribute bag and `Save` / `Restore`.
-- [ ] Tests in `BattlefieldTests/Private/Tests/CampaignTests.cpp` (add the file to `BattlefieldTests/CMakeLists.txt`):
+- [x] `Public/Core/Campaign.h` and `Private/Core/Campaign.cpp`: the types above, added to the `Battlefield` target.
+- [x] Node list validation: unique non-empty ids; `onVictory` / `onDefeat` must name existing ids (checked in `Start()`, which returns `false` otherwise).
+- [x] Sequencing: `Start`, `CompleteNode` with the next-node rule, `GotoNode`, `Reset`, state and completed-id tracking.
+- [x] Outcome validation per node kind (rule 4 above).
+- [x] Callbacks fired after the state update; queueing of `CompleteNode` calls made from callbacks.
+- [x] Attribute bag and `Save` / `Restore`.
+- [x] Tests in `BattlefieldTests/Private/Tests/CampaignTests.cpp` (add the file to `BattlefieldTests/CMakeLists.txt`):
   - the full 9-node flow above ends in `Finished`, with `OnNodeEntered` called in order;
   - `Defeat` with and without `onDefeat`;
   - an `onVictory` branch that skips a node;
@@ -185,8 +185,20 @@ Story text and dialogue formats, speaker portraits, map and unit data, the text 
   - `Save` / `Restore` round trip, `Restore` with an unknown id;
   - `Reset` after `Finished`;
   - integration: a real `FBattleController` skirmish whose `OnWinnerDeclared` completes the node.
-- [ ] Docs: `FCampaign` in `architecture.md` (class table, events), a campaign section in `extension-points.md`, the new suite and the new test count in `testing.md`, the test count in `README.md`.
+- [x] Docs: `FCampaign` in `architecture.md` (class table, events), a campaign section in `extension-points.md`, the new suite and the new test count in `testing.md`, the test count in `README.md`.
 - [ ] Game side (separate task in `BattlefieldGame/docs/features`): a Lua campaign file listing the nodes, UI states for text and conversation, forwarding `OnWinnerDeclared`.
+
+## Implementation notes
+- Next-node rule and outcome validation follow the spec. `Custom` accepts every valid outcome; a value outside `ECampaignOutcome` is rejected for every kind.
+- `Start()` validates every `onVictory` / `onDefeat` target before changing anything, so on failure nodes can still be added. `AddNode`, `Start` and `Restore` called from inside a callback return `false`.
+- `GotoNode` is a plain jump: it fires only `OnNodeEntered` for the target, and the node it leaves is not marked completed. It works on the same node (restart) and loops through routes are allowed.
+- A node counts as completed (`IsNodeCompleted`, `FSnapshot::completed`) when `CompleteNode` ended it with any outcome, including `Defeat`; each id is recorded once, in completion order.
+- Callback order: state is updated first, then `OnNodeCompleted` (current node is already the next one), then `OnNodeEntered`, `OnCampaignFinished` or `OnCampaignFailed` (which receives the defeated node).
+- Queueing: while a callback runs, `CompleteNode` / `GotoNode` are checked against the current node and pushed on an internal queue (returning `true` if valid); the queue is drained in order after the callback returns and each entry is checked again then (dropped if it no longer applies).
+- `Reset()` works from any state, also inside a callback; it clears completed ids, attributes and the queue, keeps the nodes, and stops the operation that was running (an epoch counter), so the next node is not entered after a `Reset` in `OnNodeCompleted`.
+- `Restore()` accepts every `ECampaignState`: `InNode` needs a known node and re-enters it (`OnNodeEntered`); `NotStarted` / `Finished` / `Failed` need an empty `currentNode` and fire nothing. Unknown ids, an inconsistent snapshot, a state value out of range or invalid routes return `false` and change nothing. Duplicate completed ids collapse into one. It replaces the completed ids and attributes.
+- Added `GetNodeCount()` (not in the sketch) for clients and tests.
+- 26 tests in the `Hellmarch.Battlefield.Campaign.*` suite.
 
 ## Done when
 A client can describe the nine-node flow above as data, drive it with `CompleteNode`, branch on defeat, save and restore it, and the DLL never inspects the text, dialogue or map behind a node.

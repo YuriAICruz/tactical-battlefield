@@ -8,8 +8,12 @@
 class FBaseUnit;
 class FTeamSystem;
 
+class FBattleStateCodec;
+
 class BATTLEFIELD_API FTroupe
 {
+	friend class FBattleStateCodec; // state history: packs and restores private state
+
 public:
 	FTroupe();
 	FTroupe(FTeamSystem* teamSystem);

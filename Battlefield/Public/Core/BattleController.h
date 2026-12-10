@@ -10,8 +10,12 @@
 #include "Events/BattleMoveEvent.h"
 #include "Events/FBattleHealEvent.h"
 
+class FBattleStateCodec;
+
 class BATTLEFIELD_API FBattleController
 {
+	friend class FBattleStateCodec;
+
 public:
 	struct BATTLEFIELD_API FUnitData
 	{
@@ -61,6 +65,14 @@ public:
 	// no RNG is consumed by the DLL, so any randomness belongs to the client.
 	std::function<FAttackResult(FBaseUnit& attacker, FBaseUnit& target, const FWeaponDef& weapon)> OnResolveAttack;
 
+	// State history (Core/BattleHistory.h). OnRestoreStatusEffect rebuilds a client-defined status effect during a
+	// restore when the unit has no effect object of that type to keep; it must return an effect built for `unit`
+	// with that type (built-in FStatusEffect types never reach it). OnStateRestored fires once after a restore;
+	// no per-unit event fires during one. Unit pointers the client holds may be invalid after it (units spawned
+	// after the record are destroyed), so re-read them there.
+	std::function<std::unique_ptr<FBaseStatusEffect>(FBaseUnit& unit, uint8 type, uint32 ticks)> OnRestoreStatusEffect;
+	std::function<void(int32 turn, ETeams team)> OnStateRestored;
+
 	FBattleController(FGrid* grid);
 
 	FBaseUnit* SpawnUnit(ETeams team,
@@ -107,13 +119,37 @@ public:
 	void EndTurn();
 	const FBattleQueries* GetQueryController() const { return &mQueries; }
 	const FGrid* GetGrid() const;
+	// FNV-1a 64 identity of the battle state (turn, team, units, statuses, tiles); the value FBattleHistory::Capture
+	// stores in FBattleStateRecord::hash. 0 when there is no grid.
+	uint64 GetStateHash() const;
 
 private:
+	template <class TCallback, class... TArgs>
+	void Notify(const TCallback& callback, TArgs&&... args) const
+	{
+		if (!callback)
+		{
+			return;
+		}
+		FCallbackScope scope(mCallbackDepth);
+		callback(std::forward<TArgs>(args)...);
+	}
+
+	struct FCallbackScope
+	{
+		int32& depth;
+		explicit FCallbackScope(int32& d) : depth(d) { ++depth; }
+		~FCallbackScope() { --depth; }
+	};
+
+	void InstallUnitHooks(FBaseUnit* unit);
 	void UnitDied(const FBaseUnit* target) const;
 	FAttackResult ResolveAttack(FBaseUnit* attacker, FBaseUnit* target, const FWeaponDef& weapon) const;
 
 	std::vector<FActionDef> mActions;
 	mutable bool mResolvingAttack = false; // true while OnResolveAttack runs (re-entrancy guard)
+	mutable int32 mCallbackDepth = 0;      // > 0 while a client callback runs (a restore is refused then)
+	bool mRestoring = false;               // true while a state restore runs
 
 	int32 mTurnCount = 0;
 	FBattleQueries mQueries;

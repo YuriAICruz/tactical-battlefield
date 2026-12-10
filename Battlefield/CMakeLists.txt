@@ -4,11 +4,16 @@ add_library(Battlefield SHARED
   Private/Platform/BattlefieldLog.cpp
   Private/Core/BaseUnit.cpp
   Private/Core/BattleController.cpp
+  Private/Core/BattleHistory.cpp
+  Private/Core/BattleStateCodec.cpp
   Private/Core/BattleQueries.cpp
   Private/Core/BattlefieldData.cpp
+  Private/Core/Campaign.cpp
+  Private/Core/Conversation.cpp
   Private/Core/Grid.cpp
   Private/Core/GridEntity.cpp
   Private/Core/TeamSystem.cpp
+  Private/Core/TextSequence.cpp
   Private/Core/Troupe.cpp
   Private/Core/StatusEffects/BaseStatusEffect.cpp
   Private/Core/StatusEffects/StatusEffect.cpp

@@ -3,8 +3,12 @@
 #include "BaseUnit.h"
 #include "Enums/Teams.h"
 
+class FBattleStateCodec;
+
 class BATTLEFIELD_API FTeamSystem
 {
+	friend class FBattleStateCodec; // state history: packs and restores private state
+
 public:
 	FTeamSystem();
 	ETeams GetCurrentTeam() const;

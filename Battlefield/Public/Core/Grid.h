@@ -6,8 +6,12 @@
 
 class FGridEntity;
 
+class FBattleStateCodec;
+
 class BATTLEFIELD_API FGrid
 {
+	friend class FBattleStateCodec; // state history: packs and restores private state
+
 public:
 	struct FGridCoordinate
 	{

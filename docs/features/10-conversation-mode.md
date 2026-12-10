@@ -1,6 +1,6 @@
 # 10 Conversation mode
 
-Status: **design, not implemented**. All tasks below are open.
+Status: **implemented** (DLL side). Only the game-side task below is open.
 
 Conversation mode runs a dialogue between characters: lines said by a speaker, optionally with choices for the player. Used by the `Conversation` node of the [campaign](11-campaign.md), but it works alone. It differs from [text mode](09-text-mode.md) in having a speaker per line and branching.
 
@@ -113,10 +113,10 @@ Rules:
 Dialogue text, portraits, voice, text effects, conditions that hide choices (the client filters what it shows, but indexes passed to `Choose` refer to the full list), localisation.
 
 ## Tasks
-- [ ] `Public/Core/Conversation.h` and `Private/Core/Conversation.cpp`, added to the `Battlefield` target.
-- [ ] `AddLine` validation, `Start` with graph validation, `Advance`, `Choose`, `Skip`, `Reset`, `GetResult`.
-- [ ] Callbacks after the state update; queueing of calls made from callbacks.
-- [ ] Tests in `BattlefieldTests/Private/Tests/ConversationTests.cpp` (add to `BattlefieldTests/CMakeLists.txt`):
+- [x] `Public/Core/Conversation.h` and `Private/Core/Conversation.cpp`, added to the `Battlefield` target.
+- [x] `AddLine` validation, `Start` with graph validation, `Advance`, `Choose`, `Skip`, `Reset`, `GetResult`.
+- [x] Callbacks after the state update; queueing of calls made from callbacks.
+- [x] Tests in `BattlefieldTests/Private/Tests/ConversationTests.cpp` (add to `BattlefieldTests/CMakeLists.txt`):
   - linear conversation advances in list order and finishes after the last line;
   - explicit `next` jump skips a line;
   - `Choose` follows the chosen branch, fires `OnChoiceMade`, records the attribute in `GetResult`;
@@ -127,8 +127,16 @@ Dialogue text, portraits, voice, text effects, conditions that hide choices (the
   - a looping line works and can be left through a choice;
   - calls inside callbacks are queued;
   - `Reset` clears state and result.
-- [ ] Docs: `architecture.md` (class table, events), a conversation section in `extension-points.md`, `testing.md` (suite and test count), `README.md` test count.
+- [x] Docs: `architecture.md` (class table, events), a conversation section in `extension-points.md`, `testing.md` (suite and test count), `README.md` test count.
 - [ ] Game side (separate task in `BattlefieldGame/docs/features`): conversation screen, speaker and text lookup in Lua.
+
+## Implementation notes
+- Queueing: while a callback runs, `Advance`, `Choose` and `Skip` are checked against the current line and pushed on an internal queue (returning `true` if valid); the queue is drained, in order, after the callback returns, and each entry is checked again then (dropped if it no longer applies, for example after the conversation finished).
+- `OnChoiceMade` fires after the state and result are updated and before the target's `OnLineShown` (or `OnFinished` for an ending choice, where `GetState()` is already `Finished`).
+- `Start()` validates `next` of every line and choice, including `next` on a line with choices (unused at runtime). On failure it changes nothing, so lines can still be added.
+- An empty choice `attribute` records nothing; a later choice with the same attribute overwrites the value.
+- After `Finished`, `GetCurrentLine()` is `nullptr`. `Reset()` works from any state, clears result and queue, keeps the lines, and `AddLine` is accepted again after it.
+- 15 tests in the `Hellmarch.Battlefield.Conversation.*` suite.
 
 ## Done when
 A client can describe a dialogue with speakers and choices as data, drive it with `Advance` and `Choose`, read the recorded result, and the DLL never sees the text.

@@ -4,7 +4,7 @@
 
 `BattlefieldTests.dll` contains the 166 automation tests of the Unreal module, transpiled from
 `Source/Battlefield/Private/Tests` (the bodies are the originals; only the framework underneath changed), plus the
-12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` and 13 for `features/finished/07-action-registry.md` (243 in total), spread over the suites below.
+12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` 26 for `features/11-campaign.md` and 19 for `features/12-battle-state-history.md` (313 in total), spread over the suites below.
 
 | Suite (name prefix) | Source file | Tests | Covers |
 |---|---|---|---|
@@ -13,6 +13,10 @@
 | `Hellmarch.Battlefield.Grid.*` | `GridTests.cpp` | 62 | bounds, tiles, tile tags, grid↔world maths, neighbours, BFS and weighted paths, weighted distance/areas |
 | `Hellmarch.Battlefield.Controller.*` | `BattlefieldControllerTests.cpp` | 54 | spawn (incl. name/attribute/weapon copy), move, attack (incl. range bands, resolve hook, preview, action registry), end turn, death removal, victory |
 | `Hellmarch.Battlefield.Query.*` | `BattlefieldQueryTests.cpp` | 35 | movement area, targets, attack area, available actions, visibility, line of sight, valid actions, winner |
+| `Hellmarch.Battlefield.Text.*` | `TextSequenceTests.cpp` | 10 | text mode: page order and index, params copy, finish once, skip, rejected calls, queued calls from callbacks, reset and second run |
+| `Hellmarch.Battlefield.Conversation.*` | `ConversationTests.cpp` | 15 | conversation mode: list order and explicit jumps, choices and recorded result, ending choice, rejected calls, `AddLine`/`Start` validation incl. graph check, skip, loops, queued calls from callbacks, reset |
+| `Hellmarch.Battlefield.Campaign.*` | `CampaignTests.cpp` | 26 | campaign: the nine-node flow, defeat with and without `onDefeat`, `onVictory` branches, outcome rules per node kind, `AddNode`/`Start` validation, calls before `Start` and after the end, `GotoNode`, callback order and state, queued calls and `Reset` inside callbacks, attribute bag, `Save`/`Restore` round trips and corrupt snapshots, a real `FBattleController` skirmish driving a node |
+| `Hellmarch.Battlefield.History.*` | `BattleHistoryTests.cpp` | 19 | battle state history: capture/restore round trip of every recorded field, canonical hash (same state same bytes, any change a new hash, client data excluded), `RewindTo`/`Truncate`/record cap and pool release, pool de-duplication, a 20-unit size budget, units spawned after a record removed and destroyed units recreated with their ids, dead units, status ticks, client status effects (kept, rebuilt by `OnRestoreStatusEffect`, refused without it), rejected restores that change nothing (bad index, grid size, inside callbacks), client blob, `OnStateRestored` as the only event, replay after a rewind reaching the same hash, turn determinism (the same record replayed 10 times from a Player and an Enemy phase, and in fresh controllers, gives the same result hash and the same event sequence; restores in any order land on their record and recapture to the same bytes) |
 | `Hellmarch.Battlefield.Flow.*` | `BattlefieldFlowTests.cpp` | 27 | start battle, full turn cycles, an AI-vs-AI simulation, every controller event, unit wait state |
 
 ## Running

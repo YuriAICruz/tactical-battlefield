@@ -1,6 +1,6 @@
 # 09 Text mode
 
-Status: **design, not implemented**. All tasks below are open.
+Status: **implemented** (DLL side). Only the game-side task below is open.
 
 Text mode shows a story text to the player: an intro, a chapter story, an ending. It is a sequence of **pages**; the player advances page by page until the sequence ends. Used by the `Text` node of the [campaign](11-campaign.md), but it works alone.
 
@@ -88,10 +88,10 @@ Rules:
 The text itself, fonts, typewriter effect, auto-advance timers, backgrounds, music, localisation.
 
 ## Tasks
-- [ ] `Public/Core/TextSequence.h` and `Private/Core/TextSequence.cpp`, added to the `Battlefield` target.
-- [ ] `AddPage` validation, `Start`, `Advance`, `Skip`, `Reset`, getters.
-- [ ] Callbacks after the state update; queueing of calls made from callbacks.
-- [ ] Tests in `BattlefieldTests/Private/Tests/TextSequenceTests.cpp` (add to `BattlefieldTests/CMakeLists.txt`):
+- [x] `Public/Core/TextSequence.h` and `Private/Core/TextSequence.cpp`, added to the `Battlefield` target.
+- [x] `AddPage` validation, `Start`, `Advance`, `Skip`, `Reset`, getters.
+- [x] Callbacks after the state update; queueing of calls made from callbacks.
+- [x] Tests in `BattlefieldTests/Private/Tests/TextSequenceTests.cpp` (add to `BattlefieldTests/CMakeLists.txt`):
   - three pages advance in order and `OnPageShown` gets the right page and index;
   - `Advance` on the last page finishes and fires `OnFinished` once;
   - `Skip` from the middle finishes;
@@ -99,8 +99,14 @@ The text itself, fonts, typewriter effect, auto-advance timers, backgrounds, mus
   - `Advance` and `Skip` before `Start` and after `Finished` return `false` and change nothing;
   - `Advance` called inside `OnPageShown` is queued;
   - `Reset` allows a second run.
-- [ ] Docs: `architecture.md` (class table, events), a text section in `extension-points.md`, `testing.md` (suite and test count), `README.md` test count.
+- [x] Docs: `architecture.md` (class table, events), a text section in `extension-points.md`, `testing.md` (suite and test count), `README.md` test count.
 - [ ] Game side (separate task in `BattlefieldGame/docs/features`): text screen, `textId` lookup in Lua.
+
+## Implementation notes
+- Queueing: while a callback runs, `Advance`/`Skip` are pushed on an internal queue and return `true` if the sequence is `Showing`; the queue is drained, in order, after the callback returns. Entries that no longer apply (sequence already `Finished`) are dropped.
+- After `Finished`, `GetPageIndex()` is `-1` and `GetCurrentPage()` is `nullptr`; `GetCurrentPage()` is only non-null while `Showing`.
+- `Reset()` works from any state, clears the queue and keeps the pages, so a second run needs no `AddPage`. `AddPage` is accepted again after `Reset`.
+- 10 tests in the `Hellmarch.Battlefield.Text.*` suite.
 
 ## Done when
 A client can load pages as data, drive them with `Advance` and `Skip`, and the DLL never sees the text.
