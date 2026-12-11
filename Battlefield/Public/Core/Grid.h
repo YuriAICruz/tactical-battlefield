@@ -71,6 +71,9 @@ public:
 		int8_t weight = 0;
 		// Opaque terrain label owned by the client (forest, fort...). Never read by pathing, blocking or LOS.
 		int32 tag = 0;
+		// Blocks line of fire (HasLineOfFire) only. Independent of weight and tag: a river can be impassable and
+		// still let shots through, a pillar blocks both.
+		bool blocksSight = false;
 		FGridEntity* unit;
 
 		bool IsBlocked() const
@@ -127,6 +130,19 @@ public:
 	int32 GetTileTag(int32 x, int32 y) const;
 	// Convenience for map loading: sets weight and tag in one call.
 	void SetTile(int32 x, int32 y, int8_t weight, int32 tag);
+	// Out-of-bounds coordinates are ignored.
+	void SetTileBlocksSight(int32 x, int32 y, bool blocksSight);
+	// False for out-of-bounds coordinates.
+	bool BlocksSight(int32 x, int32 y) const;
+	// Line of fire between the centres of two tiles: blocked when the segment passes through the inside of a
+	// sight-blocking tile (other than the two end tiles), or runs exactly through a grid corner whose two side tiles
+	// both block sight. Running along a tile edge does not enter it. Symmetric: HasLineOfFire(a, b) ==
+	// HasLineOfFire(b, a). Units never block. False when either tile is outside the grid.
+	bool HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to) const;
+	// When on, attack queries (GetAttackArea, GetAttackableTargets*) and FBattleController::AttackUnitWithWeapon
+	// drop the tiles without line of fire. Off by default.
+	void SetLineOfFireEnabled(bool enabled);
+	bool IsLineOfFireEnabled() const;
 
 private:
 	struct FQueueNode
@@ -157,6 +173,7 @@ private:
 	mutable std::vector<uint32> mDiscoveredGeneration;
 	std::vector<uint32> mQueue;
 	std::unordered_map<FGridEntity*, FGridCoordinate> mActorPositions;
+	bool mLineOfFire = false;
 
 	void AddGeneration() const;
 	FTileData* GetTile(int32 x, int32 y);

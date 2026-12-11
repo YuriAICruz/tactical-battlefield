@@ -21,7 +21,9 @@ public:
 	using FInternFn = std::function<uint32(const std::vector<uint8>& blob, uint64 hash)>;
 	using FLookupFn = std::function<const std::vector<uint8>*(uint32 index)>;
 
-	static constexpr uint8 kFormatVersion = 1;
+	// 2: each tile of the tile layer carries a flags byte (bit 0: blocks sight). Records live in memory only, so
+	// only the current version is read.
+	static constexpr uint8 kFormatVersion = 2;
 
 	// outBytes == nullptr: only the hash is computed (intern may be empty then).
 	static uint64 Encode(const FBattleController& controller, const std::vector<uint8>* clientData,

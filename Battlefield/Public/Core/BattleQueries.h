@@ -38,7 +38,8 @@ public:
 	void GetAttackableTargetsFrom(const FBaseUnit* unit, FGrid::FGridCoordinate tile,
 	                              std::vector<const FGridEntity*>& targets) const;
 	// Tiles (inside the grid) with minRange <= distance <= maxRange from `fromTile` for the equipped weapon.
-	// Empty when the unit has no weapon. Ignores units and blocked tiles (it is a threat/overlay area).
+	// Empty when the unit has no weapon. Ignores units and blocked tiles (it is a threat/overlay area). With line of
+	// fire on (FGrid::SetLineOfFireEnabled), tiles without line of fire from `fromTile` are left out.
 	void GetAttackArea(const FBaseUnit* unit, FGrid::FGridCoordinate fromTile,
 	                   std::vector<FGrid::FGridCoordinate>& area) const;
 	void GetVisibleUnits(const FBaseUnit* unit, std::vector<const FGridEntity*>& units, ETeams filterMask) const;

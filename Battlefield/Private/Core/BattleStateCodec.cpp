@@ -269,10 +269,13 @@ namespace
 		uint32 width = 0;
 		uint32 height = 0;
 		std::vector<std::pair<int8, int32>> tiles;
+		std::vector<uint8> tileFlags; // one per tile
 		bool hasClient = false;
 		uint32 clientRef = 0;
 		std::vector<FDecodedUnit> units;
 	};
+
+	constexpr uint8 kTileBlocksSight = 1 << 0;
 
 	bool ParseTiles(const std::vector<uint8>& blob, FDecodedState& state)
 	{
@@ -285,10 +288,16 @@ namespace
 			return false;
 		}
 		state.tiles.resize(count);
-		for (auto& [weight, tag] : state.tiles)
+		state.tileFlags.assign(count, 0);
+		for (size_t i = 0; i < count; ++i)
 		{
-			weight = static_cast<int8>(reader.Byte());
-			tag = reader.Int();
+			state.tiles[i].first = static_cast<int8>(reader.Byte());
+			state.tiles[i].second = reader.Int();
+			state.tileFlags[i] = reader.Byte();
+			if (state.tileFlags[i] & ~kTileBlocksSight)
+			{
+				return false;
+			}
 		}
 		return reader.AtEnd();
 	}
@@ -552,6 +561,7 @@ uint64 FBattleStateCodec::Encode(const FBattleController& controller, const std:
 	{
 		blob.push_back(static_cast<uint8>(tile.weight));
 		PutInt(blob, tile.tag);
+		blob.push_back(tile.blocksSight ? kTileBlocksSight : 0);
 	}
 	writer.Ref(blob);
 
@@ -791,6 +801,7 @@ bool FBattleStateCodec::Restore(FBattleController& controller, const std::vector
 	{
 		grid.mTiles[i].weight = state.tiles[i].first;
 		grid.mTiles[i].tag = state.tiles[i].second;
+		grid.mTiles[i].blocksSight = (state.tileFlags[i] & kTileBlocksSight) != 0;
 	}
 
 	// Take every unit out of its troupe; the ones the record does not keep die with `graveyard`.

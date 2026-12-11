@@ -109,7 +109,8 @@ void FBattleQueries::GetAttackArea(const FBaseUnit* unit, FGrid::FGridCoordinate
 	for (const FGrid::FGridCoordinate& coord : inReach)
 	{
 		const int32 distance = std::abs(coord.x - fromTile.x) + std::abs(coord.y - fromTile.y);
-		if (weapon->IsInRange(distance))
+		if (weapon->IsInRange(distance) &&
+			(!mpGrid->IsLineOfFireEnabled() || mpGrid->HasLineOfFire(fromTile, coord)))
 		{
 			area.push_back(coord);
 		}

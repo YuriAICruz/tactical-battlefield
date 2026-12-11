@@ -776,6 +776,159 @@ int32 FGrid::GetTileTag(int32 x, int32 y) const
 	return GetTile(x, y)->tag;
 }
 
+void FGrid::SetTileBlocksSight(int32 x, int32 y, bool blocksSight)
+{
+	if (!IsValid(x, y))
+	{
+		return;
+	}
+
+	GetTile(x, y)->blocksSight = blocksSight;
+}
+
+bool FGrid::BlocksSight(int32 x, int32 y) const
+{
+	return IsValid(x, y) && GetTile(x, y)->blocksSight;
+}
+
+namespace
+{
+	// A fraction num / den with den > 0 (exact: the line of fire is worked out on integers only).
+	struct FFraction
+	{
+		int64 num;
+		int64 den;
+	};
+
+	bool Less(const FFraction& a, const FFraction& b)
+	{
+		return a.num * b.den < b.num * a.den;
+	}
+
+	// The open range of t (segment A + t * D) where the coordinate is strictly inside (low, low + 2).
+	// Returns false when D == 0 and A is not inside (the segment never is).
+	bool OpenSlab(int64 a, int64 d, int64 low, FFraction& from, FFraction& to)
+	{
+		if (d == 0)
+		{
+			from = {-1, 1};
+			to = {2, 1};
+			return a > low && a < low + 2;
+		}
+		if (d > 0)
+		{
+			from = {low - a, d};
+			to = {low + 2 - a, d};
+		}
+		else
+		{
+			from = {a - (low + 2), -d};
+			to = {a - low, -d};
+		}
+		return true;
+	}
+}
+
+bool FGrid::HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to) const
+{
+	if (!IsValid(from) || !IsValid(to))
+	{
+		return false;
+	}
+
+	// Doubled coordinates: the centre of tile (x, y) is (2x + 1, 2y + 1), its square spans [2x, 2x + 2].
+	const int64 ax = 2 * static_cast<int64>(from.x) + 1;
+	const int64 ay = 2 * static_cast<int64>(from.y) + 1;
+	const int64 dx = 2 * static_cast<int64>(to.x - from.x);
+	const int64 dy = 2 * static_cast<int64>(to.y - from.y);
+
+	// 1. The segment enters the inside of a sight-blocking tile.
+	const int32 minX = std::min(from.x, to.x);
+	const int32 maxX = std::max(from.x, to.x);
+	const int32 minY = std::min(from.y, to.y);
+	const int32 maxY = std::max(from.y, to.y);
+	for (int32 y = minY; y <= maxY; ++y)
+	{
+		for (int32 x = minX; x <= maxX; ++x)
+		{
+			const FGridCoordinate tile{x, y};
+			if (tile == from || tile == to || !GetTile(x, y)->blocksSight)
+			{
+				continue;
+			}
+			FFraction xFrom, xTo, yFrom, yTo;
+			if (!OpenSlab(ax, dx, 2 * static_cast<int64>(x), xFrom, xTo) ||
+				!OpenSlab(ay, dy, 2 * static_cast<int64>(y), yFrom, yTo))
+			{
+				continue;
+			}
+			FFraction low{0, 1};
+			FFraction high{1, 1};
+			for (const FFraction& f : {xFrom, yFrom})
+			{
+				if (Less(low, f))
+				{
+					low = f;
+				}
+			}
+			for (const FFraction& f : {xTo, yTo})
+			{
+				if (Less(f, high))
+				{
+					high = f;
+				}
+			}
+			if (Less(low, high))
+			{
+				return false;
+			}
+		}
+	}
+
+	// 2. The segment runs exactly through a grid corner with a sight-blocking tile on each side.
+	if (dx != 0 && dy != 0)
+	{
+		const int64 sx = dx > 0 ? 1 : -1;
+		const int64 sy = dy > 0 ? 1 : -1;
+		for (int64 cornerX = 2 * static_cast<int64>(minX) + 2; cornerX <= 2 * static_cast<int64>(maxX);
+		     cornerX += 2)
+		{
+			const int64 along = (cornerX - ax) * dy;
+			if (along % dx != 0)
+			{
+				continue;
+			}
+			const int64 cornerY = ay + along / dx;
+			if (cornerY % 2 != 0)
+			{
+				continue;
+			}
+			const int64 cx = cornerX / 2;
+			const int64 cy = cornerY / 2;
+			const int32 behindX = static_cast<int32>(sx > 0 ? cx - 1 : cx);
+			const int32 behindY = static_cast<int32>(sy > 0 ? cy - 1 : cy);
+			const int32 aheadX = static_cast<int32>(sx > 0 ? cx : cx - 1);
+			const int32 aheadY = static_cast<int32>(sy > 0 ? cy : cy - 1);
+			if (BlocksSight(aheadX, behindY) && BlocksSight(behindX, aheadY))
+			{
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+void FGrid::SetLineOfFireEnabled(bool enabled)
+{
+	mLineOfFire = enabled;
+}
+
+bool FGrid::IsLineOfFireEnabled() const
+{
+	return mLineOfFire;
+}
+
 void FGrid::SetTile(int32 x, int32 y, int8_t weight, int32 tag)
 {
 	if (!IsValid(x, y))

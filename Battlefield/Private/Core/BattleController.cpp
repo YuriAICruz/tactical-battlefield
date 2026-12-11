@@ -136,6 +136,10 @@ bool FBattleController::AttackUnitWithWeapon(FBaseUnit* attacker, FBaseUnit* tar
 	{
 		return false;
 	}
+	if (mpGrid->IsLineOfFireEnabled() && !mpGrid->HasLineOfFire(attackerPos, targetPos))
+	{
+		return false;
+	}
 	const FWeaponDef* weapon = attacker->GetEquippedWeapon();
 	if (!weapon)
 	{
