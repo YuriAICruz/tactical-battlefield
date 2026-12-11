@@ -26,7 +26,7 @@ Split by how often it changes. Dynamic data lives in the record; slow data lives
 | Data | Where | Encoding |
 |------|-------|----------|
 | Turn number, current team, `requireWait`, next unit id | record header | varints |
-| Per unit: id, flags (alive, waited, on grid), position, health, AP, move, equipped weapon index | record, one entry per unit | varints (zig-zag for signed) |
+| Per unit: id, flags (alive, waited, on grid, withdrawn since feature 14), position, health, AP, move, equipped weapon index | record, one entry per unit | varints (zig-zag for signed) |
 | Per unit: active status effects (`type`, `ticks`) | record, after the unit entry | count + pairs of varints |
 | Per unit profile: team, name, tag, base combat stats, base turn resources | pool, referenced by index | canonical bytes |
 | Per unit attributes (`std::map<FName, int32>`) | pool | sorted key/value pairs |

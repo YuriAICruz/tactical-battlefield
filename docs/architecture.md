@@ -54,7 +54,7 @@ All events are `std::function` members that may be left empty.
 | Controller | `OnUnitDidAttacked` | `FBattleAttackEvent{Attacker, Target, Damage, Hit, Critical, UserValue}` (the last three come from `FAttackResult`; `Hit=false` is a miss) |
 | Controller | `OnUnitDidHealed` | `FBattleHealEvent{Attacker, Target, Value}` (`BattleHealEvent` kept as a deprecated alias for one release) |
 | Controller | `OnUnitDamaged` / `OnUnitHealed` | `FBattleDamageEvent` / `FBattleHealedEvent` |
-| Controller | `OnUnitDied`, `OnUnitActionPerformed`, `OnUnitWaited` | unit |
+| Controller | `OnUnitDied`, `OnUnitActionPerformed`, `OnUnitWaited`, `OnUnitWithdrawn` (feature 14) | unit |
 | Controller | `OnActionPerformed` | unit, action id (fired by `PerformAction`, after `OnUnitActionPerformed`) |
 | Controller | `OnStatusAdded/Removed/Triggered` | unit, status type |
 | Controller | `OnStateRestored` | turn, team (fired once after `FBattleHistory::Restore`; no per-unit event fires during a restore) |
@@ -94,6 +94,7 @@ class FBattleController {
   +PreviewAttack(attacker, target) : FAttackResult
   +AttackUnitWithWeapon(attacker, target)
   +WaitUnit(unit)
+  +WithdrawUnit(unit)
 }
 class FBattleQueries {
   +GetAttackArea(unit, tile, out)

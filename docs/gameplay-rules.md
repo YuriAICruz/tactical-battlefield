@@ -44,6 +44,9 @@ tests), including placeholders that are not finished yet. Section 10 lists them 
 * `ReceiveDamage(n)`: ignored if `n ≤ 0` or the unit is dead; health never drops below 0; raises
   `OnReceiveDamage`, then `OnDeath` exactly once when it reaches 0.
 * `ReceiveHeal(n)`: ignored if `n ≤ 0` or the unit is dead; capped at `maxHealth`.
+* `IsAlive()` is health above 0 **and** not withdrawn. `FBattleController::WithdrawUnit(unit)` (feature 14) takes a
+  living unit off its tile and out of the live and actable units without a death event; it keeps its health and
+  `IsWithdrawn()` is true.
 * `SpendActionPoints` / `SpendMovementPoints(n)` fail (return `false`, change nothing) when `n ≤ 0` or the unit has
   fewer than `n`.
 * `GetVisionRange()` is the unit's *current* movement points.
@@ -110,7 +113,9 @@ cost (currently always 1 AP) and raises `OnUnitActionPerformed`.
 
 ## 7. Victory
 
-* A team is **defeated** when it has no living unit (a team that never had units is defeated too).
+* A team is **defeated** when it has no living unit and no withdrawn one (a team that never had units is defeated
+  too). A unit that left with `WithdrawUnit` (feature 14, an escape) is not a loss: a team whose last units withdrew
+  is not defeated, and the client's objective decides the battle.
 * `HasWinner()` is true when the Player **or** the Enemy team is defeated; Neutral is ignored.
 * `GetWinner()` is `Player` if the Enemy is defeated and the Player is not, `Null` if both are defeated (mutual
   destruction), otherwise `Enemy`.
