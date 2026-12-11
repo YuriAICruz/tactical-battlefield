@@ -54,6 +54,8 @@ public:
 	std::function<void(const FBattleDamageEvent&)> OnUnitDamaged;
 	std::function<void(const FBattleHealedEvent&)> OnUnitHealed;
 	std::function<void(const FBaseUnit*)> OnUnitDied;
+	// Fired by WithdrawUnit, after the unit left its tile.
+	std::function<void(const FBaseUnit*)> OnUnitWithdrawn;
 	std::function<void(const FBaseUnit*, uint8)> OnStatusAdded;
 	std::function<void(const FBaseUnit*, uint8)> OnStatusRemoved;
 	std::function<void(const FBaseUnit*, uint8)> OnStatusTriggered;
@@ -112,6 +114,11 @@ public:
 	bool DoUnitAction(FBaseUnit* unit) const;
 	// Ends the unit's phase. Fails for null/dead units, units not on the current team and units that already waited.
 	bool WaitUnit(FBaseUnit* unit) const;
+	// Takes a living unit off the battle without killing it (an escape): it leaves its tile and the live and actable
+	// units, keeps its health, fires OnUnitWithdrawn and no death event, and never makes a winner (a team that only
+	// withdrew is not defeated). The unit is kept, so a state restore can put it back. Fails for null, dead or
+	// withdrawn units. Any team, any phase.
+	bool WithdrawUnit(FBaseUnit* unit) const;
 	// Opt-in (default false): when true, a unit that waited cannot move or act until its team's next turn.
 	void SetRequireWait(bool require);
 	bool GetRequireWait() const;

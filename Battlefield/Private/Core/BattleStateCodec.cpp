@@ -14,6 +14,7 @@ namespace
 	constexpr uint8 kUnitWaited = 1 << 0;
 	constexpr uint8 kUnitHasPosition = 1 << 1;
 	constexpr uint8 kUnitOnTile = 1 << 2;
+	constexpr uint8 kUnitWithdrawn = 1 << 3;
 
 	bool IsBattleTeam(uint8 team)
 	{
@@ -256,6 +257,7 @@ namespace
 		bool waited = false;
 		bool hasPosition = false;
 		bool onTile = false;
+		bool withdrawn = false;
 		FGrid::FGridCoordinate position;
 		std::vector<FDecodedStatus> statuses;
 	};
@@ -432,13 +434,14 @@ namespace
 				return false;
 			}
 			const uint8 flags = reader.Byte();
-			if (flags & ~(kUnitWaited | kUnitHasPosition | kUnitOnTile))
+			if (flags & ~(kUnitWaited | kUnitHasPosition | kUnitOnTile | kUnitWithdrawn))
 			{
 				return false;
 			}
 			unit.waited = (flags & kUnitWaited) != 0;
 			unit.hasPosition = (flags & kUnitHasPosition) != 0;
 			unit.onTile = (flags & kUnitOnTile) != 0;
+			unit.withdrawn = (flags & kUnitWithdrawn) != 0;
 			if (unit.hasPosition)
 			{
 				unit.position.x = reader.Int();
@@ -481,7 +484,7 @@ namespace
 			{
 				return false;
 			}
-			if (unit.onTile && !unit.hasPosition)
+			if ((unit.onTile && !unit.hasPosition) || (unit.onTile && unit.withdrawn))
 			{
 				return false;
 			}
@@ -615,6 +618,10 @@ uint64 FBattleStateCodec::Encode(const FBattleController& controller, const std:
 		writer.Ref(blob);
 
 		uint8 flags = unit->mHasWaited ? kUnitWaited : 0;
+		if (unit->mWithdrawn)
+		{
+			flags |= kUnitWithdrawn;
+		}
 		FGrid::FGridCoordinate position;
 		auto it = grid->mActorPositions.find(const_cast<FBaseUnit*>(unit));
 		if (it != grid->mActorPositions.end())
@@ -848,6 +855,7 @@ bool FBattleStateCodec::Restore(FBattleController& controller, const std::vector
 		unit->mWeapons = decoded.weapons;
 		unit->mEquippedWeapon = decoded.equipped;
 		unit->mHasWaited = decoded.waited;
+		unit->mWithdrawn = decoded.withdrawn;
 
 		std::array<std::unique_ptr<FBaseStatusEffect>, MAX_EFFECTS_PER_UNIT> effects;
 		for (int slot = 0; slot < MAX_EFFECTS_PER_UNIT; ++slot)

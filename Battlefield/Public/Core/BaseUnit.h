@@ -19,6 +19,7 @@ class FBattleStateCodec;
 class BATTLEFIELD_API FBaseUnit : public FGridEntity
 {
 	friend class FBattleStateCodec; // state history: packs and restores private state
+	friend class FBattleController; // WithdrawUnit sets mWithdrawn
 
 public:
 	struct FTurnResources
@@ -78,7 +79,10 @@ public:
 
 	bool IsEnemy(const FBaseUnit* actor) const;
 
+	// Health above 0 and still on the battlefield: a withdrawn unit (FBattleController::WithdrawUnit) is not alive.
 	bool IsAlive() const;
+	// Took off the battle alive (an escape). It keeps its health, is on no tile and does not act.
+	bool IsWithdrawn() const { return mWithdrawn; }
 	void ReceiveDamage(int32 damage);
 	void ReceiveHeal(int32 heal);
 	int32 CalculateWeaponAttackDamage(FGrid::FGridCoordinate position, FGrid::FGridCoordinate targetPosition) const;
@@ -170,6 +174,7 @@ private:
 	FName mTag;
 	FName mName;
 	bool mHasWaited = false;
+	bool mWithdrawn = false;
 	std::unique_ptr<FBaseStatusEffect> mStatusEffectsBuffer[MAX_EFFECTS_PER_UNIT];
 };
 

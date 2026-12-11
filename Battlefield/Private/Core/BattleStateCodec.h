@@ -23,7 +23,8 @@ public:
 
 	// 2: each tile of the tile layer carries a flags byte (bit 0: blocks sight). Records live in memory only, so
 	// only the current version is read.
-	static constexpr uint8 kFormatVersion = 2;
+	// 3: a unit's flags byte has bit 3, withdrawn (FBattleController::WithdrawUnit, DLL feature 14).
+	static constexpr uint8 kFormatVersion = 3;
 
 	// outBytes == nullptr: only the hash is computed (intern may be empty then).
 	static uint64 Encode(const FBattleController& controller, const std::vector<uint8>* clientData,

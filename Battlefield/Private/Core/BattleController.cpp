@@ -433,6 +433,19 @@ bool FBattleController::WaitUnit(FBaseUnit* unit) const
 	return true;
 }
 
+bool FBattleController::WithdrawUnit(FBaseUnit* unit) const
+{
+	assert(!mResolvingAttack && "mutating the battle from OnResolveAttack");
+	if (!unit || !unit->IsAlive())
+	{
+		return false;
+	}
+	mpGrid->RemoveUnitFromTile(unit);
+	unit->mWithdrawn = true;
+	Notify(OnUnitWithdrawn, unit);
+	return true;
+}
+
 void FBattleController::SetRequireWait(bool require)
 {
 	mTeamSystem.SetRequireWait(require);

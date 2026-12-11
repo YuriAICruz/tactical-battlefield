@@ -14,7 +14,7 @@ bool FBaseUnit::IsEnemy(const FBaseUnit* actor) const
 
 bool FBaseUnit::IsAlive() const
 {
-	return mBaseCombatStats.health > 0;
+	return mBaseCombatStats.health > 0 && !mWithdrawn;
 }
 
 void FBaseUnit::ReceiveDamage(int32 damage)

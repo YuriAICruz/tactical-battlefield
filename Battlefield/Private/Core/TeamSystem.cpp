@@ -108,7 +108,8 @@ bool FTeamSystem::IsTeamDefeated(ETeams team) const
 			continue;
 		}
 
-		if (actor->IsAlive())
+		// A unit that withdrew (escaped) is not a loss: a team that only withdrew is not defeated.
+		if (actor->IsAlive() || actor->IsWithdrawn())
 		{
 			bFoundLivingActor = true;
 			break;
