@@ -1,4 +1,5 @@
 #include "Framework/AutomationShim.h"
+#include <algorithm>
 #include <type_traits>
 #include "Core/BaseUnit.h"
 #include "Core/BattleController.h"
@@ -1317,5 +1318,77 @@ bool AttackBlockedByLineOfFireTest::RunTest(const FString& Parameters)
 
 	grid.SetLineOfFireEnabled(false);
 	TestTrue(TEXT("Off: the same strike is allowed"), controller.AttackUnitWithWeapon(player, enemy));
+	return true;
+}
+
+// ---- DLL feature 14: a unit withdraws (escapes) from the battle
+
+BATTLEFIELD_CONTROLLER_TEST(WithdrawUnitTest)
+
+bool WithdrawUnitTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* runner = TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1});
+	FBaseUnit* other = TestsHelper::SpawnUnit(controller, ETeams::Player, {2, 1});
+	FBaseUnit* enemy = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {1, 2});
+	int32 withdrawn = 0;
+	int32 died = 0;
+	controller.OnUnitWithdrawn = [&](const FBaseUnit* unit) { withdrawn += unit == runner ? 1 : 100; };
+	controller.OnUnitDied = [&](const FBaseUnit*) { ++died; };
+	const int32 health = runner->GetHealth();
+
+	TestTrue(TEXT("withdraw succeeds"), controller.WithdrawUnit(runner));
+	TestEqual(TEXT("OnUnitWithdrawn fired once, for the unit"), withdrawn, 1);
+	TestEqual(TEXT("no death event"), died, 0);
+	TestTrue(TEXT("the unit is withdrawn"), runner->IsWithdrawn());
+	TestFalse(TEXT("and not alive on the field"), runner->IsAlive());
+	TestEqual(TEXT("it keeps its health"), runner->GetHealth(), health);
+	TestNull(TEXT("its tile is free"), grid.TryGetTile(1, 1)->unit);
+
+	std::vector<FBaseUnit*> units;
+	controller.GetQueryController()->GetUnitsForTeam(ETeams::Player, units);
+	TestEqual(TEXT("only the other player unit is live"), units.size(), static_cast<size_t>(1));
+	TestTrue(TEXT("the live one is the other unit"), !units.empty() && units[0] == other);
+	controller.GetQueryController()->GetActableUnits(ETeams::Player, units);
+	TestEqual(TEXT("only the other unit can act"), units.size(), static_cast<size_t>(1));
+
+	TestFalse(TEXT("a withdrawn unit cannot move"), controller.MoveUnit(runner, {1, 0}));
+	TestFalse(TEXT("nor wait"), controller.WaitUnit(runner));
+	TestFalse(TEXT("nor attack"), controller.AttackUnitWithWeapon(runner, enemy));
+	std::vector<const FGridEntity*> targets;
+	controller.GetQueryController()->GetAttackableTargets(enemy, targets);
+	TestFalse(TEXT("and nobody can target it"), std::ranges::find(targets, runner) != targets.end());
+	TestNotNull(TEXT("another unit may take the tile"),
+	            TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1}));
+
+	TestFalse(TEXT("twice: refused"), controller.WithdrawUnit(runner));
+	TestFalse(TEXT("null: refused"), controller.WithdrawUnit(nullptr));
+	enemy->ReceiveDamage(enemy->GetHealth());
+	TestFalse(TEXT("a dead unit: refused"), controller.WithdrawUnit(enemy));
+	TestEqual(TEXT("no more withdraw events"), withdrawn, 1);
+	return true;
+}
+
+BATTLEFIELD_CONTROLLER_TEST(WithdrawIsNotADefeatTest)
+
+bool WithdrawIsNotADefeatTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* a = TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1});
+	FBaseUnit* b = TestsHelper::SpawnUnit(controller, ETeams::Player, {2, 1});
+	TestsHelper::SpawnUnit(controller, ETeams::Enemy, {8, 8});
+	int32 winners = 0;
+	controller.OnWinnerDeclared = [&](ETeams) { ++winners; };
+
+	controller.WithdrawUnit(a);
+	controller.WithdrawUnit(b);
+	TestFalse(TEXT("every player unit withdrew: no winner"), controller.GetQueryController()->HasWinner());
+	TestEqual(TEXT("no winner event"), winners, 0);
+
+	FBaseUnit* c = TestsHelper::SpawnUnit(controller, ETeams::Player, {3, 1});
+	c->ReceiveDamage(c->GetHealth());
+	TestFalse(TEXT("one dead, the rest withdrew: still no winner"), controller.GetQueryController()->HasWinner());
 	return true;
 }

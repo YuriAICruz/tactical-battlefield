@@ -887,3 +887,42 @@ bool TileSightFlagRestoreTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("hash back to the record"), controller.GetStateHash(), base);
 	return true;
 }
+
+BATTLE_HISTORY_TEST(WithdrawnUnitRestoreTest)
+
+bool WithdrawnUnitRestoreTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller(&grid);
+	controller.StartBattle(MakeBattle());
+	FBaseUnit* celica = FindByName(controller, "celica");
+	const int32 health = celica->GetHealth();
+
+	FBattleHistory history;
+	history.Capture(controller); // 0: celica on (1,2)
+	const uint64 before = controller.GetStateHash();
+	TestTrue(TEXT("withdraw"), controller.WithdrawUnit(celica));
+	TestNotEqual(TEXT("withdrawing changes the hash"), controller.GetStateHash(), before);
+	history.Capture(controller); // 1: celica gone
+	const uint64 after = controller.GetStateHash();
+
+	TestTrue(TEXT("restore the record before"), history.Restore(controller, 0));
+	celica = FindByName(controller, "celica");
+	TestNotNull(TEXT("celica is a live unit again"), celica);
+	if (!celica)
+	{
+		return false;
+	}
+	TestFalse(TEXT("not withdrawn"), celica->IsWithdrawn());
+	TestTrue(TEXT("on her tile"), grid.TryGetTile(1, 2)->unit == celica);
+	TestEqual(TEXT("same health"), celica->GetHealth(), health);
+	TestEqual(TEXT("hash back to the record"), controller.GetStateHash(), before);
+	TestTrue(TEXT("she can withdraw again"), controller.WithdrawUnit(celica));
+
+	TestTrue(TEXT("restore the record after"), history.Restore(controller, 1));
+	TestNull(TEXT("forward: not a live unit"), FindByName(controller, "celica"));
+	TestNull(TEXT("her tile is free"), grid.TryGetTile(1, 2)->unit);
+	TestEqual(TEXT("hash of the record after"), controller.GetStateHash(), after);
+	TestFalse(TEXT("no winner: the team only withdrew one unit"), controller.GetQueryController()->HasWinner());
+	return true;
+}
