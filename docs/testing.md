@@ -4,7 +4,7 @@
 
 `BattlefieldTests.dll` contains the 166 automation tests of the Unreal module, transpiled from
 `Source/Battlefield/Private/Tests` (the bodies are the originals; only the framework underneath changed), plus the
-12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` 26 for `features/11-campaign.md` and 19 for `features/12-battle-state-history.md` (313 in total), spread over the suites below.
+12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` 26 for `features/11-campaign.md` 19 for `features/12-battle-state-history.md` and 9 for `features/13-line-of-fire.md` (322 in total), spread over the suites below.
 
 | Suite (name prefix) | Source file | Tests | Covers |
 |---|---|---|---|

@@ -27,7 +27,10 @@ tests), including placeholders that are not finished yet. Section 10 lists them 
   number of steps. `GetNeighbours(coord, out, size, includeCenter)` returns the Manhattan diamond of radius
   `size`, clipped to the board.
 * **Line of sight** walks a Bresenham line; every tile strictly between the endpoints must be passable
-  (`checkBlockedTiles` decides whether units also block).
+  (`checkBlockedTiles` decides whether units also block). It is used for vision only.
+* **Line of fire** (`HasLineOfFire`, feature 13) is a separate, symmetric test from tile centre to tile centre: it is
+  blocked only by tiles flagged with `SetTileBlocksSight` (not by weight or units), and at an exact grid corner only
+  when both side tiles block. With `SetLineOfFireEnabled(true)` the attack queries and `AttackUnitWithWeapon` use it.
 
 ## 3. Units
 
@@ -128,7 +131,7 @@ is blocked/occupied/off-board, or creation fails. `SpawnUnit` can also be used o
 | `GetUnitAt(coord)` | unit on a tile or `nullptr` |
 | `GetAttackableTargets(unit, out)` | occupants inside the equipped weapon band whose team is not the unit's own |
 | `GetAttackableTargetsFrom(unit, tile, out)` | the same, as if the unit stood on `tile` |
-| `GetAttackArea(unit, tile, out)` | tiles inside the equipped weapon band from `tile` (overlay and AI), empty when unarmed |
+| `GetAttackArea(unit, tile, out)` | tiles inside the equipped weapon band from `tile` (overlay and AI), empty when unarmed; with line of fire on, only tiles `HasLineOfFire` from `tile` |
 | `GetVisibleUnits(unit, out, mask)` | units of other teams inside the weighted vision area |
 | `HasLineOfSight(unit, coord)` | within vision range and not blocked by walls |
 | `FindNearestUnit(unit, range)` | nearest living unit of another team inside the Manhattan radius `range`, ranked by weighted distance |

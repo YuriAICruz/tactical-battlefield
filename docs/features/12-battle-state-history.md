@@ -31,7 +31,7 @@ Split by how often it changes. Dynamic data lives in the record; slow data lives
 | Per unit profile: team, name, tag, base combat stats, base turn resources | pool, referenced by index | canonical bytes |
 | Per unit attributes (`std::map<FName, int32>`) | pool | sorted key/value pairs |
 | Per unit weapon list (`std::vector<FWeaponDef>`) | pool | canonical bytes |
-| Grid tile layer (weights and tags) | pool, one reference per record | canonical bytes; usually the same blob for the whole battle |
+| Grid tile layer (weights, tags and the blocks-sight flag of feature 13) | pool, one reference per record | canonical bytes; usually the same blob for the whole battle |
 | Client blob | pool | as given |
 
 Not in a record: callbacks, the action registry and `OnResolveAttack` (client code, not state), grid search scratch buffers, occupancy (rebuilt from unit positions), the team system's actor list (rebuilt from units).
