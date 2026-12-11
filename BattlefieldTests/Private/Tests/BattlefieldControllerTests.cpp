@@ -1294,3 +1294,28 @@ bool GetTargetsCallbackIsReachableTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Two tiles"), static_cast<int32>(targets.size()), 2);
 	return true;
 }
+
+// ---- Line of fire (DLL feature 13) ----
+
+BATTLEFIELD_CONTROLLER_TEST(AttackBlockedByLineOfFireTest)
+
+bool AttackBlockedByLineOfFireTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* player = TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1});
+	player->SetWeapons({TestsHelper::MakeWeapon("bow", 2, 2)});
+	FBaseUnit* enemy = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {1, 3});
+	grid.SetTileBlocksSight(1, 2, true);
+	grid.SetLineOfFireEnabled(true);
+
+	const int32 health = enemy->GetHealth();
+	const int32 ap = player->GetActionPoints();
+	TestFalse(TEXT("On: the strike through the pillar is refused"), controller.AttackUnitWithWeapon(player, enemy));
+	TestEqual(TEXT("No damage"), enemy->GetHealth(), health);
+	TestEqual(TEXT("No AP spent"), player->GetActionPoints(), ap);
+
+	grid.SetLineOfFireEnabled(false);
+	TestTrue(TEXT("Off: the same strike is allowed"), controller.AttackUnitWithWeapon(player, enemy));
+	return true;
+}

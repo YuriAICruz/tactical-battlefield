@@ -861,3 +861,29 @@ bool RepeatedRestoresAreStableTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("restore is idempotent"), controller.GetStateHash(), once);
 	return true;
 }
+
+// ---- Line of fire (DLL feature 13): the sight flag is part of the tile layer ----
+
+BATTLE_HISTORY_TEST(TileSightFlagRestoreTest)
+
+bool TileSightFlagRestoreTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller(&grid);
+	controller.StartBattle(MakeBattle());
+	grid.SetTileBlocksSight(3, 3, true);
+
+	FBattleHistory history;
+	history.Capture(controller);
+	const uint64 base = controller.GetStateHash();
+
+	grid.SetTileBlocksSight(3, 3, false);
+	grid.SetTileBlocksSight(7, 7, true);
+	TestNotEqual(TEXT("the sight flag changes the hash"), controller.GetStateHash(), base);
+
+	TestTrue(TEXT("restore succeeds"), history.Restore(controller, 0));
+	TestTrue(TEXT("(3,3) blocks sight again"), grid.BlocksSight(3, 3));
+	TestFalse(TEXT("(7,7) does not"), grid.BlocksSight(7, 7));
+	TestEqual(TEXT("hash back to the record"), controller.GetStateHash(), base);
+	return true;
+}

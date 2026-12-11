@@ -1101,3 +1101,130 @@ bool TileTagDoesNotAffectBlockingOrSightTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+// ---- Line of fire (DLL feature 13) ----
+
+GRID_TEST(LineOfFireOpenGridTest)
+
+bool LineOfFireOpenGridTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	Grid.SetTile(4, 4, FGrid::kImpassableWeight, 4); // a river: impassable but sees through
+
+	TestTrue(TEXT("Straight line"), Grid.HasLineOfFire({0, 0}, {9, 0}));
+	TestTrue(TEXT("Diagonal line"), Grid.HasLineOfFire({0, 0}, {9, 9}));
+	TestTrue(TEXT("Same tile"), Grid.HasLineOfFire({3, 3}, {3, 3}));
+	TestTrue(TEXT("An impassable tile does not block fire"), Grid.HasLineOfFire({4, 0}, {4, 9}));
+	TestFalse(TEXT("Start outside the grid"), Grid.HasLineOfFire({-1, 0}, {3, 3}));
+	TestFalse(TEXT("End outside the grid"), Grid.HasLineOfFire({3, 3}, {3, 10}));
+	TestFalse(TEXT("Line of fire is off by default"), Grid.IsLineOfFireEnabled());
+	return true;
+}
+
+GRID_TEST(LineOfFireSightFlagTest)
+
+bool LineOfFireSightFlagTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	TestFalse(TEXT("No tile blocks sight by default"), Grid.BlocksSight(5, 5));
+
+	Grid.SetTileBlocksSight(5, 5, true);
+	TestTrue(TEXT("Flag set"), Grid.BlocksSight(5, 5));
+	TestEqual(TEXT("Weight untouched"), static_cast<int32>(Grid.TryGetTile(5, 5)->weight), 0);
+	TestFalse(TEXT("The flag does not block movement"), Grid.IsBlocked(5, 5));
+
+	Grid.SetTile(5, 5, 2, 9);
+	TestTrue(TEXT("SetTile keeps the flag"), Grid.BlocksSight(5, 5));
+
+	Grid.SetTileBlocksSight(-1, 5, true);
+	Grid.SetTileBlocksSight(5, 10, true);
+	TestFalse(TEXT("Outside the grid never blocks"), Grid.BlocksSight(-1, 5));
+	TestFalse(TEXT("Outside the grid never blocks (2)"), Grid.BlocksSight(5, 10));
+
+	Grid.SetTileBlocksSight(5, 5, false);
+	TestFalse(TEXT("Flag cleared"), Grid.BlocksSight(5, 5));
+	return true;
+}
+
+GRID_TEST(LineOfFirePillarShadowTest)
+
+bool LineOfFirePillarShadowTest::RunTest(const FString& Parameters)
+{
+	// Shooter at (5,5), pillar right next to it at (5,4): the shadow is the three tiles behind and the one past them.
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	Grid.SetTileBlocksSight(5, 4, true);
+	const FGrid::FGridCoordinate shooter{5, 5};
+
+	TestFalse(TEXT("Straight behind"), Grid.HasLineOfFire(shooter, {5, 3}));
+	TestFalse(TEXT("Behind, left"), Grid.HasLineOfFire(shooter, {4, 3}));
+	TestFalse(TEXT("Behind, right"), Grid.HasLineOfFire(shooter, {6, 3}));
+	TestFalse(TEXT("Two behind"), Grid.HasLineOfFire(shooter, {5, 2}));
+	TestTrue(TEXT("Beside the pillar"), Grid.HasLineOfFire(shooter, {4, 4}));
+	TestTrue(TEXT("Past the pillar's corner"), Grid.HasLineOfFire(shooter, {3, 4}));
+	TestTrue(TEXT("Away from the pillar"), Grid.HasLineOfFire(shooter, {5, 8}));
+	TestTrue(TEXT("The pillar tile itself (end tiles never block)"), Grid.HasLineOfFire(shooter, {5, 4}));
+
+	// A pillar further away casts a narrower shadow: (3,1) is hidden by the near pillar, not by the far one.
+	TestFalse(TEXT("Near pillar hides (3,1)"), Grid.HasLineOfFire(shooter, {3, 1}));
+	FGrid Far = TestsHelper::CreateTestGrid();
+	Far.SetTileBlocksSight(5, 3, true);
+	TestFalse(TEXT("Far pillar: straight behind"), Far.HasLineOfFire(shooter, {5, 1}));
+	TestTrue(TEXT("Far pillar: (3,1) is visible"), Far.HasLineOfFire(shooter, {3, 1}));
+	return true;
+}
+
+GRID_TEST(LineOfFireCornerRuleTest)
+
+bool LineOfFireCornerRuleTest::RunTest(const FString& Parameters)
+{
+	// (0,0) -> (2,2) runs exactly through the corner shared by (0,0), (1,0), (0,1) and (1,1).
+	FGrid One = TestsHelper::CreateTestGrid();
+	One.SetTileBlocksSight(1, 0, true);
+	TestTrue(TEXT("One pillar at the corner does not block"), One.HasLineOfFire({0, 0}, {2, 2}));
+
+	FGrid Two = TestsHelper::CreateTestGrid();
+	Two.SetTileBlocksSight(1, 0, true);
+	Two.SetTileBlocksSight(0, 1, true);
+	TestFalse(TEXT("Two diagonal pillars close the gap"), Two.HasLineOfFire({0, 0}, {2, 2}));
+	TestFalse(TEXT("Two diagonal pillars, the other way"), Two.HasLineOfFire({2, 2}, {0, 0}));
+
+	FGrid OnPath = TestsHelper::CreateTestGrid();
+	OnPath.SetTileBlocksSight(1, 1, true);
+	TestFalse(TEXT("A pillar on the diagonal blocks"), OnPath.HasLineOfFire({0, 0}, {2, 2}));
+	return true;
+}
+
+GRID_TEST(LineOfFireIsSymmetricTest)
+
+bool LineOfFireIsSymmetricTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	// A fixed scatter of pillars (about one tile in five).
+	for (int32 y = 0; y < 10; ++y)
+	{
+		for (int32 x = 0; x < 10; ++x)
+		{
+			if ((x * 7 + y * 13) % 5 == 0)
+			{
+				Grid.SetTileBlocksSight(x, y, true);
+			}
+		}
+	}
+
+	int32 mismatches = 0;
+	int32 blocked = 0;
+	for (int32 a = 0; a < 100; ++a)
+	{
+		for (int32 b = 0; b < 100; ++b)
+		{
+			const FGrid::FGridCoordinate from{a % 10, a / 10};
+			const FGrid::FGridCoordinate to{b % 10, b / 10};
+			const bool there = Grid.HasLineOfFire(from, to);
+			mismatches += there != Grid.HasLineOfFire(to, from) ? 1 : 0;
+			blocked += there ? 0 : 1;
+		}
+	}
+	TestEqual(TEXT("A sees B exactly when B sees A"), mismatches, 0);
+	TestTrue(TEXT("The scatter blocks some lines"), blocked > 0);
+	return true;
+}

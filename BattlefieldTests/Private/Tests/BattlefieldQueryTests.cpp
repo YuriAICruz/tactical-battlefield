@@ -746,3 +746,63 @@ bool GetAvailableActionsDeadOrNullTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Dead unit: empty"), actions.empty());
 	return true;
 }
+
+// ---- Line of fire (DLL feature 13) ----
+
+BATTLEFIELD_QUERY_TEST(AttackAreaLineOfFireTest)
+
+bool AttackAreaLineOfFireTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* unit = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+	unit->SetWeapons({TestsHelper::MakeWeapon("bow", 1, 3)});
+	grid.SetTileBlocksSight(5, 4, true);
+
+	std::vector<FGrid::FGridCoordinate> area;
+	controller.GetQueryController()->GetAttackArea(unit, {5, 5}, area);
+	TestTrue(TEXT("Off: the shadow is in the area"), TestsHelper::ContainsTile(area, {5, 3}));
+	const size_t fullSize = area.size();
+
+	grid.SetLineOfFireEnabled(true);
+	controller.GetQueryController()->GetAttackArea(unit, {5, 5}, area);
+	TestFalse(TEXT("On: straight behind is cut"), TestsHelper::ContainsTile(area, {5, 3}));
+	TestFalse(TEXT("On: behind left is cut"), TestsHelper::ContainsTile(area, {4, 3}));
+	TestFalse(TEXT("On: behind right is cut"), TestsHelper::ContainsTile(area, {6, 3}));
+	TestFalse(TEXT("On: two behind is cut"), TestsHelper::ContainsTile(area, {5, 2}));
+	TestTrue(TEXT("On: beside the pillar stays"), TestsHelper::ContainsTile(area, {4, 4}));
+	TestTrue(TEXT("On: the other side stays"), TestsHelper::ContainsTile(area, {5, 8}));
+	TestEqual(TEXT("On: exactly four tiles are cut"), static_cast<int32>(fullSize - area.size()), 4);
+
+	// From another tile the same pillar casts another shadow.
+	controller.GetQueryController()->GetAttackArea(unit, {4, 5}, area);
+	TestTrue(TEXT("From (4,5): (4,3) is in line of fire"), TestsHelper::ContainsTile(area, {4, 3}));
+	return true;
+}
+
+BATTLEFIELD_QUERY_TEST(AttackableTargetsLineOfFireTest)
+
+bool AttackableTargetsLineOfFireTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* archer = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+	archer->SetWeapons({TestsHelper::MakeWeapon("bow", 2, 2)});
+	FBaseUnit* hidden = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {5, 3});
+	FBaseUnit* open = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {7, 5});
+	grid.SetTileBlocksSight(5, 4, true);
+
+	std::vector<const FGridEntity*> targets;
+	controller.GetQueryController()->GetAttackableTargets(archer, targets);
+	TestEqual(TEXT("Off: both enemies are targets"), static_cast<int32>(targets.size()), 2);
+
+	grid.SetLineOfFireEnabled(true);
+	controller.GetQueryController()->GetAttackableTargets(archer, targets);
+	TestEqual(TEXT("On: one target"), static_cast<int32>(targets.size()), 1);
+	TestTrue(TEXT("On: the one in the open"), !targets.empty() && targets[0] == open);
+
+	controller.GetQueryController()->GetAttackableTargetsFrom(archer, {4, 4}, targets);
+	TestTrue(TEXT("From (4,4) the hidden enemy is in line of fire"),
+	         std::ranges::find(targets, static_cast<const FGridEntity*>(hidden)) != targets.end());
+	return true;
+}
