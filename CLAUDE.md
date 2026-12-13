@@ -9,6 +9,13 @@ Workflows are written in PlantUML; render them with any PlantUML viewer.
 - Everything must be tested. Every feature, fix or behavior change needs a test that covers it (tests live in `BattlefieldTests`).
 - Never report a task as done without running the tests.
 - When reporting back, describe each test created (what it covers, why) and show its actual result (command run + output).
+- **Ask permission before every test change.** Before you edit, delete, rename, disable or skip an existing test (this includes a weaker assert, a new expected value, or a change to a shared test helper or fixture):
+  1. Describe the change: file, test name, before → after.
+  2. Explain why it is necessary: what behavior changed, or what is wrong in the current test. "To make it pass" is not a reason.
+  3. Wait for a clear "yes" in chat. A yes covers only the changes described.
+
+  Adding a new test needs no permission. Once a test exists, this rule applies to it, even if it was written earlier in the same task.
+- The final report lists every changed test, what changed and why.
 
 ### Rules for all work
 - Before starting, create a new branch from the current branch.
@@ -27,10 +34,14 @@ start
 :Create branch from current branch;
 :Implement (feature / cpp / cmake / lua);
 :Write tests covering the feature;
+if (An existing test must change?) then (yes)
+  :Describe the change and why it is necessary;
+  :Wait for the user's yes before editing it;
+endif
 :Build and run tests;
 if (Tests pass?) then (yes)
 else (no)
-  :Fix code or tests;
+  :Fix code or tests\n(changing a test needs the user's yes first);
   back to :Build and run tests;
 endif
 :Split changes by type\n(test / feature / cpp / lua / cmake);
@@ -78,6 +89,7 @@ title Final report
 start
 :Branch name;
 :Tests created\n(name, what it covers);
+:Tests changed\n(name, what changed, why);
 :Test result\n(command + output);
 :Commits made (type, hash, summary);
 :PR description\n(not opened, text only);
