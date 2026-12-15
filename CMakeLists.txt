@@ -17,10 +17,12 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll and the console runner" ON)
 
+add_subdirectory(Grid)
 add_subdirectory(Battlefield)
 
 if(BATTLEFIELD_BUILD_TESTS)
   enable_testing()
+  add_subdirectory(Grid/Tests)
   add_subdirectory(BattlefieldTests)
   # F5 in Visual Studio / Rider runs the tests under the debugger.
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT BattlefieldTestRunner)

@@ -10,15 +10,15 @@ add_library(Battlefield SHARED
   Private/Core/BattlefieldData.cpp
   Private/Core/Campaign.cpp
   Private/Core/Conversation.cpp
-  Private/Core/Grid.cpp
-  Private/Core/GridEntity.cpp
   Private/Core/TeamSystem.cpp
   Private/Core/TextSequence.cpp
   Private/Core/Troupe.cpp
   Private/Core/StatusEffects/BaseStatusEffect.cpp
   Private/Core/StatusEffects/StatusEffect.cpp
-  Private/Math/GridMath.cpp
 )
+
+# The grid lives in Grid.dll. PUBLIC: Battlefield's headers expose FGrid, FGridEntity and ETeams.
+target_link_libraries(Battlefield PUBLIC Grid)
 
 target_include_directories(Battlefield
   PUBLIC  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Public>
@@ -47,8 +47,14 @@ install(DIRECTORY Public/ DESTINATION include)
 install(EXPORT BattlefieldTargets NAMESPACE Battlefield:: FILE BattlefieldTargets.cmake
   DESTINATION lib/cmake/Battlefield)
 
+# The package needs Grid.dll's package: it sits next to this one in lib/cmake unless the client already set Grid_DIR.
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/BattlefieldConfig.cmake
-  "include(\"\${CMAKE_CURRENT_LIST_DIR}/BattlefieldTargets.cmake\")
+  "include(CMakeFindDependencyMacro)
+if(NOT Grid_DIR)
+  set(Grid_DIR \"\${CMAKE_CURRENT_LIST_DIR}/../Grid\")
+endif()
+find_dependency(Grid CONFIG)
+include(\"\${CMAKE_CURRENT_LIST_DIR}/BattlefieldTargets.cmake\")
 ")
 write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/BattlefieldConfigVersion.cmake
   VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
