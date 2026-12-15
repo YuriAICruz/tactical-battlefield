@@ -1392,3 +1392,24 @@ bool WithdrawIsNotADefeatTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("one dead, the rest withdrew: still no winner"), controller.GetQueryController()->HasWinner());
 	return true;
 }
+
+// ---- Corner fire (DLL feature 15) ----
+
+BATTLEFIELD_CONTROLLER_TEST(AttackAroundCornerTest)
+
+bool AttackAroundCornerTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* player = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+	player->SetWeapons({TestsHelper::MakeWeapon("rifle", 1, 4)});
+	FBaseUnit* enemy = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {5, 2});
+	grid.SetTileBlocksSight(5, 4, true);
+	grid.SetLineOfFireEnabled(true);
+
+	const int32 ap = player->GetActionPoints();
+	TestTrue(TEXT("The strike around the corner is allowed"), controller.AttackUnitWithWeapon(player, enemy));
+	TestTrue(TEXT("AP spent"), player->GetActionPoints() < ap);
+	TestTrue(TEXT("The attacker did not move"), grid.GetUnitPosition(player) == FGrid::FGridCoordinate{5, 5});
+	return true;
+}

@@ -764,6 +764,10 @@ bool AttackAreaLineOfFireTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Off: the shadow is in the area"), TestsHelper::ContainsTile(area, {5, 3}));
 	const size_t fullSize = area.size();
 
+	// Walls in the sense of movement on both sides, so the unit cannot lean out: this test is about the shadow alone.
+	grid.SetTileWeight(4, 5, FGrid::kImpassableWeight);
+	grid.SetTileWeight(6, 5, FGrid::kImpassableWeight);
+
 	grid.SetLineOfFireEnabled(true);
 	controller.GetQueryController()->GetAttackArea(unit, {5, 5}, area);
 	TestFalse(TEXT("On: straight behind is cut"), TestsHelper::ContainsTile(area, {5, 3}));
@@ -804,5 +808,61 @@ bool AttackableTargetsLineOfFireTest::RunTest(const FString& Parameters)
 	controller.GetQueryController()->GetAttackableTargetsFrom(archer, {4, 4}, targets);
 	TestTrue(TEXT("From (4,4) the hidden enemy is in line of fire"),
 	         std::ranges::find(targets, static_cast<const FGridEntity*>(hidden)) != targets.end());
+	return true;
+}
+
+// ---- Corner fire (DLL feature 15) ----
+
+BATTLEFIELD_QUERY_TEST(AttackAreaCornerFireTest)
+
+bool AttackAreaCornerFireTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* unit = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+	unit->SetWeapons({TestsHelper::MakeWeapon("bow", 1, 3)});
+	grid.SetTileBlocksSight(5, 4, true);
+	grid.SetLineOfFireEnabled(true);
+
+	std::vector<FGrid::FGridCoordinate> area;
+	controller.GetQueryController()->GetAttackArea(unit, {5, 5}, area);
+	TestTrue(TEXT("Behind the pillar, seen from a corner"), TestsHelper::ContainsTile(area, {4, 3}));
+	TestTrue(TEXT("Four to the side: three from the lean tile"), TestsHelper::ContainsTile(area, {1, 5}));
+	TestFalse(TEXT("Never the own tile"), TestsHelper::ContainsTile(area, {5, 5}));
+	int32 doubles = 0;
+	for (size_t a = 0; a < area.size(); ++a)
+	{
+		for (size_t b = a + 1; b < area.size(); ++b)
+		{
+			doubles += area[a] == area[b] ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("No tile twice"), doubles, 0);
+	return true;
+}
+
+BATTLEFIELD_QUERY_TEST(ReturnShotCornerTest)
+
+bool ReturnShotCornerTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* hidden = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+	hidden->SetWeapons({TestsHelper::MakeWeapon("rifle", 1, 4)});
+	FBaseUnit* foe = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {5, 2});
+	foe->SetWeapons({TestsHelper::MakeWeapon("rifle", 1, 4)});
+	grid.SetTileBlocksSight(5, 4, true);
+	grid.SetLineOfFireEnabled(true);
+	const auto queries = controller.GetQueryController();
+	FGrid::FGridCoordinate fire{-1, -1};
+	FGrid::FGridCoordinate hit{-1, -1};
+
+	TestFalse(TEXT("The foe cannot open fire on the unit in cover"), queries->FindShot(foe, {5, 2}, {5, 5}, fire));
+	TestTrue(TEXT("The unit in cover can, leaning out"), queries->FindShot(hidden, {5, 5}, {5, 2}, fire));
+	TestTrue(TEXT("It can be shot back"), queries->FindReturnShot(foe, {5, 2}, hidden, {5, 5}, fire, hit));
+	TestTrue(TEXT("Struck where it leaned out"), hit.y == 5 && hit.x != 5);
+
+	foe->SetWeapons({TestsHelper::MakeWeapon("pistol", 1, 2)});
+	TestFalse(TEXT("Too short to shoot back"), queries->FindReturnShot(foe, {5, 2}, hidden, {5, 5}, fire, hit));
 	return true;
 }

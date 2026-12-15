@@ -1228,3 +1228,62 @@ bool LineOfFireIsSymmetricTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The scatter blocks some lines"), blocked > 0);
 	return true;
 }
+
+// ---- Corner fire (DLL feature 15) ----
+
+GRID_TEST(FiringTilesCornerTest)
+
+bool FiringTilesCornerTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	Grid.SetTileBlocksSight(5, 4, true);
+	std::vector<FGrid::FGridCoordinate> tiles;
+
+	Grid.GetFiringTiles({5, 5}, tiles);
+	TestEqual(TEXT("Line of fire off: only the own tile"), static_cast<int32>(tiles.size()), 1);
+
+	Grid.SetLineOfFireEnabled(true);
+	Grid.GetFiringTiles({5, 5}, tiles);
+	TestEqual(TEXT("Both ends of the pillar"), static_cast<int32>(tiles.size()), 3);
+	TestTrue(TEXT("Own tile first"), !tiles.empty() && tiles[0] == FGrid::FGridCoordinate{5, 5});
+	TestTrue(TEXT("Lean left"), TestsHelper::ContainsTile(tiles, {4, 5}));
+	TestTrue(TEXT("Lean right"), TestsHelper::ContainsTile(tiles, {6, 5}));
+
+	Grid.GetFiringTiles({5, 7}, tiles);
+	TestEqual(TEXT("Not beside cover: only the own tile"), static_cast<int32>(tiles.size()), 1);
+
+	Grid.SetTileBlocksSight(4, 4, true);  // the wall goes on to the left: no corner there
+	Grid.GetFiringTiles({5, 5}, tiles);
+	TestFalse(TEXT("No corner on the left"), TestsHelper::ContainsTile(tiles, {4, 5}));
+	TestTrue(TEXT("The right end is still open"), TestsHelper::ContainsTile(tiles, {6, 5}));
+
+	Grid.SetTileWeight(6, 5, FGrid::kImpassableWeight);
+	Grid.GetFiringTiles({5, 5}, tiles);
+	TestFalse(TEXT("Cannot lean onto an impassable tile"), TestsHelper::ContainsTile(tiles, {6, 5}));
+
+	Grid.SetTileWeight(6, 5, 0);
+	Grid.SetTileBlocksSight(6, 5, true);
+	Grid.GetFiringTiles({5, 5}, tiles);
+	TestFalse(TEXT("Cannot lean into a sight blocker"), TestsHelper::ContainsTile(tiles, {6, 5}));
+	return true;
+}
+
+GRID_TEST(FindShotCornerTest)
+
+bool FindShotCornerTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	Grid.SetTileBlocksSight(5, 4, true);
+	Grid.SetLineOfFireEnabled(true);
+	FGrid::FGridCoordinate fire{-1, -1};
+
+	TestTrue(TEXT("Behind the pillar, from a corner"), Grid.FindShot({5, 5}, {5, 2}, 1, 4, fire));
+	TestTrue(TEXT("Shot from a lean tile"), fire.y == 5 && fire.x != 5);
+	TestFalse(TEXT("Range is counted from the lean tile: too short"), Grid.FindShot({5, 5}, {5, 2}, 1, 3, fire));
+	TestTrue(TEXT("One tile more reach sideways"), Grid.FindShot({5, 5}, {1, 5}, 1, 3, fire));
+	TestTrue(TEXT("From the left"), fire == FGrid::FGridCoordinate{4, 5});
+	TestTrue(TEXT("In the open the own tile is used"), Grid.FindShot({5, 5}, {5, 8}, 1, 3, fire));
+	TestTrue(TEXT("Own tile"), fire == FGrid::FGridCoordinate{5, 5});
+	TestFalse(TEXT("Melee does not lean"), Grid.FindShot({5, 5}, {3, 5}, 1, 1, fire));
+	return true;
+}
