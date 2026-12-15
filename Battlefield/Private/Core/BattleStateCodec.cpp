@@ -558,11 +558,14 @@ uint64 FBattleStateCodec::Encode(const FBattleController& controller, const std:
 	writer.Var(teams.mCurrentTeamsUnitsCount);
 
 	std::vector<uint8> blob;
-	PutVarint(blob, grid->GetWidth());
-	PutVarint(blob, grid->GetHeight());
-	for (int32 y = 0; y < grid->GetHeight(); ++y)
+	// Grid calls cross into Grid.dll: read the size once, not per tile.
+	const int32 gridWidth = grid->GetWidth();
+	const int32 gridHeight = grid->GetHeight();
+	PutVarint(blob, gridWidth);
+	PutVarint(blob, gridHeight);
+	for (int32 y = 0; y < gridHeight; ++y)
 	{
-		for (int32 x = 0; x < grid->GetWidth(); ++x)
+		for (int32 x = 0; x < gridWidth; ++x)
 		{
 			const FGrid::FTileData& tile = *grid->TryGetTile(x, y);
 			blob.push_back(static_cast<uint8>(tile.weight));
@@ -806,10 +809,11 @@ bool FBattleStateCodec::Restore(FBattleController& controller, const std::vector
 
 	// ---- Phase 2: apply. Nothing below can fail. ----
 	grid.ClearUnits();
+	const size_t gridWidth = grid.GetWidth();
 	for (size_t i = 0; i < state.tiles.size(); ++i)
 	{
-		const int32 x = static_cast<int32>(i % grid.GetWidth());
-		const int32 y = static_cast<int32>(i / grid.GetWidth());
+		const int32 x = static_cast<int32>(i % gridWidth);
+		const int32 y = static_cast<int32>(i / gridWidth);
 		grid.SetTile(x, y, state.tiles[i].first, state.tiles[i].second);
 		grid.SetTileBlocksSight(x, y, (state.tileFlags[i] & kTileBlocksSight) != 0);
 	}

@@ -8,7 +8,8 @@
 class BATTLEFIELD_API FBattlefieldLog
 {
 public:
-	// Pass nullptr to go back to silent mode. The same sink also receives Grid.dll's messages.
+	// Pass nullptr to go back to silent mode. This is Grid.dll's sink (FGridLog), so it also receives the grid's
+	// messages, and FGridLog::SetSink and this call are the same setting.
 	static void SetSink(FLogSink sink);
 	static FLogSink GetSink();
 

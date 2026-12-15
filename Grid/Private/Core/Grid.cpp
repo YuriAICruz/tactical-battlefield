@@ -6,6 +6,8 @@
 
 #include "Platform/GridLog.h"
 
+#define GRID_LOG(Verbosity, ...) FGridLog::Write(ELogVerbosity::Verbosity, __VA_ARGS__)
+
 static constexpr FGrid::FGridCoordinate kDirections[]
 {
 	{1, 0},
@@ -757,18 +759,36 @@ bool FGrid::TryGetRecordedPosition(const FGridEntity* actor, FGridCoordinate& po
 	return true;
 }
 
-void FGrid::RestoreUnitPosition(FGridEntity* actor, const FGridCoordinate& coord, bool onTile)
+bool FGrid::RestoreUnitPosition(FGridEntity* actor, const FGridCoordinate& coord, bool onTile)
 {
 	if (actor == nullptr || !IsValid(coord))
 	{
-		return;
+		return false;
+	}
+
+	FTileData* target = GetTile(coord);
+	if (onTile && target->unit != nullptr && target->unit != actor)
+	{
+		// Two units on one tile would leave one record pointing at a tile that belongs to the other.
+		return false;
+	}
+
+	auto it = mActorPositions.find(actor);
+	if (it != mActorPositions.end() && IsValid(it->second))
+	{
+		FTileData* oldTile = GetTile(it->second);
+		if (oldTile->unit == actor)
+		{
+			oldTile->unit = nullptr;
+		}
 	}
 
 	mActorPositions[actor] = coord;
 	if (onTile)
 	{
-		GetTile(coord)->unit = actor;
+		target->unit = actor;
 	}
+	return true;
 }
 
 void FGrid::SetTileWeight(int32 x, int32 y, int8_t weight)

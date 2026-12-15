@@ -17,10 +17,11 @@
 // ---------------------------------------------------------------------------
 // DLL export / import
 //   GRID_EXPORTS : defined while building the Grid DLL itself.
-//   GRID_STATIC  : defined when the sources are compiled into a static lib / directly.
-//                  BATTLEFIELD_STATIC also selects this, so one define keeps both libraries static.
+//   GRID_STATIC  : defined when the Grid sources are compiled into a static lib / directly. Independent of
+//                  BATTLEFIELD_STATIC: Grid is a SHARED target in CMake, so a client that wants it static must
+//                  compile Grid/Private itself and define this too.
 // ---------------------------------------------------------------------------
-#if defined(GRID_STATIC) || defined(BATTLEFIELD_STATIC)
+#if defined(GRID_STATIC)
 #define GRID_API
 #elif defined(_WIN32)
 #if defined(GRID_EXPORTS)

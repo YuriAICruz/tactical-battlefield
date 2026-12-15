@@ -20,6 +20,14 @@ FLogSink FGridLog::GetSink()
 
 void FGridLog::Write(ELogVerbosity verbosity, const char* format, ...)
 {
+	va_list args;
+	va_start(args, format);
+	WriteV(verbosity, format, args);
+	va_end(args);
+}
+
+void FGridLog::WriteV(ELogVerbosity verbosity, const char* format, va_list args)
+{
 	const FLogSink sink = gSink.load();
 	if (!sink)
 	{
@@ -27,10 +35,7 @@ void FGridLog::Write(ELogVerbosity verbosity, const char* format, ...)
 	}
 
 	char buffer[512];
-	va_list args;
-	va_start(args, format);
 	std::vsnprintf(buffer, sizeof(buffer), format, args);
-	va_end(args);
 
 	sink(verbosity, buffer);
 }

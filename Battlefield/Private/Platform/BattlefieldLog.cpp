@@ -1,37 +1,22 @@
 #include "Platform/BattlefieldLog.h"
-#include <atomic>
 #include <cstdarg>
-#include <cstdio>
 
-namespace
-{
-std::atomic<FLogSink> gSink{nullptr};
-}
+// The sink lives in Grid.dll (FGridLog): one sink serves both DLLs, so there is nothing to keep in sync.
 
 void FBattlefieldLog::SetSink(FLogSink sink)
 {
-	gSink.store(sink);
 	FGridLog::SetSink(sink);
 }
 
 FLogSink FBattlefieldLog::GetSink()
 {
-	return gSink.load();
+	return FGridLog::GetSink();
 }
 
 void FBattlefieldLog::Write(ELogVerbosity verbosity, const char* format, ...)
 {
-	const FLogSink sink = gSink.load();
-	if (!sink)
-	{
-		return;
-	}
-
-	char buffer[512];
 	va_list args;
 	va_start(args, format);
-	std::vsnprintf(buffer, sizeof(buffer), format, args);
+	FGridLog::WriteV(verbosity, format, args);
 	va_end(args);
-
-	sink(verbosity, buffer);
 }

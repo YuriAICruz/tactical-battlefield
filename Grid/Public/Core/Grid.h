@@ -123,8 +123,11 @@ public:
 	// false when the actor has no record. The tile at `position` may not point back at the actor.
 	bool TryGetRecordedPosition(const FGridEntity* actor, FGridCoordinate& position) const;
 	// State history: records `actor` at `coord`. With onTile the tile points at the actor too (a normal placement);
-	// without it only the position record is made. Out-of-bounds coordinates are ignored.
-	void RestoreUnitPosition(FGridEntity* actor, const FGridCoordinate& coord, bool onTile);
+	// without it only the position record is made. If the actor already had a record, the tile it pointed at is
+	// released first. Returns false and changes nothing for a null actor, an out-of-bounds coordinate, or (with
+	// onTile) a tile that holds another unit. Weights are not checked: a unit may stand on a tile that became
+	// impassable after it arrived, and a restore must be able to bring that state back.
+	bool RestoreUnitPosition(FGridEntity* actor, const FGridCoordinate& coord, bool onTile);
 	void SetTileWeight(int32 x, int32 y, int8_t weight);
 	// Out-of-bounds coordinates are ignored.
 	void SetTileTag(int32 x, int32 y, int32 tag);
