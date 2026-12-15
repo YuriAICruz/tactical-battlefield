@@ -919,6 +919,64 @@ bool FGrid::HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to
 	return true;
 }
 
+void FGrid::GetFiringTiles(const FGridCoordinate& from, std::vector<FGridCoordinate>& tiles) const
+{
+	tiles.clear();
+	tiles.push_back(from);
+	if (!mLineOfFire || !IsValid(from))
+	{
+		return;
+	}
+
+	static constexpr int32 kDirections[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	for (const auto& cover : kDirections)
+	{
+		if (!BlocksSight(from.x + cover[0], from.y + cover[1]))
+		{
+			continue;
+		}
+		for (const auto& side : kDirections)
+		{
+			if (side[0] * cover[0] + side[1] * cover[1] != 0)
+			{
+				continue;  // only the two sideways steps
+			}
+			const int32 x = from.x + side[0];
+			const int32 y = from.y + side[1];
+			const FTileData* tile = TryGetTile(x, y);
+			if (!tile || tile->blocksSight || tile->IsWeightBlocked() || BlocksSight(x + cover[0], y + cover[1]))
+			{
+				continue;
+			}
+			const FGridCoordinate step{x, y};
+			if (std::ranges::find(tiles, step) == tiles.end())
+			{
+				tiles.push_back(step);
+			}
+		}
+	}
+}
+
+bool FGrid::FindShot(const FGridCoordinate& from, const FGridCoordinate& to, int32 minRange, int32 maxRange,
+                     FGridCoordinate& fireTile) const
+{
+	std::vector<FGridCoordinate> tiles{from};
+	if (maxRange > 1)
+	{
+		GetFiringTiles(from, tiles);
+	}
+	for (const FGridCoordinate& tile : tiles)
+	{
+		const int32 distance = std::abs(to.x - tile.x) + std::abs(to.y - tile.y);
+		if (distance >= minRange && distance <= maxRange && (!mLineOfFire || HasLineOfFire(tile, to)))
+		{
+			fireTile = tile;
+			return true;
+		}
+	}
+	return false;
+}
+
 void FGrid::SetLineOfFireEnabled(bool enabled)
 {
 	mLineOfFire = enabled;

@@ -104,17 +104,68 @@ void FBattleQueries::GetAttackArea(const FBaseUnit* unit, FGrid::FGridCoordinate
 		return;
 	}
 
-	std::vector<FGrid::FGridCoordinate> inReach;
-	mpGrid->GetNeighbours(fromTile, inReach, static_cast<uint16_t>(weapon->maxRange));
-	for (const FGrid::FGridCoordinate& coord : inReach)
+	// A ranged weapon also reaches what it sees from the tiles the unit can lean out to (feature 15).
+	std::vector<FGrid::FGridCoordinate> firing{fromTile};
+	if (weapon->maxRange > 1)
 	{
-		const int32 distance = std::abs(coord.x - fromTile.x) + std::abs(coord.y - fromTile.y);
-		if (weapon->IsInRange(distance) &&
-			(!mpGrid->IsLineOfFireEnabled() || mpGrid->HasLineOfFire(fromTile, coord)))
+		mpGrid->GetFiringTiles(fromTile, firing);
+	}
+
+	std::vector<FGrid::FGridCoordinate> inReach;
+	for (const FGrid::FGridCoordinate& from : firing)
+	{
+		mpGrid->GetNeighbours(from, inReach, static_cast<uint16_t>(weapon->maxRange));
+		for (const FGrid::FGridCoordinate& coord : inReach)
 		{
-			area.push_back(coord);
+			const int32 distance = std::abs(coord.x - from.x) + std::abs(coord.y - from.y);
+			if (coord != fromTile && weapon->IsInRange(distance) &&
+				(!mpGrid->IsLineOfFireEnabled() || mpGrid->HasLineOfFire(from, coord)) &&
+				std::ranges::find(area, coord) == area.end())
+			{
+				area.push_back(coord);
+			}
 		}
 	}
+}
+
+bool FBattleQueries::FindShot(const FBaseUnit* shooter, FGrid::FGridCoordinate fromTile,
+                              FGrid::FGridCoordinate targetTile, FGrid::FGridCoordinate& fireTile) const
+{
+	const FWeaponDef* weapon = shooter ? shooter->GetEquippedWeapon() : nullptr;
+	return weapon && mpGrid->FindShot(fromTile, targetTile, weapon->minRange, weapon->maxRange, fireTile);
+}
+
+bool FBattleQueries::FindReturnShot(const FBaseUnit* shooter, FGrid::FGridCoordinate fromTile, const FBaseUnit* foe,
+                                    FGrid::FGridCoordinate foeTile, FGrid::FGridCoordinate& fireTile,
+                                    FGrid::FGridCoordinate& hitTile) const
+{
+	if (FindShot(shooter, fromTile, foeTile, fireTile))
+	{
+		hitTile = foeTile;
+		return true;
+	}
+
+	// The foe is only exposed elsewhere when it had to lean out to shoot the shooter.
+	FGrid::FGridCoordinate foeFire = foeTile;
+	const FWeaponDef* weapon = foe ? foe->GetEquippedWeapon() : nullptr;
+	if (!weapon || !FindShot(foe, foeTile, fromTile, foeFire) || foeFire == foeTile)
+	{
+		return false;
+	}
+
+	std::vector<FGrid::FGridCoordinate> exposed;
+	mpGrid->GetFiringTiles(foeTile, exposed);
+	for (const FGrid::FGridCoordinate& tile : exposed)
+	{
+		const int32 distance = std::abs(fromTile.x - tile.x) + std::abs(fromTile.y - tile.y);
+		if (tile != foeTile && weapon->IsInRange(distance) && mpGrid->HasLineOfFire(tile, fromTile) &&
+			FindShot(shooter, fromTile, tile, fireTile))
+		{
+			hitTile = tile;
+			return true;
+		}
+	}
+	return false;
 }
 
 void FBattleQueries::GetAttackableTargetsFrom(const FBaseUnit* unit, FGrid::FGridCoordinate tile,

@@ -139,6 +139,15 @@ public:
 	// both block sight. Running along a tile edge does not enter it. Symmetric: HasLineOfFire(a, b) ==
 	// HasLineOfFire(b, a). Units never block. False when either tile is outside the grid.
 	bool HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to) const;
+	// The tiles a ranged unit standing on `from` can shoot from (feature 15): `from` first, then, with line of fire
+	// on, the tiles it can lean out to. It leans around the end of a sight-blocking tile beside it: one step sideways,
+	// onto a tile that is walkable and does not block sight, where the tile diagonal to `from` on that side does not
+	// block sight either. Units are ignored: leaning out is not a move.
+	void GetFiringTiles(const FGridCoordinate& from, std::vector<FGridCoordinate>& tiles) const;
+	// Finds where a weapon with this band, held on `from`, can shoot `to` from: `from` itself or, when maxRange is
+	// above 1, a lean-out tile. The distance is measured from that tile, which also needs line of fire (when on).
+	bool FindShot(const FGridCoordinate& from, const FGridCoordinate& to, int32 minRange, int32 maxRange,
+	              FGridCoordinate& fireTile) const;
 	// When on, attack queries (GetAttackArea, GetAttackableTargets*) and FBattleController::AttackUnitWithWeapon
 	// drop the tiles without line of fire. Off by default.
 	void SetLineOfFireEnabled(bool enabled);

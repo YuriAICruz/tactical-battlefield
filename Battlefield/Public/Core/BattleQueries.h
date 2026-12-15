@@ -42,6 +42,15 @@ public:
 	// fire on (FGrid::SetLineOfFireEnabled), tiles without line of fire from `fromTile` are left out.
 	void GetAttackArea(const FBaseUnit* unit, FGrid::FGridCoordinate fromTile,
 	                   std::vector<FGrid::FGridCoordinate>& area) const;
+	// Where `shooter`, standing on `fromTile`, would shoot `targetTile` from with its equipped weapon
+	// (FGrid::FindShot). False when unarmed or nothing reaches.
+	bool FindShot(const FBaseUnit* shooter, FGrid::FGridCoordinate fromTile, FGrid::FGridCoordinate targetTile,
+	              FGrid::FGridCoordinate& fireTile) const;
+	// The shot back at `foe`: at its own tile, or else at a tile it leaned out to in order to shoot the shooter.
+	// `hitTile` is where the foe is struck.
+	bool FindReturnShot(const FBaseUnit* shooter, FGrid::FGridCoordinate fromTile, const FBaseUnit* foe,
+	                    FGrid::FGridCoordinate foeTile, FGrid::FGridCoordinate& fireTile,
+	                    FGrid::FGridCoordinate& hitTile) const;
 	void GetVisibleUnits(const FBaseUnit* unit, std::vector<const FGridEntity*>& units, ETeams filterMask) const;
 	bool HasLineOfSight(const FBaseUnit* unit, FGrid::FGridCoordinate target) const;
 	void GetVisionRange(FGrid::FGridCoordinate origin, int range, std::vector<FGrid::FGridCoordinate>& vision,

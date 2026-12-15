@@ -132,16 +132,14 @@ bool FBattleController::AttackUnitWithWeapon(FBaseUnit* attacker, FBaseUnit* tar
 	}
 	FGrid::FGridCoordinate attackerPos = mpGrid->GetUnitPosition(attacker);
 	FGrid::FGridCoordinate targetPos = mpGrid->GetUnitPosition(target);
-	if (!attacker->InRange(attackerPos, targetPos))
-	{
-		return false;
-	}
-	if (mpGrid->IsLineOfFireEnabled() && !mpGrid->HasLineOfFire(attackerPos, targetPos))
-	{
-		return false;
-	}
 	const FWeaponDef* weapon = attacker->GetEquippedWeapon();
 	if (!weapon)
+	{
+		return false;
+	}
+	// In range and in line of fire, from the own tile or one the attacker leans out to (feature 15).
+	FGrid::FGridCoordinate fireTile = attackerPos;
+	if (!mpGrid->FindShot(attackerPos, targetPos, weapon->minRange, weapon->maxRange, fireTile))
 	{
 		return false;
 	}
