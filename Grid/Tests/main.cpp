@@ -98,8 +98,8 @@ void TestUnitPlacementAndTeams()
 	CHECK(grid.MoveUnitToTile({5, 5}, &ally));
 	const int32 blocked = grid.GetWeightedDistance({5, 4}, {5, 6}, true, ETeams::Null);
 	const int32 crossed = grid.GetWeightedDistance({5, 4}, {5, 6}, true, ETeams::Player);
-	CHECK(crossed > 0);
-	CHECK(blocked == 0 || blocked > crossed);
+	CHECK(crossed == 2);
+	CHECK(blocked == 4);
 
 	grid.RemoveUnitFromTile(&player);
 	CHECK(!grid.IsBlocked(2, 2));
@@ -128,6 +128,37 @@ void TestRecordedPosition()
 	CHECK(grid.TryGetTile(4, 6)->unit == &entity);
 	grid.ClearUnits();
 	CHECK(!grid.TryGetRecordedPosition(&entity, position));
+}
+
+void TestRestoreContract()
+{
+	FGrid grid(10, 10);
+	FGridEntity a(1);
+	FGridEntity b(2);
+	Coord position;
+
+	// Restoring an entity that has a record releases its old tile.
+	CHECK(grid.MoveUnitToTile({1, 1}, &a));
+	CHECK(grid.RestoreUnitPosition(&a, {5, 5}, true));
+	CHECK(grid.TryGetTile(1, 1)->unit == nullptr);
+	CHECK(grid.TryGetTile(5, 5)->unit == &a);
+
+	// A tile that holds another unit is refused and nothing changes.
+	CHECK(grid.RestoreUnitPosition(&b, {8, 8}, true));
+	CHECK(!grid.RestoreUnitPosition(&b, {5, 5}, true));
+	CHECK(grid.TryGetTile(5, 5)->unit == &a);
+	CHECK(grid.TryGetTile(8, 8)->unit == &b);
+	CHECK(grid.TryGetRecordedPosition(&b, position) && position == Coord{8, 8});
+
+	// Null and out of bounds change nothing.
+	CHECK(!grid.RestoreUnitPosition(nullptr, {2, 2}, true));
+	CHECK(!grid.RestoreUnitPosition(&b, {10, 0}, true));
+	CHECK(grid.TryGetRecordedPosition(&b, position) && position == Coord{8, 8});
+
+	// A removed unit keeps its record (what the state codec relies on for withdrawn units).
+	grid.RemoveUnitFromTile(&a);
+	CHECK(grid.TryGetTile(5, 5)->unit == nullptr);
+	CHECK(grid.TryGetRecordedPosition(&a, position) && position == Coord{5, 5});
 }
 
 void TestWorldConversion()
@@ -164,6 +195,7 @@ int main()
 	TestUnitPlacementAndTeams();
 	TestLineOfFire();
 	TestRecordedPosition();
+	TestRestoreContract();
 	TestWorldConversion();
 	TestLogSink();
 

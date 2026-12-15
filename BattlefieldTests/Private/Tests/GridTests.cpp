@@ -1336,3 +1336,73 @@ bool RestoreUnitPositionTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Null entity is ignored"), Grid.TryGetTile(1, 1)->unit);
 	return true;
 }
+
+GRID_TEST(RestoreUnitPositionMovesTest)
+
+bool RestoreUnitPositionMovesTest::RunTest(const FString& Parameters)
+{
+	// Restoring an entity that already has a record must release the tile it pointed at.
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	FGridEntity entity(1);
+	FGrid::FGridCoordinate position;
+
+	TestTrue(TEXT("Placed by a move"), Grid.MoveUnitToTile({1, 1}, &entity));
+	TestTrue(TEXT("Restored elsewhere"), Grid.RestoreUnitPosition(&entity, {5, 5}, true));
+	TestNull(TEXT("Old tile is free"), Grid.TryGetTile(1, 1)->unit);
+	TestFalse(TEXT("Old tile is not blocked"), Grid.IsBlocked(1, 1));
+	TestTrue(TEXT("New tile holds it"), Grid.TryGetTile(5, 5)->unit == &entity);
+	TestTrue(TEXT("Record follows"), Grid.TryGetRecordedPosition(&entity, position) && position == FGrid::FGridCoordinate{5, 5});
+
+	TestTrue(TEXT("Record only, elsewhere"), Grid.RestoreUnitPosition(&entity, {7, 2}, false));
+	TestNull(TEXT("Tile of the earlier record is free"), Grid.TryGetTile(5, 5)->unit);
+	TestNull(TEXT("Record-only target has no pointer"), Grid.TryGetTile(7, 2)->unit);
+	TestTrue(TEXT("Record moved"), Grid.TryGetRecordedPosition(&entity, position) && position == FGrid::FGridCoordinate{7, 2});
+
+	TestTrue(TEXT("Same tile again"), Grid.RestoreUnitPosition(&entity, {7, 2}, true));
+	TestTrue(TEXT("Now on the tile"), Grid.TryGetTile(7, 2)->unit == &entity);
+	return true;
+}
+
+GRID_TEST(RestoreUnitPositionOccupiedTest)
+
+bool RestoreUnitPositionOccupiedTest::RunTest(const FString& Parameters)
+{
+	// A tile that holds another unit is refused and nothing changes.
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	FGridEntity first(1);
+	FGridEntity second(2);
+	FGrid::FGridCoordinate position;
+
+	TestTrue(TEXT("First placed"), Grid.RestoreUnitPosition(&first, {2, 2}, true));
+	TestTrue(TEXT("Second placed elsewhere"), Grid.RestoreUnitPosition(&second, {4, 4}, true));
+
+	TestFalse(TEXT("Occupied tile is refused"), Grid.RestoreUnitPosition(&second, {2, 2}, true));
+	TestTrue(TEXT("First still holds the tile"), Grid.TryGetTile(2, 2)->unit == &first);
+	TestTrue(TEXT("Second stays where it was"), Grid.TryGetTile(4, 4)->unit == &second);
+	TestTrue(TEXT("Second's record unchanged"), Grid.TryGetRecordedPosition(&second, position) && position == FGrid::FGridCoordinate{4, 4});
+
+	TestTrue(TEXT("A record-only restore may share the coordinate"), Grid.RestoreUnitPosition(&second, {2, 2}, false));
+	TestTrue(TEXT("First still holds the tile after it"), Grid.TryGetTile(2, 2)->unit == &first);
+	TestNull(TEXT("Second's old tile is free"), Grid.TryGetTile(4, 4)->unit);
+
+	TestTrue(TEXT("The holder may be restored onto its own tile"), Grid.RestoreUnitPosition(&first, {2, 2}, true));
+	TestTrue(TEXT("Still there"), Grid.TryGetTile(2, 2)->unit == &first);
+	return true;
+}
+
+GRID_TEST(RemoveUnitFromTileKeepsRecordTest)
+
+bool RemoveUnitFromTileKeepsRecordTest::RunTest(const FString& Parameters)
+{
+	// The state codec relies on this: a withdrawn unit has a position record and no tile.
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	FGridEntity entity(1);
+	FGrid::FGridCoordinate position;
+
+	TestTrue(TEXT("Placed"), Grid.MoveUnitToTile({3, 3}, &entity));
+	Grid.RemoveUnitFromTile(&entity);
+	TestNull(TEXT("Tile is free"), Grid.TryGetTile(3, 3)->unit);
+	TestTrue(TEXT("Record stays"), Grid.TryGetRecordedPosition(&entity, position));
+	TestTrue(TEXT("Record is the old tile"), position == FGrid::FGridCoordinate{3, 3});
+	return true;
+}

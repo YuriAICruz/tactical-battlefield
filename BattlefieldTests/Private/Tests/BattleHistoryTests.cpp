@@ -926,3 +926,85 @@ bool WithdrawnUnitRestoreTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("no winner: the team only withdrew one unit"), controller.GetQueryController()->HasWinner());
 	return true;
 }
+
+BATTLE_HISTORY_TEST(WithdrawnUnitKeepsRecordOnlyPositionTest)
+
+bool WithdrawnUnitKeepsRecordOnlyPositionTest::RunTest(const FString& Parameters)
+{
+	// A withdrawn unit has a position record but no tile: the "record only" case of the grid restore.
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller(&grid);
+	controller.StartBattle(MakeBattle());
+	FBaseUnit* celica = FindByName(controller, "celica");
+	FGrid::FGridCoordinate position;
+
+	FBattleHistory history;
+	history.Capture(controller); // 0: on the tile
+	TestTrue(TEXT("she withdraws"), controller.WithdrawUnit(celica));
+	TestNull(TEXT("her tile is free"), grid.TryGetTile(1, 2)->unit);
+	TestTrue(TEXT("the record stays"), grid.TryGetRecordedPosition(celica, position));
+	history.Capture(controller); // 1: record only
+
+	TestTrue(TEXT("restore the tile record"), history.Restore(controller, 0));
+	TestTrue(TEXT("she is on her tile"), grid.TryGetTile(1, 2)->unit == celica);
+	TestTrue(TEXT("record kept"), grid.TryGetRecordedPosition(celica, position) && position == FGrid::FGridCoordinate(1, 2));
+
+	TestTrue(TEXT("restore the record-only state"), history.Restore(controller, 1));
+	TestNull(TEXT("her tile is free again"), grid.TryGetTile(1, 2)->unit);
+	TestTrue(TEXT("record restored without a tile"),
+	         grid.TryGetRecordedPosition(celica, position) && position == FGrid::FGridCoordinate(1, 2));
+	TestEqual(TEXT("hash of the record"), controller.GetStateHash(), history.GetRecord(1).hash);
+	return true;
+}
+
+BATTLE_HISTORY_TEST(NonSquareGridRoundTripTest)
+
+bool NonSquareGridRoundTripTest::RunTest(const FString& Parameters)
+{
+	// 7x4: swapping x and y, or width and height, anywhere in the tile layer would put the values on other tiles.
+	FGrid grid = TestsHelper::CreateTestGrid(7, 4);
+	FBattleController controller(&grid);
+	controller.StartBattle(MakeBattle());
+	grid.SetTile(6, 0, 2, 11);
+	grid.SetTile(0, 3, FGrid::kImpassableWeight, 22);
+	grid.SetTile(3, 1, 1, 33);
+	grid.SetTileBlocksSight(5, 2, true);
+	grid.SetTileBlocksSight(2, 3, true);
+
+	FBattleHistory history;
+	history.Capture(controller);
+	const uint64 hash = controller.GetStateHash();
+
+	// Wipe the whole tile layer, then restore.
+	for (int32 y = 0; y < 4; ++y)
+	{
+		for (int32 x = 0; x < 7; ++x)
+		{
+			grid.SetTile(x, y, 0, 0);
+			grid.SetTileBlocksSight(x, y, false);
+		}
+	}
+	TestNotEqual(TEXT("the wipe changed the state"), controller.GetStateHash(), hash);
+	TestTrue(TEXT("restore"), history.Restore(controller, 0));
+	TestEqual(TEXT("hash back"), controller.GetStateHash(), hash);
+
+	for (int32 y = 0; y < 4; ++y)
+	{
+		for (int32 x = 0; x < 7; ++x)
+		{
+			const FGrid::FTileData* tile = grid.TryGetTile(x, y);
+			int32 weight = 0;
+			int32 tag = 0;
+			bool blocksSight = false;
+			if (x == 6 && y == 0) { weight = 2; tag = 11; }
+			if (x == 0 && y == 3) { weight = FGrid::kImpassableWeight; tag = 22; }
+			if (x == 3 && y == 1) { weight = 1; tag = 33; }
+			if ((x == 5 && y == 2) || (x == 2 && y == 3)) { blocksSight = true; }
+			const FString at = "(" + std::to_string(x) + "," + std::to_string(y) + ")";
+			TestEqual(("weight " + at).c_str(), static_cast<int32>(tile->weight), weight);
+			TestEqual(("tag " + at).c_str(), tile->tag, tag);
+			TestTrue(("sight " + at).c_str(), tile->blocksSight == blocksSight);
+		}
+	}
+	return true;
+}
