@@ -225,6 +225,20 @@ bool FBattleController::AttackUnitRaw(FBaseUnit* healer, FBaseUnit* target, int3
 	return true;
 }
 
+bool FBattleController::StrayHit(FBaseUnit* shooter, FBaseUnit* victim, int32 damage) const
+{
+	assert(!mResolvingAttack && "mutating the battle from OnResolveAttack");
+	if (!shooter || !victim || shooter == victim || !victim->IsAlive())
+	{
+		return false;
+	}
+
+	const int32 applied = std::max(damage, 0);
+	victim->ReceiveDamage(applied);
+	Notify(OnUnitDidAttacked, FBattleAttackEvent{shooter, victim, applied});
+	return true;
+}
+
 bool FBattleController::HealUnitRaw(FBaseUnit* attacker, FBaseUnit* target, int32 range, int32 cost, int32 value) const
 {
 	assert(!mResolvingAttack && "mutating the battle from OnResolveAttack");

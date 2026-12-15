@@ -92,6 +92,11 @@ public:
 	// and no event fires. Does not check team, AP or range. Unarmed or null units give {0, hit=false}.
 	FAttackResult PreviewAttack(FBaseUnit* attacker, FBaseUnit* target) const;
 	bool AttackUnitRaw(FBaseUnit* healer, FBaseUnit* target, int32 range, int32 cost, int32 damage) const;
+	// A shot that missed its target and hit another unit on the way (feature 35, occlusion): `victim` takes `damage`
+	// whatever its team and the distance, `shooter` pays nothing and needs no turn. The usual events fire
+	// (OnUnitDidAttacked with the shooter and the victim, OnUnitDamaged, OnUnitDied). False for a null unit, for the
+	// shooter as its own victim and for a dead victim. Not callable from OnResolveAttack.
+	bool StrayHit(FBaseUnit* shooter, FBaseUnit* victim, int32 damage) const;
 	bool HealUnitRaw(FBaseUnit* attacker, FBaseUnit* target, int32 range, int32 cost, int32 value) const;
 	int32 GetTurnNumber() const;
 

@@ -144,6 +144,13 @@ public:
 	// both block sight. Running along a tile edge does not enter it. Symmetric: HasLineOfFire(a, b) ==
 	// HasLineOfFire(b, a). Units never block. False when either tile is outside the grid.
 	bool HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to) const;
+	// The tiles the segment from the centre of `from` to the centre of `to` passes through (feature 35, occlusion):
+	// the tiles whose inside it enters, nearest to `from` first, without `from` and `to`. Same exact test as
+	// HasLineOfFire: touching a corner or running along an edge does not enter a tile. Independent of the line-of-fire
+	// switch, of sight flags and of units (the client looks at what stands on each tile). Empty when either tile is
+	// outside the grid.
+	void GetTilesOnLine(const FGridCoordinate& from, const FGridCoordinate& to,
+	                    std::vector<FGridCoordinate>& tiles) const;
 	// The tiles a ranged unit standing on `from` can shoot from (feature 15): `from` first, then, with line of fire
 	// on, the tiles it can lean out to. It leans around the end of a sight-blocking tile beside it: one step sideways,
 	// onto a tile that is walkable and does not block sight, where the tile diagonal to `from` on that side does not

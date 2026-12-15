@@ -873,6 +873,36 @@ namespace
 		}
 		return true;
 	}
+
+	// Does the segment A + t * D (0 <= t <= 1, doubled coordinates) enter the inside of tile (x, y)? `entry` is the t
+	// where it does. Shared by HasLineOfFire and GetTilesOnLine so the two always agree.
+	bool EntersTile(int64 ax, int64 ay, int64 dx, int64 dy, int32 x, int32 y, FFraction& entry)
+	{
+		FFraction xFrom, xTo, yFrom, yTo;
+		if (!OpenSlab(ax, dx, 2 * static_cast<int64>(x), xFrom, xTo) ||
+			!OpenSlab(ay, dy, 2 * static_cast<int64>(y), yFrom, yTo))
+		{
+			return false;
+		}
+		FFraction low{0, 1};
+		FFraction high{1, 1};
+		for (const FFraction& f : {xFrom, yFrom})
+		{
+			if (Less(low, f))
+			{
+				low = f;
+			}
+		}
+		for (const FFraction& f : {xTo, yTo})
+		{
+			if (Less(f, high))
+			{
+				high = f;
+			}
+		}
+		entry = low;
+		return Less(low, high);
+	}
 }
 
 bool FGrid::HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to) const
@@ -902,29 +932,8 @@ bool FGrid::HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to
 			{
 				continue;
 			}
-			FFraction xFrom, xTo, yFrom, yTo;
-			if (!OpenSlab(ax, dx, 2 * static_cast<int64>(x), xFrom, xTo) ||
-				!OpenSlab(ay, dy, 2 * static_cast<int64>(y), yFrom, yTo))
-			{
-				continue;
-			}
-			FFraction low{0, 1};
-			FFraction high{1, 1};
-			for (const FFraction& f : {xFrom, yFrom})
-			{
-				if (Less(low, f))
-				{
-					low = f;
-				}
-			}
-			for (const FFraction& f : {xTo, yTo})
-			{
-				if (Less(f, high))
-				{
-					high = f;
-				}
-			}
-			if (Less(low, high))
+			FFraction entry;
+			if (EntersTile(ax, ay, dx, dy, x, y, entry))
 			{
 				return false;
 			}
@@ -963,6 +972,53 @@ bool FGrid::HasLineOfFire(const FGridCoordinate& from, const FGridCoordinate& to
 	}
 
 	return true;
+}
+
+void FGrid::GetTilesOnLine(const FGridCoordinate& from, const FGridCoordinate& to,
+                           std::vector<FGridCoordinate>& tiles) const
+{
+	tiles.clear();
+	if (!IsValid(from) || !IsValid(to))
+	{
+		return;
+	}
+
+	// The same exact segment test as HasLineOfFire (doubled coordinates, integer fractions): a tile is on the line
+	// when the segment from centre to centre enters its inside. The ends never count; a segment that only touches a
+	// corner or runs along an edge does not enter the tiles beside it.
+	const int64 ax = 2 * static_cast<int64>(from.x) + 1;
+	const int64 ay = 2 * static_cast<int64>(from.y) + 1;
+	const int64 dx = 2 * static_cast<int64>(to.x - from.x);
+	const int64 dy = 2 * static_cast<int64>(to.y - from.y);
+
+	struct FHit
+	{
+		FGridCoordinate tile;
+		FFraction entry;
+	};
+	std::vector<FHit> hits;
+	for (int32 y = std::min(from.y, to.y); y <= std::max(from.y, to.y); ++y)
+	{
+		for (int32 x = std::min(from.x, to.x); x <= std::max(from.x, to.x); ++x)
+		{
+			const FGridCoordinate tile{x, y};
+			if (tile == from || tile == to)
+			{
+				continue;
+			}
+			FFraction entry;
+			if (EntersTile(ax, ay, dx, dy, x, y, entry))
+			{
+				hits.push_back({tile, entry});
+			}
+		}
+	}
+	// Nearest to `from` first; two tiles entered at the same moment keep the row-major order of the scan.
+	std::stable_sort(hits.begin(), hits.end(), [](const FHit& a, const FHit& b) { return Less(a.entry, b.entry); });
+	for (const FHit& hit : hits)
+	{
+		tiles.push_back(hit.tile);
+	}
 }
 
 void FGrid::GetFiringTiles(const FGridCoordinate& from, std::vector<FGridCoordinate>& tiles) const
