@@ -24,6 +24,7 @@ cmake --build "$DIR" --parallel
 
 if [ "$ACTION" = "run" ]; then
   "$DIR/bin/BattlefieldTestRunner" --quiet
+  "$DIR/bin/GridTestRunner" --quiet
   "$DIR/bin/GridStandaloneTests"
 fi
 [ "$ACTION" = "install" ] && cmake --install "$DIR" --prefix dist

@@ -24,7 +24,7 @@ else()
   set(BATTLEFIELD_INSTALL_RPATH "$ORIGIN")
 endif()
 
-option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll and the console runner" ON)
+option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll, GridTests.dll and their console runners" ON)
 
 add_subdirectory(Grid)
 add_subdirectory(Battlefield)
@@ -32,6 +32,7 @@ add_subdirectory(Battlefield)
 if(BATTLEFIELD_BUILD_TESTS)
   enable_testing()
   add_subdirectory(Grid/Tests)
+  add_subdirectory(GridTests)
   add_subdirectory(BattlefieldTests)
   # F5 in Visual Studio / Rider runs the tests under the debugger.
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT BattlefieldTestRunner)
