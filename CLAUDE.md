@@ -16,6 +16,7 @@ Workflows are written in PlantUML; render them with any PlantUML viewer.
 
   Adding a new test needs no permission. Once a test exists, this rule applies to it, even if it was written earlier in the same task.
 - The final report lists every changed test, what changed and why.
+- **Never edit source or test files with shell commands.** Do not use `python`, `sed`, `perl`, `cp`, `mv`, redirects (`>`, `>>`) or heredocs to rewrite, restore or patch a file, and do not copy a backup over a file. Use the Edit tool (or Write for a new file), so each change is visible and reviewable. Shell commands are for building, running tests and git only.
 
 ### Rules for all work
 - Before starting, create a new branch from the current branch.

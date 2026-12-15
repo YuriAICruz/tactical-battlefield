@@ -34,5 +34,7 @@ stop
 ```
 
 * Range and line of fire count from the lean tile. Units on it are ignored: leaning is not a move.
-* The shot back reaches a foe on its own tile or, when it had to lean to shoot, on the tile it leaned out to.
+* The shot back reaches a foe on its own tile or, when it had to lean to shoot, on the tile it leaned out to. Only the
+  tile it really shot from counts: if the shooter cannot reach that tile (range or minimum range), there is no shot
+  back, even when the foe's other lean tile would be in reach.
   A unit that is not shooting is never exposed.
