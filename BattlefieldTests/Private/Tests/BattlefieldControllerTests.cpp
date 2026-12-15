@@ -1246,6 +1246,62 @@ bool PerformActionMayMutateBattleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+BATTLEFIELD_CONTROLLER_TEST(StrayHitDamagesAnyUnitWithoutCostTest)
+
+bool StrayHitDamagesAnyUnitWithoutCostTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* shooter = TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1});
+	FBaseUnit* friendly = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+	FBaseUnit* foe = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {7, 7});
+	const int32 points = shooter->GetActionPoints();
+
+	int32 events = 0;
+	int32 damaged = 0;
+	const FBaseUnit* eventVictim = nullptr;
+	controller.OnUnitDidAttacked = [&](const FBattleAttackEvent& e)
+	{
+		++events;
+		eventVictim = e.Target;
+	};
+	controller.OnUnitDamaged = [&](const FBattleDamageEvent&) { ++damaged; };
+
+	TestTrue(TEXT("A friend can be the victim, at any distance"), controller.StrayHit(shooter, friendly, 3));
+	TestEqual(TEXT("It took the damage"), friendly->GetHealth(), friendly->GetMaxHealth() - 3);
+	TestTrue(TEXT("So can a foe, far away"), controller.StrayHit(shooter, foe, 2));
+	TestEqual(TEXT("The foe took it"), foe->GetHealth(), foe->GetMaxHealth() - 2);
+	TestEqual(TEXT("The shooter pays nothing"), shooter->GetActionPoints(), points);
+	TestEqual(TEXT("One attack event per stray hit"), events, 2);
+	TestEqual(TEXT("The event names the victim"), eventVictim, static_cast<const FBaseUnit*>(foe));
+	TestEqual(TEXT("And the damage events fired"), damaged, 2);
+	return true;
+}
+
+BATTLEFIELD_CONTROLLER_TEST(StrayHitRefusesBadCallsAndCanKillTest)
+
+bool StrayHitRefusesBadCallsAndCanKillTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* shooter = TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1});
+	FBaseUnit* victim = TestsHelper::SpawnUnit(controller, ETeams::Player, {2, 2});
+	int32 deaths = 0;
+	controller.OnUnitDied = [&](const FBaseUnit*) { ++deaths; };
+
+	TestFalse(TEXT("Null shooter"), controller.StrayHit(nullptr, victim, 1));
+	TestFalse(TEXT("Null victim"), controller.StrayHit(shooter, nullptr, 1));
+	TestFalse(TEXT("The shooter is not its own victim"), controller.StrayHit(shooter, shooter, 1));
+	TestTrue(TEXT("Negative damage counts as zero"), controller.StrayHit(shooter, victim, -5));
+	TestEqual(TEXT("and changes nothing"), victim->GetHealth(), victim->GetMaxHealth());
+
+	TestTrue(TEXT("A lethal stray hit"), controller.StrayHit(shooter, victim, 1000));
+	TestFalse(TEXT("The victim is dead"), victim->IsAlive());
+	TestEqual(TEXT("The death was reported once"), deaths, 1);
+	TestFalse(TEXT("A dead unit cannot be hit again"), controller.StrayHit(shooter, victim, 1));
+	return true;
+}
+
 BATTLEFIELD_CONTROLLER_TEST(DoUnitActionDelegatesToDefaultActionTest)
 
 bool DoUnitActionDelegatesToDefaultActionTest::RunTest(const FString& Parameters)

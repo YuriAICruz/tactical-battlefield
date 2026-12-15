@@ -316,3 +316,165 @@ GRID_TEST(FindShot, MaxRangeOneDoesNotLean)
 	TestTrue(TEXT("Range 2 reaches it from its own tile"), grid.FindShot({5, 5}, {6, 4}, 1, 2, fireTile));
 	return true;
 }
+
+// ---------------------------------------------------------------- GetTilesOnLine (occlusion)
+
+GRID_TEST(TilesOnLine, StraightLineNearestFirstAndSymmetricInSet)
+{
+	const FGrid grid = CreateGrid();
+	std::vector<Coord> tiles;
+	grid.GetTilesOnLine({2, 5}, {6, 5}, tiles);
+	TestEqual(TEXT("Three tiles between"), static_cast<int32>(tiles.size()), 3);
+	TestTrue(TEXT("Nearest first"), tiles[0] == Coord{3, 5} && tiles[1] == Coord{4, 5} && tiles[2] == Coord{5, 5});
+	grid.GetTilesOnLine({6, 5}, {2, 5}, tiles);
+	TestTrue(TEXT("From the other end the order flips"),
+		tiles.size() == 3 && tiles[0] == Coord{5, 5} && tiles[2] == Coord{3, 5});
+	return true;
+}
+
+GRID_TEST(TilesOnLine, ExactDiagonalTouchesCornersWithoutEnteringTheSideTiles)
+{
+	const FGrid grid = CreateGrid();
+	std::vector<Coord> tiles;
+	grid.GetTilesOnLine({0, 0}, {3, 3}, tiles);
+	TestEqual(TEXT("Only the tiles on the diagonal"), static_cast<int32>(tiles.size()), 2);
+	TestTrue(TEXT("(1,1) then (2,2)"), tiles[0] == Coord{1, 1} && tiles[1] == Coord{2, 2});
+	return true;
+}
+
+GRID_TEST(TilesOnLine, ShallowLineEntersEachTileItCrosses)
+{
+	const FGrid grid = CreateGrid();
+	std::vector<Coord> tiles;
+	grid.GetTilesOnLine({0, 0}, {4, 1}, tiles);
+	TestEqual(TEXT("Four tiles"), static_cast<int32>(tiles.size()), 4);
+	TestTrue(TEXT("In the order the line enters them"),
+		tiles.size() == 4 && tiles[0] == Coord{1, 0} && tiles[1] == Coord{2, 0} && tiles[2] == Coord{2, 1} &&
+			tiles[3] == Coord{3, 1});
+	return true;
+}
+
+GRID_TEST(TilesOnLine, SameAdjacentAndOutOfBoundsGiveNothing)
+{
+	const FGrid grid = CreateGrid();
+	std::vector<Coord> tiles{{9, 9}};
+	grid.GetTilesOnLine({4, 4}, {4, 4}, tiles);
+	TestTrue(TEXT("Same tile (and the list is cleared first)"), tiles.empty());
+	grid.GetTilesOnLine({4, 4}, {5, 4}, tiles);
+	TestTrue(TEXT("Adjacent tiles"), tiles.empty());
+	tiles.push_back({1, 1});
+	grid.GetTilesOnLine({-1, 0}, {5, 5}, tiles);
+	TestTrue(TEXT("Start outside"), tiles.empty());
+	tiles.push_back({1, 1});
+	grid.GetTilesOnLine({5, 5}, {10, 5}, tiles);
+	TestTrue(TEXT("End outside"), tiles.empty());
+	return true;
+}
+
+GRID_TEST(TilesOnLine, IgnoresSightFlagsUnitsAndTheLineOfFireSwitch)
+{
+	FGrid grid = CreateGrid();
+	grid.SetTileBlocksSight(4, 5, true);
+	FGridEntity unit(1);
+	grid.MoveUnitToTile({5, 5}, &unit);
+	std::vector<Coord> off;
+	grid.GetTilesOnLine({2, 5}, {7, 5}, off);
+	grid.SetLineOfFireEnabled(true);
+	std::vector<Coord> on;
+	grid.GetTilesOnLine({2, 5}, {7, 5}, on);
+	TestEqual(TEXT("Same answer with the switch on"), static_cast<int32>(on.size()), static_cast<int32>(off.size()));
+	TestEqual(TEXT("Every tile between, blocking or occupied"), static_cast<int32>(on.size()), 4);
+	return true;
+}
+
+GRID_TEST(TilesOnLine, VerticalAndSteepLinesInEveryDirection)
+{
+	const FGrid grid = CreateGrid();
+	std::vector<Coord> tiles;
+	grid.GetTilesOnLine({3, 1}, {3, 5}, tiles);
+	TestTrue(TEXT("Up a column"),
+		tiles.size() == 3 && tiles[0] == Coord{3, 2} && tiles[1] == Coord{3, 3} && tiles[2] == Coord{3, 4});
+	grid.GetTilesOnLine({3, 5}, {3, 1}, tiles);
+	TestTrue(TEXT("Down a column, nearest first"),
+		tiles.size() == 3 && tiles[0] == Coord{3, 4} && tiles[2] == Coord{3, 2});
+	grid.GetTilesOnLine({1, 0}, {2, 4}, tiles); // steep: one column, then the next
+	// From (1.5, 0.5) to (2.5, 4.5): it crosses x = 2 at y = 2.5, so column 1 holds rows 1 and 2, column 2 rows 2 and 3.
+	TestTrue(TEXT("Steep line up and right"),
+		tiles.size() == 4 && tiles[0] == Coord{1, 1} && tiles[1] == Coord{1, 2} && tiles[2] == Coord{2, 2} &&
+			tiles[3] == Coord{2, 3});
+	grid.GetTilesOnLine({6, 6}, {2, 2}, tiles);
+	TestTrue(TEXT("Exact diagonal down and left"),
+		tiles.size() == 3 && tiles[0] == Coord{5, 5} && tiles[1] == Coord{4, 4} && tiles[2] == Coord{3, 3});
+	grid.GetTilesOnLine({6, 2}, {2, 6}, tiles);
+	TestTrue(TEXT("Exact diagonal up and left"),
+		tiles.size() == 3 && tiles[0] == Coord{5, 3} && tiles[1] == Coord{4, 4} && tiles[2] == Coord{3, 5});
+	return true;
+}
+
+GRID_TEST(TilesOnLine, TheSameTilesFromBothEndsOnEveryPairOfAGrid)
+{
+	const FGrid grid = CreateGrid(8, 8);
+	for (int32 fy = 0; fy < 8; ++fy)
+	{
+		for (int32 fx = 0; fx < 8; ++fx)
+		{
+			for (int32 ty = 0; ty < 8; ++ty)
+			{
+				for (int32 tx = 0; tx < 8; ++tx)
+				{
+					std::vector<Coord> forward;
+					std::vector<Coord> backward;
+					grid.GetTilesOnLine({fx, fy}, {tx, ty}, forward);
+					grid.GetTilesOnLine({tx, ty}, {fx, fy}, backward);
+					if (forward.size() != backward.size())
+					{
+						return TestTrue(TEXT("Same number of tiles from both ends"), false);
+					}
+					for (const Coord& tile : forward)
+					{
+						if (!Contains(backward, tile))
+						{
+							return TestTrue(TEXT("Same tiles from both ends"), false);
+						}
+					}
+				}
+			}
+		}
+	}
+	return true;
+}
+
+GRID_TEST(TilesOnLine, EveryTileOnTheLineIsNotAKnownBlockerWhenTheShotIsFree)
+{
+	// A tile on the line that blocks sight makes HasLineOfFire false; a line with no such tile is free. The two
+	// queries use the same maths, so they agree on every pair of a small grid.
+	FGrid grid = CreateGrid(7, 7);
+	grid.SetTileBlocksSight(3, 3, true);
+	grid.SetTileBlocksSight(2, 4, true);
+	for (int32 fy = 0; fy < 7; ++fy)
+	{
+		for (int32 fx = 0; fx < 7; ++fx)
+		{
+			for (int32 ty = 0; ty < 7; ++ty)
+			{
+				for (int32 tx = 0; tx < 7; ++tx)
+				{
+					std::vector<Coord> tiles;
+					grid.GetTilesOnLine({fx, fy}, {tx, ty}, tiles);
+					bool blocker = false;
+					for (const Coord& tile : tiles)
+					{
+						blocker = blocker || grid.BlocksSight(tile.x, tile.y);
+					}
+					// A blocker on the line always blocks the shot (the converse needs the corner rule).
+					if (blocker)
+					{
+						TestFalse(TEXT("A blocking tile on the line blocks the shot"),
+							grid.HasLineOfFire({fx, fy}, {tx, ty}));
+					}
+				}
+			}
+		}
+	}
+	return true;
+}
