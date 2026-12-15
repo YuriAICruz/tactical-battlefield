@@ -357,7 +357,8 @@ void FGrid::GetWeightedNeighbours(const FGridCoordinate& coord, std::vector<FGri
 
 int32 FGrid::GetDistance(FGridCoordinate origin, FGridCoordinate destination) const
 {
-	return Heuristic(origin, destination);
+	// Not Heuristic(): that one is uint16 for the search queue and wraps past 65535 (a 65535 x 3 grid reaches 65536).
+	return std::abs(origin.x - destination.x) + std::abs(origin.y - destination.y);
 }
 
 int32 FGrid::GetWeightedDistance(FGridCoordinate start, FGridCoordinate destination, bool checkBlockedTiles,
