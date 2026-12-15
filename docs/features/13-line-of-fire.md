@@ -23,7 +23,8 @@ A straight segment from the centre of `from` to the centre of `to`:
 
 1. It is blocked when it passes through the **inside** of a tile that blocks sight. The two end tiles never block.
 2. When it runs exactly through a grid **corner**, it touches the two tiles beside it there without entering them; it is blocked only when **both** block sight (a single pillar can be shot past, two diagonal pillars close the gap).
-3. Units never block.
+3. Units never block. (A client that wants units in the way to matter, as cover for instance, asks
+   `FGrid::GetTilesOnLine` which tiles the shot passes through: [35](../35-occlusion-and-stray-hit.md).)
 
 The test is exact (integers in doubled coordinates, fractions compared by cross-multiplying, no floating point), so it is **symmetric**: `HasLineOfFire(a, b) == HasLineOfFire(b, a)`. A one-way Bresenham walk is not, which would let a unit be shot by someone it cannot hit back.
 

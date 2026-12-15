@@ -31,6 +31,10 @@ tests), including placeholders that are not finished yet. Section 10 lists them 
 * **Line of fire** (`HasLineOfFire`, feature 13) is a separate, symmetric test from tile centre to tile centre: it is
   blocked only by tiles flagged with `SetTileBlocksSight` (not by weight or units), and at an exact grid corner only
   when both side tiles block. With `SetLineOfFireEnabled(true)` the attack queries and `AttackUnitWithWeapon` use it.
+* **Occlusion** (`GetTilesOnLine`, `StrayHit`, feature 35): `GetTilesOnLine` lists the tiles the same centre-to-centre
+  segment enters (nearest first, ends excluded, no sight flags or units looked at), so a client can see which units
+  stand in a shot's way; `StrayHit` damages any unit for free, so a missed shot can hit one of them. The DLL gives
+  no cover to such units: that is a client rule.
 * **Corner fire** (`GetFiringTiles` / `FindShot`, feature 15): with line of fire on, a weapon with `maxRange > 1` also
   fires from the tiles its holder can lean out to round the end of a sight blocker.
 

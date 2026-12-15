@@ -57,6 +57,12 @@ gives the order, decisions and phase rules. Tests for these tasks go to `GridTes
 | 33 | [Grid save and load](33-grid-serialization.md) | 24, 28, 30 | M |
 | 34 | [Benchmark and stress tests](34-grid-benchmark.md) | 24 | M |
 
+### Gameplay rework (asked for by the game)
+
+| # | Feature | Depends on | Size |
+|---|---------|------------|------|
+| 35 | [Occlusion: units in the line of fire, and the stray hit](35-occlusion-and-stray-hit.md) | 06, 13 (implemented) | S |
+
 01 to 04 are independent and can be done in any order. The game project can start its non-DLL work (Lua host, terminal, renderer) in parallel; it needs 08 before it can use the new APIs.
 
 Size: S = under half a day, M = about a day, L = several days (split into the phases of the task page).
