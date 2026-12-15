@@ -1287,3 +1287,52 @@ bool FindShotCornerTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Melee does not lean"), Grid.FindShot({5, 5}, {3, 5}, 1, 1, fire));
 	return true;
 }
+
+GRID_TEST(RecordedPositionTest)
+
+bool RecordedPositionTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	FGridEntity entity(1);
+	FGrid::FGridCoordinate position{-1, -1};
+
+	TestFalse(TEXT("No record for an unplaced entity"), Grid.TryGetRecordedPosition(&entity, position));
+	TestTrue(TEXT("Position is left alone when there is no record"), position == FGrid::FGridCoordinate{-1, -1});
+	TestFalse(TEXT("Null entity has no record"), Grid.TryGetRecordedPosition(nullptr, position));
+
+	TestTrue(TEXT("Placed"), Grid.MoveUnitToTile({3, 4}, &entity));
+	TestTrue(TEXT("Record found after a move"), Grid.TryGetRecordedPosition(&entity, position));
+	TestTrue(TEXT("Record is the tile moved to"), position == FGrid::FGridCoordinate{3, 4});
+
+	Grid.ClearUnits();
+	TestFalse(TEXT("ClearUnits drops the record"), Grid.TryGetRecordedPosition(&entity, position));
+	return true;
+}
+
+GRID_TEST(RestoreUnitPositionTest)
+
+bool RestoreUnitPositionTest::RunTest(const FString& Parameters)
+{
+	FGrid Grid = TestsHelper::CreateTestGrid();
+	FGridEntity onTile(1);
+	FGridEntity recordOnly(2);
+	FGrid::FGridCoordinate position;
+
+	Grid.RestoreUnitPosition(&onTile, {2, 2}, true);
+	TestTrue(TEXT("On-tile restore records the position"), Grid.TryGetRecordedPosition(&onTile, position));
+	TestTrue(TEXT("Position matches"), position == FGrid::FGridCoordinate{2, 2});
+	TestTrue(TEXT("Tile points at the entity"), Grid.TryGetTile(2, 2)->unit == &onTile);
+	TestTrue(TEXT("Tile is blocked by it"), Grid.IsBlocked(2, 2));
+
+	Grid.RestoreUnitPosition(&recordOnly, {6, 6}, false);
+	TestTrue(TEXT("Record-only restore records the position"), Grid.TryGetRecordedPosition(&recordOnly, position));
+	TestTrue(TEXT("Record-only position matches"), position == FGrid::FGridCoordinate{6, 6});
+	TestNull(TEXT("Tile does not point at it"), Grid.TryGetTile(6, 6)->unit);
+
+	FGridEntity outside(3);
+	Grid.RestoreUnitPosition(&outside, {-1, 50}, true);
+	TestFalse(TEXT("Out of bounds is ignored"), Grid.TryGetRecordedPosition(&outside, position));
+	Grid.RestoreUnitPosition(nullptr, {1, 1}, true);
+	TestNull(TEXT("Null entity is ignored"), Grid.TryGetTile(1, 1)->unit);
+	return true;
+}
