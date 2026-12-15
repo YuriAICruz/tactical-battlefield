@@ -25,6 +25,7 @@ Workflows are written in PlantUML; render them with any PlantUML viewer.
 - Do NOT create a PR. At the end of the task, send the PR description in the final message.
 - Prefer PlantUML for workflows, flows, architecture and sequences in docs and reports; use plain text only when a diagram adds nothing.
 - Update docs along with the commit changes.
+- **Update the manual after every task.** The docs in this repo (`docs/features/`, `docs/gameplay-rules.md`) must describe the DLL as it is after the task. When a change reaches the game (new or changed query, controller behavior or rule that Lua or a player can see), also update the game's Lua Game Manual in the `BattlefieldGame` repo (`docs/lua/`, see that repo's CLAUDE.md for the chapters, screenshots and build). The final report names the docs and manual chapters changed, or says why the task changed nothing a reader would notice.
 
 ## Work pipeline
 
@@ -35,6 +36,7 @@ start
 :Create branch from current branch;
 :Implement (feature / cpp / cmake / lua);
 :Write tests covering the feature;
+:Update docs and the game manual (docs/lua) for what changed;
 if (An existing test must change?) then (yes)
   :Describe the change and why it is necessary;
   :Wait for the user's yes before editing it;
