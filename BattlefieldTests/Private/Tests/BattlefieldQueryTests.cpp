@@ -866,3 +866,44 @@ bool ReturnShotCornerTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Too short to shoot back"), queries->FindReturnShot(foe, {5, 2}, hidden, {5, 5}, fire, hit));
 	return true;
 }
+
+BATTLEFIELD_QUERY_TEST(ReturnShotHitsTheTileItLeanedOutToTest)
+
+bool ReturnShotHitsTheTileItLeanedOutToTest::RunTest(const FString& Parameters)
+{
+	// A bow leans out of cover to shoot a sniper who is too close to the tile it chose (minimum range 4). The counter
+	// may only strike the tile it really shot from, never the other lean tile that happens to be far enough.
+	for (int32 foeX = 2; foeX <= 8; ++foeX)
+	{
+		FGrid grid = TestsHelper::CreateTestGrid();
+		FBattleController controller = TestsHelper::CreateController(&grid);
+		FBaseUnit* hidden = TestsHelper::SpawnUnit(controller, ETeams::Player, {5, 5});
+		hidden->SetWeapons({TestsHelper::MakeWeapon("bow", 1, 5)});
+		FBaseUnit* foe = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {foeX, 2});
+		foe->SetWeapons({TestsHelper::MakeWeapon("sniper", 4, 6)});
+		grid.SetTileBlocksSight(5, 4, true);
+		grid.SetLineOfFireEnabled(true);
+		const auto queries = controller.GetQueryController();
+		FGrid::FGridCoordinate shotFrom{-1, -1};
+		FGrid::FGridCoordinate fire{-1, -1};
+		FGrid::FGridCoordinate hit{-1, -1};
+
+		if (!queries->FindShot(hidden, {5, 5}, {foeX, 2}, shotFrom) || shotFrom == FGrid::FGridCoordinate{5, 5})
+		{
+			continue; // it does not lean out to shoot this foe
+		}
+		const bool counter = queries->FindReturnShot(foe, {foeX, 2}, hidden, {5, 5}, fire, hit);
+		if (counter)
+		{
+			// Either the sniper sees the unit where it hides, or it is struck where it leaned out. Never elsewhere.
+			TestTrue(TEXT("The counter strikes the tile the unit leaned out to"),
+			         hit == shotFrom || hit == FGrid::FGridCoordinate{5, 5});
+		}
+		if (foeX == 4 || foeX == 6)
+		{
+			// The unit leaned out to the tile right under the sniper, closer than its minimum range of 4.
+			TestFalse(TEXT("The sniper is too close to the tile the unit shot from"), counter);
+		}
+	}
+	return true;
+}
