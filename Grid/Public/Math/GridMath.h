@@ -1,11 +1,11 @@
 #pragma once
-#include "Platform/CoreTypes.h"
+#include "Platform/GridTypes.h"
 #include "Core/Grid.h"
 #include "Math/Vector.h"
 
 // Grid <-> world space conversions (pure C++ port of the Unreal FGridMath helper).
 // The Blueprint conversion helpers (FGridCoord / TArray) only exist in the Unreal wrapper.
-class BATTLEFIELD_API FGridMath
+class GRID_API FGridMath
 {
 public:
 	static FVector GridToWorld(int32_t x, int32_t y, float tileSize, FUintVector gridOffset);

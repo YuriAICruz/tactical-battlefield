@@ -1,5 +1,5 @@
 #pragma once
-#include "Platform/CoreTypes.h"
+#include "Platform/GridTypes.h"
 
 // Minimal stand-ins for the Unreal math types used by FGridMath.
 // Same names and field layout so the transpiled code and tests read the same.

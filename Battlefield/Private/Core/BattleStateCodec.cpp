@@ -560,11 +560,15 @@ uint64 FBattleStateCodec::Encode(const FBattleController& controller, const std:
 	std::vector<uint8> blob;
 	PutVarint(blob, grid->GetWidth());
 	PutVarint(blob, grid->GetHeight());
-	for (const FGrid::FTileData& tile : grid->mTiles)
+	for (int32 y = 0; y < grid->GetHeight(); ++y)
 	{
-		blob.push_back(static_cast<uint8>(tile.weight));
-		PutInt(blob, tile.tag);
-		blob.push_back(tile.blocksSight ? kTileBlocksSight : 0);
+		for (int32 x = 0; x < grid->GetWidth(); ++x)
+		{
+			const FGrid::FTileData& tile = *grid->TryGetTile(x, y);
+			blob.push_back(static_cast<uint8>(tile.weight));
+			PutInt(blob, tile.tag);
+			blob.push_back(tile.blocksSight ? kTileBlocksSight : 0);
+		}
 	}
 	writer.Ref(blob);
 
@@ -623,11 +627,9 @@ uint64 FBattleStateCodec::Encode(const FBattleController& controller, const std:
 			flags |= kUnitWithdrawn;
 		}
 		FGrid::FGridCoordinate position;
-		auto it = grid->mActorPositions.find(const_cast<FBaseUnit*>(unit));
-		if (it != grid->mActorPositions.end())
+		if (grid->TryGetRecordedPosition(unit, position))
 		{
 			flags |= kUnitHasPosition;
-			position = it->second;
 			const FGrid::FTileData* tile = grid->TryGetTile(position);
 			if (tile && tile->unit == unit)
 			{
@@ -806,9 +808,10 @@ bool FBattleStateCodec::Restore(FBattleController& controller, const std::vector
 	grid.ClearUnits();
 	for (size_t i = 0; i < state.tiles.size(); ++i)
 	{
-		grid.mTiles[i].weight = state.tiles[i].first;
-		grid.mTiles[i].tag = state.tiles[i].second;
-		grid.mTiles[i].blocksSight = (state.tileFlags[i] & kTileBlocksSight) != 0;
+		const int32 x = static_cast<int32>(i % grid.GetWidth());
+		const int32 y = static_cast<int32>(i / grid.GetWidth());
+		grid.SetTile(x, y, state.tiles[i].first, state.tiles[i].second);
+		grid.SetTileBlocksSight(x, y, (state.tileFlags[i] & kTileBlocksSight) != 0);
 	}
 
 	// Take every unit out of its troupe; the ones the record does not keep die with `graveyard`.
@@ -880,11 +883,7 @@ bool FBattleStateCodec::Restore(FBattleController& controller, const std::vector
 
 		if (decoded.hasPosition)
 		{
-			grid.mActorPositions[unit] = decoded.position;
-			if (decoded.onTile)
-			{
-				grid.GetTile(decoded.position)->unit = unit;
-			}
+			grid.RestoreUnitPosition(unit, decoded.position, decoded.onTile);
 		}
 	}
 

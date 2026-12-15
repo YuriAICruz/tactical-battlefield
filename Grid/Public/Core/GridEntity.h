@@ -1,8 +1,8 @@
 #pragma once
-#include "Platform/CoreTypes.h"
+#include "Platform/GridTypes.h"
 #include "Enums/Teams.h"
 
-class BATTLEFIELD_API FGridEntity
+class GRID_API FGridEntity
 {
 public:
 	FGridEntity() : mUnitId(0)

@@ -1,5 +1,5 @@
 #pragma once
-#include "Platform/CoreTypes.h"
+#include "Platform/GridTypes.h"
 
 enum class ETeams : uint8
 {

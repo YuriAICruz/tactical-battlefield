@@ -11,6 +11,7 @@ std::atomic<FLogSink> gSink{nullptr};
 void FBattlefieldLog::SetSink(FLogSink sink)
 {
 	gSink.store(sink);
+	FGridLog::SetSink(sink);
 }
 
 FLogSink FBattlefieldLog::GetSink()

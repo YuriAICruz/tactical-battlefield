@@ -1,10 +1,10 @@
 #include "Core/Grid.h"
-#include "Core/BaseUnit.h"
+#include "Core/GridEntity.h"
 #include <algorithm>
 #include <cassert>
 #include <queue>
 
-#include "Platform/BattlefieldLog.h"
+#include "Platform/GridLog.h"
 
 static constexpr FGrid::FGridCoordinate kDirections[]
 {
@@ -655,7 +655,7 @@ FGrid::FGridCoordinate FGrid::GetUnitPosition(const FGridEntity* actor) const
 	auto it = mActorPositions.find(const_cast<FGridEntity*>(actor));
 	if (it == mActorPositions.end())
 	{
-		BF_LOG(Error, "FGrid/GetUnitPosition: unit not found team[%d]", static_cast<int>(actor->GetTeam()));
+		GRID_LOG(Error, "FGrid/GetUnitPosition: unit not found team[%d]", static_cast<int>(actor->GetTeam()));
 		return {-1, -1};
 	}
 	return it->second;
@@ -683,13 +683,13 @@ bool FGrid::MoveUnitToTile(const FGridCoordinate& coord, FGridEntity* actor)
 {
 	if (actor == nullptr || !actor->CanMove())
 	{
-		BF_LOG(Error, "FGrid/MoveUnitToTile: invalid unit");
+		GRID_LOG(Error, "FGrid/MoveUnitToTile: invalid unit");
 		return false;
 	}
 
 	if (!IsValid(coord))
 	{
-		BF_LOG(Error, "FGrid/MoveUnitToTile: invalid coord (%d, %d)", coord.x, coord.y);
+		GRID_LOG(Error, "FGrid/MoveUnitToTile: invalid coord (%d, %d)", coord.x, coord.y);
 		return false;
 	}
 
@@ -702,7 +702,7 @@ bool FGrid::MoveUnitToTile(const FGridCoordinate& coord, FGridEntity* actor)
 
 	if (tile->IsBlocked())
 	{
-		BF_LOG(Error, "FGrid/MoveUnitToTile: invalid tile (%d, %d)", coord.x, coord.y);
+		GRID_LOG(Error, "FGrid/MoveUnitToTile: invalid tile (%d, %d)", coord.x, coord.y);
 		return false;
 	}
 
@@ -714,7 +714,7 @@ bool FGrid::MoveUnitToTile(const FGridCoordinate& coord, FGridEntity* actor)
 		assert(oldTile->unit == actor);
 		if (oldTile->unit != actor)
 		{
-			BF_LOG(Error,
+			GRID_LOG(Error,
 				"FGrid/MoveUnitToTile: no actor on old position (%d, %d)", oldCoord.x, oldCoord.y);
 			return false;
 		}
@@ -744,6 +744,31 @@ void FGrid::ClearUnits()
 		tile.unit = nullptr;
 	}
 	mActorPositions.clear();
+}
+
+bool FGrid::TryGetRecordedPosition(const FGridEntity* actor, FGridCoordinate& position) const
+{
+	auto it = mActorPositions.find(const_cast<FGridEntity*>(actor));
+	if (it == mActorPositions.end())
+	{
+		return false;
+	}
+	position = it->second;
+	return true;
+}
+
+void FGrid::RestoreUnitPosition(FGridEntity* actor, const FGridCoordinate& coord, bool onTile)
+{
+	if (actor == nullptr || !IsValid(coord))
+	{
+		return;
+	}
+
+	mActorPositions[actor] = coord;
+	if (onTile)
+	{
+		GetTile(coord)->unit = actor;
+	}
 }
 
 void FGrid::SetTileWeight(int32 x, int32 y, int8_t weight)

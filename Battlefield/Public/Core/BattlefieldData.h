@@ -1,6 +1,6 @@
 #pragma once
 #include "Platform/CoreTypes.h"
-#include "Grid.h"
+#include "Core/Grid.h"
 #include "TeamSystem.h"
 #include "Troupe.h"
 

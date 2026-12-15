@@ -3,7 +3,7 @@
 #include "Core/GridEntity.h"
 #include "Enums/Teams.h"
 #include "StatusEffects/BaseStatusEffect.h"
-#include "Grid.h"
+#include "Core/Grid.h"
 #include "Core/Weapon.h"
 #include <functional>
 #include <memory>

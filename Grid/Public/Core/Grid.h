@@ -1,17 +1,13 @@
 #pragma once
-#include "Platform/CoreTypes.h"
+#include "Platform/GridTypes.h"
 #include "Enums/Teams.h"
 #include <unordered_map>
 #include <vector>
 
 class FGridEntity;
 
-class FBattleStateCodec;
-
-class BATTLEFIELD_API FGrid
+class GRID_API FGrid
 {
-	friend class FBattleStateCodec; // state history: packs and restores private state
-
 public:
 	struct FGridCoordinate
 	{
@@ -123,6 +119,12 @@ public:
 	void RemoveUnitFromTile(const FGridEntity* target);
 	// Drops every unit from the grid (tiles and position map). Tile weights are kept.
 	void ClearUnits();
+	// State history: the position the grid has recorded for `actor`, without logging when there is none. Returns
+	// false when the actor has no record. The tile at `position` may not point back at the actor.
+	bool TryGetRecordedPosition(const FGridEntity* actor, FGridCoordinate& position) const;
+	// State history: records `actor` at `coord`. With onTile the tile points at the actor too (a normal placement);
+	// without it only the position record is made. Out-of-bounds coordinates are ignored.
+	void RestoreUnitPosition(FGridEntity* actor, const FGridCoordinate& coord, bool onTile);
 	void SetTileWeight(int32 x, int32 y, int8_t weight);
 	// Out-of-bounds coordinates are ignored.
 	void SetTileTag(int32 x, int32 y, int32 tag);

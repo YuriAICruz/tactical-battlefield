@@ -1,22 +1,14 @@
 #pragma once
 #include "Platform/CoreTypes.h"
+#include "Platform/GridLog.h" // ELogVerbosity and FLogSink are defined by Grid.dll
 
 // Replacement for UE_LOG(LogBattlefield, ...). The library is silent by default; a host
 // application (or the test runner) can install a sink to receive the messages.
 
-enum class ELogVerbosity : uint8
-{
-	Log = 0,
-	Warning,
-	Error
-};
-
-using FLogSink = void (*)(ELogVerbosity verbosity, const char* message);
-
 class BATTLEFIELD_API FBattlefieldLog
 {
 public:
-	// Pass nullptr to go back to silent mode.
+	// Pass nullptr to go back to silent mode. The same sink also receives Grid.dll's messages.
 	static void SetSink(FLogSink sink);
 	static FLogSink GetSink();
 
