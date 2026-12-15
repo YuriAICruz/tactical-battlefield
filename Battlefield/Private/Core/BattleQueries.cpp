@@ -153,17 +153,11 @@ bool FBattleQueries::FindReturnShot(const FBaseUnit* shooter, FGrid::FGridCoordi
 		return false;
 	}
 
-	std::vector<FGrid::FGridCoordinate> exposed;
-	mpGrid->GetFiringTiles(foeTile, exposed);
-	for (const FGrid::FGridCoordinate& tile : exposed)
+	// It shot from foeFire, so that is the tile it is struck on, if the shooter can reach it.
+	if (FindShot(shooter, fromTile, foeFire, fireTile))
 	{
-		const int32 distance = std::abs(fromTile.x - tile.x) + std::abs(fromTile.y - tile.y);
-		if (tile != foeTile && weapon->IsInRange(distance) && mpGrid->HasLineOfFire(tile, fromTile) &&
-			FindShot(shooter, fromTile, tile, fireTile))
-		{
-			hitTile = tile;
-			return true;
-		}
+		hitTile = foeFire;
+		return true;
 	}
 	return false;
 }
