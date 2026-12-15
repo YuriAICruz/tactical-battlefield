@@ -31,6 +31,8 @@ tests), including placeholders that are not finished yet. Section 10 lists them 
 * **Line of fire** (`HasLineOfFire`, feature 13) is a separate, symmetric test from tile centre to tile centre: it is
   blocked only by tiles flagged with `SetTileBlocksSight` (not by weight or units), and at an exact grid corner only
   when both side tiles block. With `SetLineOfFireEnabled(true)` the attack queries and `AttackUnitWithWeapon` use it.
+* **Corner fire** (`GetFiringTiles` / `FindShot`, feature 15): with line of fire on, a weapon with `maxRange > 1` also
+  fires from the tiles its holder can lean out to round the end of a sight blocker.
 
 ## 3. Units
 
@@ -136,7 +138,9 @@ is blocked/occupied/off-board, or creation fails. `SpawnUnit` can also be used o
 | `GetUnitAt(coord)` | unit on a tile or `nullptr` |
 | `GetAttackableTargets(unit, out)` | occupants inside the equipped weapon band whose team is not the unit's own |
 | `GetAttackableTargetsFrom(unit, tile, out)` | the same, as if the unit stood on `tile` |
-| `GetAttackArea(unit, tile, out)` | tiles inside the equipped weapon band from `tile` (overlay and AI), empty when unarmed; with line of fire on, only tiles `HasLineOfFire` from `tile` |
+| `GetAttackArea(unit, tile, out)` | tiles inside the equipped weapon band from `tile` (overlay and AI), empty when unarmed; with line of fire on, only tiles `HasLineOfFire` from `tile` or from a lean-out tile |
+| `FindShot(shooter, from, target, fire)` | the tile the shooter fires from: `from` or a lean-out tile; false when nothing reaches |
+| `FindReturnShot(shooter, from, foe, foeTile, fire, hit)` | the shot back: at the foe's tile, or where it leaned out to shoot |
 | `GetVisibleUnits(unit, out, mask)` | units of other teams inside the weighted vision area |
 | `HasLineOfSight(unit, coord)` | within vision range and not blocked by walls |
 | `FindNearestUnit(unit, range)` | nearest living unit of another team inside the Manhattan radius `range`, ranked by weighted distance |

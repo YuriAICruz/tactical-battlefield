@@ -28,6 +28,7 @@ Finished features (01 to 08) live in [`finished/`](finished/). Open designs stay
 | 12 | [Battle state history (rewind)](12-battle-state-history.md) | none (DLL side implemented) | M |
 | 13 | [Line of fire: sight-blocking tiles](13-line-of-fire.md) | 12 (implemented) | M |
 | 14 | [Withdraw: a unit leaves the battle alive](14-withdraw.md) | 12 (implemented) | S |
+| 15 | [Corner fire: lean out of cover to shoot](15-corner-fire.md) | 13 (implemented) | S |
 
 01 to 04 are independent and can be done in any order. The game project can start its non-DLL work (Lua host, terminal, renderer) in parallel; it needs 08 before it can use the new APIs.
 
