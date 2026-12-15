@@ -7,27 +7,35 @@ weapon attacks, status effects, line of sight and win detection.
 
 The original module lives in `Source/Battlefield` and is built by Unreal Build Tool. Its core logic
 never needed the engine (it only used `uint8`/`int32`, `UE_LOG`, `FName` and a few math types), so it
-has been transpiled into two plain CMake projects that compile to Windows DLLs (and to shared
+has been transpiled into plain CMake projects that compile to Windows DLLs (and to shared
 libraries on other platforms) without Unreal installed.
 
-## The two projects
+## The projects
 
 | Project | Output | What it is |
 |---|---|---|
-| [`Battlefield/`](../Battlefield) | `Battlefield.dll` | The game core: grid, units, teams, battle controller, queries, events. |
-| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 313 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
+| [`Grid/`](../Grid) | `Grid.dll` (+ `GridStandaloneTests.exe`) | The tile grid on its own: tiles, pathing, line of sight and fire, unit placement, `FGridEntity`, `ETeams`, grid↔world maths and a log sink. No dependency on Battlefield. |
+| [`Battlefield/`](../Battlefield) | `Battlefield.dll` | The game core: units, teams, battle controller, queries, events. Links `Grid.dll`. |
+| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 333 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
 
 ```
 BattlefieldCpp/
-├─ CMakeLists.txt              root build (adds both projects)
+├─ CMakeLists.txt              root build (adds all projects)
 ├─ docs/                       this documentation
+├─ Grid/                       PROJECT 0 – Grid.dll
+│  ├─ Public/                  headers shipped to clients (same include paths as before the split)
+│  │  ├─ Platform/             GridTypes.h (int32/uint8…, GRID_API), GridLog.h
+│  │  ├─ Core/                 Grid.h, GridEntity.h
+│  │  ├─ Enums/                ETeams
+│  │  └─ Math/                 FVector, FUintVector, FGridMath
+│  ├─ Private/                 implementation files
+│  └─ Tests/                   GridStandaloneTests: links Grid only
 ├─ Battlefield/                PROJECT 1 – the DLL
 │  ├─ Public/                  headers shipped to clients
-│  │  ├─ Platform/             CoreTypes.h (int32/uint8…, BATTLEFIELD_API), BattlefieldLog.h
-│  │  ├─ Core/                 Grid, BaseUnit, BattleController, BattleQueries, TeamSystem, Troupe…
-│  │  ├─ Enums/                ETeams, EBattleAction
-│  │  ├─ Events/               event payload structs
-│  │  └─ Math/                 FVector, FUintVector, FMath, FGridMath
+│  │  ├─ Platform/             CoreTypes.h (BATTLEFIELD_API, includes GridTypes.h), BattlefieldLog.h
+│  │  ├─ Core/                 BaseUnit, BattleController, BattleQueries, TeamSystem, Troupe…
+│  │  ├─ Enums/                EBattleAction
+│  │  └─ Events/               event payload structs
 │  └─ Private/                 implementation files
 └─ BattlefieldTests/           PROJECT 2 – the tests DLL
    ├─ Public/BattlefieldTests.h   C API of the DLL

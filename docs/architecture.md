@@ -7,12 +7,16 @@ plantuml file `architecture.puml` (first diagram: layering; second diagram: the 
 Dependencies only point downwards: `FGrid` knows nothing about battles, `FBaseUnit` knows nothing about
 the controller, and the controller is the only place where the pieces are combined.
 
+The grid is its own library, `Grid.dll` (`Grid/` folder). `Battlefield.dll` links it publicly, because
+`FBaseUnit` derives from `FGridEntity` and the controller and queries expose `FGrid`. `Grid.dll` depends on nothing.
+Classes marked **(Grid.dll)** below live there; their include paths did not change.
+
 ## Classes
 
 | Class | File | Responsibility |
 |---|---|---|
-| `FGrid` | `Core/Grid.h` | Tile storage, bounds checks, tile weights, opaque tile tags (`SetTileTag`/`GetTileTag`/`SetTile`, never read by pathing/blocking/LOS), occupancy, unit positions, BFS path (`GetPath`), weighted search (`GetWeightedPath`, `GetWeightedDistance`, `GetWeightedNeighbours`), Manhattan neighbourhoods, line of sight, visible tiles, sight-blocking tiles and line of fire (`SetTileBlocksSight`, `HasLineOfFire`, `SetLineOfFireEnabled`, see `features/13-line-of-fire.md`). Search scratch buffers are generation-stamped so a search never clears arrays. |
-| `FGridEntity` | `Core/GridEntity.h` | Anything that can stand on a tile: unit id, team, virtual `CanMove`. Identity-based equality. |
+| `FGrid` **(Grid.dll)** | `Core/Grid.h` | Tile storage, bounds checks, tile weights, opaque tile tags (`SetTileTag`/`GetTileTag`/`SetTile`, never read by pathing/blocking/LOS), occupancy, unit positions, BFS path (`GetPath`), weighted search (`GetWeightedPath`, `GetWeightedDistance`, `GetWeightedNeighbours`), Manhattan neighbourhoods, line of sight, visible tiles, sight-blocking tiles and line of fire (`SetTileBlocksSight`, `HasLineOfFire`, `SetLineOfFireEnabled`, see `features/13-line-of-fire.md`). Search scratch buffers are generation-stamped so a search never clears arrays. State history reads and restores unit positions through the public `TryGetRecordedPosition` / `RestoreUnitPosition` (no friend class). |
+| `FGridEntity` **(Grid.dll)** | `Core/GridEntity.h` | Anything that can stand on a tile: unit id, team, virtual `CanMove`. Identity-based equality. `ETeams` (`Enums/Teams.h`) lives in Grid.dll too. |
 | `FBaseUnit` / `FUnit` | `Core/BaseUnit.h` | Health, AP/move budgets, weapon list (`AddWeapon`/`EquipWeapon`/`GetEquippedWeapon`, `FWeaponDef` in `Core/Weapon.h`), status-effect slots, turn state (`Wait`/`HasWaited`/`CanAct`), attribute bag (`SetAttribute`/`GetAttribute`), tag, display name, damage/heal, client-created status effects (`AddStatusEffect(std::unique_ptr<FBaseStatusEffect>)`), per-unit callbacks (`OnDeath`, `OnReceiveDamage`, `OnStatus*`). `FUnit` is the concrete unit with a convenient constructor. |
 | `FBaseStatusEffect` / `FStatusEffect` | `Core/StatusEffects/` | A status identified by a `uint8` type id with a tick counter. The generic `FStatusEffect` drains the unit's AP and movement on every tick (a "stun"). Derive from `FBaseStatusEffect` for custom behaviour. |
 | `FTeamSystem` | `Core/TeamSystem.h` | Current team, rotation, per-turn resource refresh (also clears the wait flag), "can this unit act now" (optionally rejecting units that waited, `SetRequireWait`), defeat/winner detection, unit id generation. |
@@ -25,11 +29,12 @@ the controller, and the controller is the only place where the pieces are combin
 | `FConversation` / `FConversationLine` / `FConversationChoice` | `Core/Conversation.h` | Conversation mode: a dialogue graph of lines (`speakerId`, `textId`, optional `next`, optional choices, opaque `params`). The client drives it with `Advance`/`Choose`/`Skip`; chosen choices record attributes in `GetResult()`. States `NotStarted`/`Showing`/`Finished`. Standalone, never stores or renders text. |
 | `FCampaign` / `FCampaignNode` | `Core/Campaign.h` | Campaign: an ordered list of nodes (`id`, `kind` Text/Conversation/Skirmish/Custom, client `resource` id, opaque `params`, optional `onVictory`/`onDefeat` routes). The client reports each node's outcome with `CompleteNode`; the DLL applies the next-node rule, tracks completed ids and an attribute bag, and exposes `Save`/`Restore` plain data. States `NotStarted`/`InNode`/`Finished`/`Failed`. Standalone: owns no grid and no battle, never looks inside a node. |
 | `FBattleHistory` / `FBattleStateRecord` | `Core/BattleHistory.h` | State history for rewind: `Capture` packs the controller's state into a compact record (a few hundred bytes for 20 units) plus a 64-bit hash; `Restore`/`RewindTo` put it back. Data that rarely changes (unit profiles, attribute maps, weapon lists, tile layer, client blobs) lives once in a de-duplicated, reference-counted pool. Owns no battle. See [features/12-battle-state-history.md](features/12-battle-state-history.md). |
-| `FBattleStateCodec` | `Private/Core/BattleStateCodec.h` (internal) | Canonical varint encoding of a battle state, its FNV-1a 64 hash, and validate-then-apply restore. Friend of the controller, units, status effects, team system, troupes and grid, so the public classes have no extra setters. |
+| `FBattleStateCodec` | `Private/Core/BattleStateCodec.h` (internal) | Canonical varint encoding of a battle state, its FNV-1a 64 hash, and validate-then-apply restore. Friend of the controller, units, status effects, team system and troupes, so the public classes have no extra setters. It reaches the grid (which lives in Grid.dll) only through its public API. |
 | `FBattleQueries` | `Core/BattleQueries.h` | Read-only questions about the battle (incl. `GetAttackArea` and `GetAttackableTargetsFrom` for weapon range bands, cut by line of fire when the grid has it on). Obtained from `FBattleController::GetQueryController()`. |
 | `FBattleController` | `Core/BattleController.h` | Mutating operations + all battle-level events. Owns the troupes and team system, borrows the grid. `GetStateHash()` gives the 64-bit identity of the current battle state. Client callbacks run inside a depth counter, so a state restore is refused while one runs. |
-| `FGridMath` | `Math/GridMath.h` | Grid ↔ world coordinate conversion (plain, centred, with offset). |
-| `FBattlefieldLog` | `Platform/BattlefieldLog.h` | Optional log sink replacing `UE_LOG`. |
+| `FGridMath` **(Grid.dll)** | `Math/GridMath.h` | Grid ↔ world coordinate conversion (plain, centred, with offset). |
+| `FGridLog` **(Grid.dll)** | `Platform/GridLog.h` | Log sink of the grid (`GRID_LOG`), silent unless a sink is installed. Also defines `ELogVerbosity` and `FLogSink`. |
+| `FBattlefieldLog` | `Platform/BattlefieldLog.h` | Optional log sink replacing `UE_LOG`. `SetSink` also installs the same sink in `FGridLog`, so one call receives messages from both DLLs. |
 
 ## Ownership and lifetime
 
@@ -69,6 +74,10 @@ All events are `std::function` members that may be left empty.
 * `BATTLEFIELD_API` (in `Platform/CoreTypes.h`) expands to `__declspec(dllexport)` while compiling the library
   (`BATTLEFIELD_EXPORTS`), `__declspec(dllimport)` for clients, and `visibility("default")` elsewhere.
   Define `BATTLEFIELD_STATIC` to compile the sources straight into an application instead.
+* `GRID_API` (in `Grid/Public/Platform/GridTypes.h`, which `CoreTypes.h` includes) works the same way for Grid.dll:
+  `GRID_EXPORTS` while building it, `GRID_STATIC` to compile it in. `BATTLEFIELD_STATIC` selects the static form of
+  both. The fixed-width aliases (`int32`, `uint8`…) are defined once, in `GridTypes.h`.
+* A client needs both DLLs next to its executable (`Battlefield.dll` and `Grid.dll`).
 * The API is a C++ API (classes with STL members), so client and DLL must be built with the same compiler and
   the same (dynamic) C runtime. Warning C4251 is silenced for that reason.
 * The tests DLL, by contrast, exposes a flat **C** API (see [testing.md](testing.md)) that any language can call.

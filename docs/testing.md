@@ -4,13 +4,13 @@
 
 `BattlefieldTests.dll` contains the 166 automation tests of the Unreal module, transpiled from
 `Source/Battlefield/Private/Tests` (the bodies are the originals; only the framework underneath changed), plus the
-12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` 26 for `features/11-campaign.md` 19 for `features/12-battle-state-history.md` 9 for `features/13-line-of-fire.md` and 3 for `features/14-withdraw.md` (325 in total), spread over the suites below.
+12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` 26 for `features/11-campaign.md` 19 for `features/12-battle-state-history.md` 9 for `features/13-line-of-fire.md` and 3 for `features/14-withdraw.md`, plus 2 for the Grid.dll split (`RecordedPositionTest`, `RestoreUnitPositionTest`; 333 in total), spread over the suites below. `GridStandaloneTests.exe` (`Grid/Tests/main.cpp`) is separate: 36 plain checks that link `Grid.dll` only, to prove it works without Battlefield (bounds, pathing around a wall, unit placement and team pass-through, line of fire, recorded positions, grid↔world maths, the grid log sink).
 
 | Suite (name prefix) | Source file | Tests | Covers |
 |---|---|---|---|
 | `Hellmarch.Battlefield.Actor.*` | `ActorTests.cpp` | 51 | units on the grid, movement/AP budgets, damage/heal/death, status effects and their events, attribute bag, tag and name, weapon list and range bands, client-defined status effects |
 | `Hellmarch.Battlefield.Team.*` | `TeamTests.cpp` | 14 | turn rotation, who may act, refresh on turn start, defeat and winner |
-| `Hellmarch.Battlefield.Grid.*` | `GridTests.cpp` | 62 | bounds, tiles, tile tags, grid↔world maths, neighbours, BFS and weighted paths, weighted distance/areas |
+| `Hellmarch.Battlefield.Grid.*` | `GridTests.cpp` | 64 | bounds, tiles, tile tags, grid↔world maths, neighbours, BFS and weighted paths, weighted distance/areas |
 | `Hellmarch.Battlefield.Controller.*` | `BattlefieldControllerTests.cpp` | 54 | spawn (incl. name/attribute/weapon copy), move, attack (incl. range bands, resolve hook, preview, action registry), end turn, death removal, victory |
 | `Hellmarch.Battlefield.Query.*` | `BattlefieldQueryTests.cpp` | 35 | movement area, targets, attack area, available actions, visibility, line of sight, valid actions, winner |
 | `Hellmarch.Battlefield.Text.*` | `TextSequenceTests.cpp` | 10 | text mode: page order and index, params copy, finish once, skip, rejected calls, queued calls from callbacks, reset and second run |
@@ -27,7 +27,8 @@ build\bin\Debug\BattlefieldTestRunner.exe --filter Grid.        # only tests who
 build\bin\Debug\BattlefieldTestRunner.exe --list                # print test names
 build\bin\Debug\BattlefieldTestRunner.exe --quiet               # only failures + summary
 build\bin\Debug\BattlefieldTestRunner.exe --verbose             # also print Battlefield's internal error log
-ctest --test-dir build -C Debug --output-on-failure             # same suite through CTest
+build\bin\Debug\GridStandaloneTests.exe                         # the Grid.dll-only checks
+ctest --test-dir build -C Debug --output-on-failure             # both through CTest
 ```
 
 The exit code is the number of failed tests (`0` = success, `2` = the filter matched nothing).

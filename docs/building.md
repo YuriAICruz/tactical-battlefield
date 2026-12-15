@@ -19,11 +19,14 @@ Outputs land in `build\bin\<Config>\`:
 
 | File | Project |
 |---|---|
+| `Grid.dll` (+ `.pdb`, import lib in `build\lib`) | Grid |
+| `GridStandaloneTests.exe` | Grid (tests that link Grid only) |
 | `Battlefield.dll` (+ `.pdb`, import lib in `build\lib`) | Battlefield |
 | `BattlefieldTests.dll` | BattlefieldTests |
 | `BattlefieldTestRunner.exe` | BattlefieldTests (console host) |
 
-All three are written to the same folder so Windows resolves the DLLs without any `PATH` changes.
+All of them are written to the same folder so Windows resolves the DLLs without any `PATH` changes. Debug builds add the
+`d` postfix (`Gridd.dll`, `Battlefieldd.dll`).
 
 Other generators work too, for example Ninja from a *Developer PowerShell for VS*:
 
@@ -36,7 +39,7 @@ cmake --build build-ninja
 
 Run `Generate.bat` (or `cmake -S . -B vs2022 -G "Visual Studio 17 2022" -A x64`) to produce
 `vs2022\BattlefieldCpp.sln` (`Generate.bat -h` / `./Generate.sh -h` print the usage), then open it in Visual Studio 2022 or Rider (File → Open → the `.sln`).
-It contains `Battlefield`, `BattlefieldTests` and `BattlefieldTestRunner`; the runner is the startup project, so
+It contains `Grid`, `GridStandaloneTests`, `Battlefield`, `BattlefieldTests` and `BattlefieldTestRunner`; the runner is the startup project, so
 **F5 debugs the whole suite** and breakpoints in `Battlefield/Private` are hit. To debug a single test, set
 *Debugging → Command Arguments* of `BattlefieldTestRunner` to `--filter Grid.NeighbourTest`.
 
@@ -48,14 +51,16 @@ Rider can also open the root `CMakeLists.txt` directly as a CMake project.
 
 | Option | Default | Effect |
 |---|---|---|
-| `BATTLEFIELD_BUILD_TESTS` | `ON` | Build `BattlefieldTests.dll`, the runner and the CTest entry. Turn off to ship only the core DLL. |
+| `BATTLEFIELD_BUILD_TESTS` | `ON` | Build `BattlefieldTests.dll`, the runner, `GridStandaloneTests` and the CTest entries. Turn off to ship only the two DLLs. |
 
 Compile definitions:
 
 | Definition | Where | Meaning |
 |---|---|---|
 | `BATTLEFIELD_EXPORTS` | set by CMake while building `Battlefield.dll` | `BATTLEFIELD_API` → `dllexport` |
-| `BATTLEFIELD_STATIC` | set by you | `BATTLEFIELD_API` → empty; compile the `Battlefield/Private` sources directly into your own binary |
+| `BATTLEFIELD_STATIC` | set by you | `BATTLEFIELD_API` and `GRID_API` → empty; compile the `Battlefield/Private` and `Grid/Private` sources directly into your own binary |
+| `GRID_EXPORTS` | set by CMake while building `Grid.dll` | `GRID_API` → `dllexport` |
+| `GRID_STATIC` | set by you | `GRID_API` → empty (Grid only; `BATTLEFIELD_STATIC` implies it) |
 
 ## Install / consume from another project
 
@@ -64,8 +69,10 @@ Generate.bat install Debug        # builds and installs into BattlefieldCpp\dist
 Generate.bat install Release      # installing both configurations into the same prefix is supported
 ```
 
-`dist\` then contains `bin\Battlefield.dll`, `lib\Battlefield.lib`, the public headers in `include\` and a CMake
-package in `lib\cmake\Battlefield`. A consumer lives in its **own** project and solution (see
+`dist\` then contains `bin\Battlefield.dll` and `bin\Grid.dll`, their import libs in `lib\`, the Battlefield headers in
+`include\`, the Grid headers in `include\Grid\`, and two CMake packages: `lib\cmake\Battlefield` and `lib\cmake\Grid`.
+`find_package(Battlefield)` finds the Grid package by itself (it looks in `lib\cmake\Grid` next to its own; set
+`Grid_DIR` to override). A consumer lives in its **own** project and solution (see
 `../BattlefieldGame`, documented in its own `docs/`):
 
 ```cmake
@@ -73,7 +80,7 @@ find_package(Battlefield CONFIG REQUIRED)          # with -DBattlefield_DIR=<dis
 target_link_libraries(MyGame PRIVATE Battlefield::Battlefield)   # include path + dllimport come along
 ```
 
-Copy the DLL of the configuration you build (`Battlefield.dll`, or `Battlefieldd.dll` for Debug) next to your executable; the sample does this in a post-build step with `$<TARGET_FILE:Battlefield::Battlefield>`. Debug carries a `d` postfix (`DEBUG_POSTFIX`) precisely so both configurations can live in one `dist`: without it the second install overwrote the first.
+Copy the DLLs of the configuration you build (`Battlefield.dll` and `Grid.dll`, or `Battlefieldd.dll` and `Gridd.dll` for Debug) next to your executable; the sample does this in a post-build step with `$<TARGET_FILE:Battlefield::Battlefield>` and `$<TARGET_FILE:Grid::Grid>`. A project that only needs the grid can use `find_package(Grid CONFIG REQUIRED)` and link `Grid::Grid`. Debug carries a `d` postfix (`DEBUG_POSTFIX`) precisely so both configurations can live in one `dist`: without it the second install overwrote the first.
 
 ## ABI notes
 
