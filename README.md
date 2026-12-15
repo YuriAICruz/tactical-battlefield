@@ -2,13 +2,14 @@
 
 Pure C++20 port of the Hellmarch `Battlefield` module (turn-based grid tactics core) as CMake projects that build to
 DLLs: **`Grid`** (the tile grid: pathing, line of sight and fire, unit placement; no dependencies), **`Battlefield`**
-(the game core, links `Grid`) and **`BattlefieldTests`** (the transpiled tests). `Grid` also has its own small test
-program, `GridStandaloneTests`, which links `Grid` only.
+(the game core, links `Grid`), **`BattlefieldTests`** (the transpiled tests) and **`GridTests`** (the tests of `Grid`
+alone, linking `Grid` only). `Grid` also has its own small check program, `GridStandaloneTests`.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 build\bin\Release\BattlefieldTestRunner.exe
+build\bin\Release\GridTestRunner.exe
 build\bin\Release\GridStandaloneTests.exe
 ```
 

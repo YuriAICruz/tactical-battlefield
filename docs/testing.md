@@ -28,8 +28,9 @@ build\bin\Debug\BattlefieldTestRunner.exe --filter Grid.        # only tests who
 build\bin\Debug\BattlefieldTestRunner.exe --list                # print test names
 build\bin\Debug\BattlefieldTestRunner.exe --quiet               # only failures + summary
 build\bin\Debug\BattlefieldTestRunner.exe --verbose             # also print Battlefield's internal error log
+build\bin\Debug\GridTestRunner.exe --quiet                      # GridTests.dll (same flags as above)
 build\bin\Debug\GridStandaloneTests.exe                         # the Grid.dll-only checks
-ctest --test-dir build -C Debug --output-on-failure             # both through CTest
+ctest --test-dir build -C Debug --output-on-failure             # all three through CTest
 ```
 
 The exit code is the number of failed tests (`0` = success, `2` = the filter matched nothing).
@@ -92,3 +93,30 @@ order of their full name.
 
 `TestsHelper` provides the base stats/resources/weapon constants, `CreateTestGrid(w, h)` (default 10 × 10),
 `CreateController(&grid)` and `ContainsTile(list, coord)`.
+
+## GridTests.dll (Grid.dll on its own)
+
+`GridTests/` is a second test DLL with the same layout as `BattlefieldTests`, but it links `Grid.dll` only. Its shim
+(`Private/Framework/AutomationShim.h`) is a copy of the one above that includes `Platform/GridTypes.h` instead of
+Battlefield's `CoreTypes.h`. The C API is the same with a `GT_` prefix (`GT_GetTestCount`, `GT_GetTestName`,
+`GT_RunTests`, `GT_SetVerboseLog`, which routes `FGridLog` to stderr), and `GridTestRunner.exe` takes the same flags
+and exit codes as `BattlefieldTestRunner.exe`. The 67 grid tests in `BattlefieldTests/…/GridTests.cpp` stay where they
+are; GridTests adds new cases, it does not repeat them.
+
+| Suite (name prefix `Hellmarch.Grid.`) | Source file | Tests | Covers |
+|---|---|---|---|
+| `Construction.*`, `Bounds.*`, `Coordinate.*`, `TileData.*`, `Distance.*` | `CoreTests.cpp` | 18 | empty, 1×1 and non-square grids, default tiles, copies, edges, row-major index, coordinate operators, weight/tag/sight setters, Manhattan distance incl. a 65535-wide grid |
+| `Neighbours.*`, `WeightedNeighbours.*` | `NeighbourTests.cpp` | 12 | diamond counts `2s(s+1)`, edges and corners, output cleared, ally pass-through, enemies block, unchecked search, start on own unit |
+| `Path.*`, `WeightedPath.*`, `WeightedDistance.*`, `SearchReuse.*` | `PathTests.cpp` | 15 | 4-connected shortest paths, exact step and cost budgets, units and weights, path cost == weighted distance, `-1` cases, 1000 mixed searches give stable results |
+| `LineOfSight.*`, `VisibleTiles.*`, `LineOfFire.*`, `FiringTiles.*`, `FindShot.*` | `SightTests.cpp` | 25 | walls, units and end tiles, range-0 / diamond / clipped visibility, shadows, line-of-fire symmetry on 20 random maps, lean-out tiles, range bands |
+| `Units.*`, `Record.*`, `Teams.*` | `UnitTests.cpp` | 13 | move refusals (null, outside, wall, occupied, `CanMove` false), old tile released, unknown position, team masks, `ClearUnits` keeps terrain, record-only restore, `HasFlag`/`Invert`, `FGridEntity` defaults |
+| `Math.*` | `MathTests.cpp` | 5 | other and fractional tile sizes, negative coordinates, centred round trip with an offset, overloads |
+| `Log.*` | `LogTests.cpp` | 5 | set/get sink, printf formatting and verbosity, silent null sink, 512-byte truncation, grid errors reach the sink |
+
+New tests use `GRID_TEST(Suite, Name) { … return true; }` from `Private/Tests/GridTestsHelper.h`, which also provides
+`CreateGrid`, `MakeWall`, `Contains`, `HasDuplicates`, `IsContinuousPath`, `PathCost`, `MakeEntity`, `FFrozenEntity`
+(`CanMove` false) and `FLogCapture` (captures `FGridLog` and puts the previous sink back).
+
+**Bug found by this suite:** `Distance.LargeGridDoesNotWrap` caught `FGrid::GetDistance` returning its result through
+the `uint16` search heuristic, so on a 65535 × 3 grid the corner-to-corner distance 65536 came back as 0. It now sums
+the two axes in `int32`.

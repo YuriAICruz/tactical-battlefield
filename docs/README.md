@@ -17,6 +17,7 @@ libraries on other platforms) without Unreal installed.
 | [`Grid/`](../Grid) | `Grid.dll` (+ `GridStandaloneTests.exe`) | The tile grid on its own: tiles, pathing, line of sight and fire, unit placement, `FGridEntity`, `ETeams`, grid↔world maths and a log sink. No dependency on Battlefield. |
 | [`Battlefield/`](../Battlefield) | `Battlefield.dll` | The game core: units, teams, battle controller, queries, events. Links `Grid.dll`. |
 | [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 339 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
+| [`GridTests/`](../GridTests) | `GridTests.dll` (+ `GridTestRunner.exe`) | The automation tests of `Grid.dll` alone (93 tests, links `Grid` only, see [testing.md](testing.md)), same C API shape and runner flags as `BattlefieldTests`. |
 
 ```
 BattlefieldCpp/
@@ -38,10 +39,15 @@ BattlefieldCpp/
 │  │  ├─ Enums/                EBattleAction
 │  │  └─ Events/               event payload structs
 │  └─ Private/                 implementation files
-└─ BattlefieldTests/           PROJECT 2 – the tests DLL
-   ├─ Public/BattlefieldTests.h   C API of the DLL
-   ├─ Private/Framework/          automation-test shim + exported entry points
-   ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Conversation, Campaign, History and Flow tests
+├─ BattlefieldTests/           PROJECT 2 – the tests DLL
+│  ├─ Public/BattlefieldTests.h   C API of the DLL
+│  ├─ Private/Framework/          automation-test shim + exported entry points
+│  ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Conversation, Campaign, History and Flow tests
+│  └─ Runner/main.cpp             console host for the DLL
+└─ GridTests/                  PROJECT 3 – the Grid tests DLL (links Grid only)
+   ├─ Public/GridTests.h          C API of the DLL (GT_*)
+   ├─ Private/Framework/          copy of the shim (on GridTypes.h) + exported entry points
+   ├─ Private/Tests/              Core, Neighbour, Path, Sight, Unit, Math and Log tests + GridTestsHelper.h
    └─ Runner/main.cpp             console host for the DLL
 ```
 
