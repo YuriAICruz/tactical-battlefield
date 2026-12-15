@@ -35,6 +35,9 @@ cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-ninja
 ```
 
+`Generate.bat run` / `./Generate.sh <Config> run` runs the Battlefield suite and then `GridStandaloneTests`. The compiler
+warnings of all projects come from one function, `battlefield_set_warnings`, in `cmake/Warnings.cmake`.
+
 ## Visual Studio / Rider solution
 
 Run `Generate.bat` (or `cmake -S . -B vs2022 -G "Visual Studio 17 2022" -A x64`) to produce
@@ -58,9 +61,9 @@ Compile definitions:
 | Definition | Where | Meaning |
 |---|---|---|
 | `BATTLEFIELD_EXPORTS` | set by CMake while building `Battlefield.dll` | `BATTLEFIELD_API` → `dllexport` |
-| `BATTLEFIELD_STATIC` | set by you | `BATTLEFIELD_API` and `GRID_API` → empty; compile the `Battlefield/Private` and `Grid/Private` sources directly into your own binary |
+| `BATTLEFIELD_STATIC` | set by you | `BATTLEFIELD_API` → empty; compile the `Battlefield/Private` sources directly into your own binary. Grid is separate: without `GRID_STATIC` it is still `Grid.dll` |
 | `GRID_EXPORTS` | set by CMake while building `Grid.dll` | `GRID_API` → `dllexport` |
-| `GRID_STATIC` | set by you | `GRID_API` → empty (Grid only; `BATTLEFIELD_STATIC` implies it) |
+| `GRID_STATIC` | set by you | `GRID_API` → empty; compile the `Grid/Private` sources directly into your own binary. Neither static define is used by this repo's CMake |
 
 ## Install / consume from another project
 
@@ -72,7 +75,8 @@ Generate.bat install Release      # installing both configurations into the same
 `dist\` then contains `bin\Battlefield.dll` and `bin\Grid.dll`, their import libs in `lib\`, the Battlefield headers in
 `include\`, the Grid headers in `include\Grid\`, and two CMake packages: `lib\cmake\Battlefield` and `lib\cmake\Grid`.
 `find_package(Battlefield)` finds the Grid package by itself (it looks in `lib\cmake\Grid` next to its own; set
-`Grid_DIR` to override). A consumer lives in its **own** project and solution (see
+`Grid_DIR` to override). On Linux and macOS both libraries get `INSTALL_RPATH` `$ORIGIN` (`@loader_path`), so the
+installed `libBattlefield` finds `libGrid` next to itself. A consumer lives in its **own** project and solution (see
 `../BattlefieldGame`, documented in its own `docs/`):
 
 ```cmake

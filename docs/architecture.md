@@ -15,7 +15,7 @@ Classes marked **(Grid.dll)** below live there; their include paths did not chan
 
 | Class | File | Responsibility |
 |---|---|---|
-| `FGrid` **(Grid.dll)** | `Core/Grid.h` | Tile storage, bounds checks, tile weights, opaque tile tags (`SetTileTag`/`GetTileTag`/`SetTile`, never read by pathing/blocking/LOS), occupancy, unit positions, BFS path (`GetPath`), weighted search (`GetWeightedPath`, `GetWeightedDistance`, `GetWeightedNeighbours`), Manhattan neighbourhoods, line of sight, visible tiles, sight-blocking tiles and line of fire (`SetTileBlocksSight`, `HasLineOfFire`, `SetLineOfFireEnabled`, see `features/13-line-of-fire.md`). Search scratch buffers are generation-stamped so a search never clears arrays. State history reads and restores unit positions through the public `TryGetRecordedPosition` / `RestoreUnitPosition` (no friend class). |
+| `FGrid` **(Grid.dll)** | `Core/Grid.h` | Tile storage, bounds checks, tile weights, opaque tile tags (`SetTileTag`/`GetTileTag`/`SetTile`, never read by pathing/blocking/LOS), occupancy, unit positions, BFS path (`GetPath`), weighted search (`GetWeightedPath`, `GetWeightedDistance`, `GetWeightedNeighbours`), Manhattan neighbourhoods, line of sight, visible tiles, sight-blocking tiles and line of fire (`SetTileBlocksSight`, `HasLineOfFire`, `SetLineOfFireEnabled`, see `features/13-line-of-fire.md`). Search scratch buffers are generation-stamped so a search never clears arrays. State history reads and restores unit positions through the public `TryGetRecordedPosition` / `RestoreUnitPosition` (no friend class). `RestoreUnitPosition` releases the tile of an earlier record and refuses (returns false) a tile that holds another unit; `RemoveUnitFromTile` keeps the record, which is how a withdrawn unit has a position and no tile. |
 | `FGridEntity` **(Grid.dll)** | `Core/GridEntity.h` | Anything that can stand on a tile: unit id, team, virtual `CanMove`. Identity-based equality. `ETeams` (`Enums/Teams.h`) lives in Grid.dll too. |
 | `FBaseUnit` / `FUnit` | `Core/BaseUnit.h` | Health, AP/move budgets, weapon list (`AddWeapon`/`EquipWeapon`/`GetEquippedWeapon`, `FWeaponDef` in `Core/Weapon.h`), status-effect slots, turn state (`Wait`/`HasWaited`/`CanAct`), attribute bag (`SetAttribute`/`GetAttribute`), tag, display name, damage/heal, client-created status effects (`AddStatusEffect(std::unique_ptr<FBaseStatusEffect>)`), per-unit callbacks (`OnDeath`, `OnReceiveDamage`, `OnStatus*`). `FUnit` is the concrete unit with a convenient constructor. |
 | `FBaseStatusEffect` / `FStatusEffect` | `Core/StatusEffects/` | A status identified by a `uint8` type id with a tick counter. The generic `FStatusEffect` drains the unit's AP and movement on every tick (a "stun"). Derive from `FBaseStatusEffect` for custom behaviour. |
@@ -34,7 +34,7 @@ Classes marked **(Grid.dll)** below live there; their include paths did not chan
 | `FBattleController` | `Core/BattleController.h` | Mutating operations + all battle-level events. Owns the troupes and team system, borrows the grid. `GetStateHash()` gives the 64-bit identity of the current battle state. Client callbacks run inside a depth counter, so a state restore is refused while one runs. |
 | `FGridMath` **(Grid.dll)** | `Math/GridMath.h` | Grid ↔ world coordinate conversion (plain, centred, with offset). |
 | `FGridLog` **(Grid.dll)** | `Platform/GridLog.h` | Log sink of the grid (`GRID_LOG`), silent unless a sink is installed. Also defines `ELogVerbosity` and `FLogSink`. |
-| `FBattlefieldLog` | `Platform/BattlefieldLog.h` | Optional log sink replacing `UE_LOG`. `SetSink` also installs the same sink in `FGridLog`, so one call receives messages from both DLLs. |
+| `FBattlefieldLog` | `Platform/BattlefieldLog.h` | Optional log sink replacing `UE_LOG`. It keeps no sink of its own: `SetSink`, `GetSink` and `Write` use `FGridLog`, so one sink receives the messages of both DLLs. |
 
 ## Ownership and lifetime
 
@@ -75,8 +75,9 @@ All events are `std::function` members that may be left empty.
   (`BATTLEFIELD_EXPORTS`), `__declspec(dllimport)` for clients, and `visibility("default")` elsewhere.
   Define `BATTLEFIELD_STATIC` to compile the sources straight into an application instead.
 * `GRID_API` (in `Grid/Public/Platform/GridTypes.h`, which `CoreTypes.h` includes) works the same way for Grid.dll:
-  `GRID_EXPORTS` while building it, `GRID_STATIC` to compile it in. `BATTLEFIELD_STATIC` selects the static form of
-  both. The fixed-width aliases (`int32`, `uint8`…) are defined once, in `GridTypes.h`.
+  `GRID_EXPORTS` while building it, `GRID_STATIC` to compile it in. `BATTLEFIELD_STATIC` does not imply it: Grid is a
+  shared target in CMake, so a client that wants everything static compiles `Grid/Private` too and defines both. The
+  fixed-width aliases (`int32`, `uint8`…) and the C4251 pragma are defined once, in `GridTypes.h`.
 * A client needs both DLLs next to its executable (`Battlefield.dll` and `Grid.dll`).
 * The API is a C++ API (classes with STL members), so client and DLL must be built with the same compiler and
   the same (dynamic) C runtime. Warning C4251 is silenced for that reason.

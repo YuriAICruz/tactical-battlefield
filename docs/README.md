@@ -16,7 +16,7 @@ libraries on other platforms) without Unreal installed.
 |---|---|---|
 | [`Grid/`](../Grid) | `Grid.dll` (+ `GridStandaloneTests.exe`) | The tile grid on its own: tiles, pathing, line of sight and fire, unit placement, `FGridEntity`, `ETeams`, grid↔world maths and a log sink. No dependency on Battlefield. |
 | [`Battlefield/`](../Battlefield) | `Battlefield.dll` | The game core: units, teams, battle controller, queries, events. Links `Grid.dll`. |
-| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 333 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
+| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 339 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
 
 ```
 BattlefieldCpp/
@@ -30,6 +30,7 @@ BattlefieldCpp/
 │  │  └─ Math/                 FVector, FUintVector, FGridMath
 │  ├─ Private/                 implementation files
 │  └─ Tests/                   GridStandaloneTests: links Grid only
+├─ cmake/Warnings.cmake        battlefield_set_warnings(), the compiler warnings of every project
 ├─ Battlefield/                PROJECT 1 – the DLL
 │  ├─ Public/                  headers shipped to clients
 │  │  ├─ Platform/             CoreTypes.h (BATTLEFIELD_API, includes GridTypes.h), BattlefieldLog.h
