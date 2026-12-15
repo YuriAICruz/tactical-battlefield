@@ -15,6 +15,15 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
+include(cmake/Warnings.cmake)
+
+# Installed shared libraries (Battlefield and Grid sit in the same folder) find each other next to themselves.
+if(APPLE)
+  set(BATTLEFIELD_INSTALL_RPATH "@loader_path")
+else()
+  set(BATTLEFIELD_INSTALL_RPATH "$ORIGIN")
+endif()
+
 option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll and the console runner" ON)
 
 add_subdirectory(Grid)

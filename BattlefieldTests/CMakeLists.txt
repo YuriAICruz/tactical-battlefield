@@ -10,6 +10,7 @@ add_library(BattlefieldTests SHARED
   Private/Tests/CampaignTests.cpp
   Private/Tests/ConversationTests.cpp
   Private/Tests/GridTests.cpp
+  Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp
   Private/Tests/TextSequenceTests.cpp
 )
@@ -22,11 +23,9 @@ target_link_libraries(BattlefieldTests PUBLIC Battlefield)
 target_compile_definitions(BattlefieldTests PRIVATE BATTLEFIELDTESTS_EXPORTS)
 
 # C4100/C4189: the transpiled tests keep the original `Parameters` argument and a few unused locals.
-if(MSVC)
-  target_compile_options(BattlefieldTests PRIVATE /W4 /permissive- /utf-8 /wd4100 /wd4189)
-else()
-  target_compile_options(BattlefieldTests PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-variable)
-endif()
+battlefield_set_warnings(BattlefieldTests
+  MSVC_EXTRA /wd4100 /wd4189
+  OTHER_EXTRA -Wno-unused-parameter -Wno-unused-variable)
 
 # Console host: loads BattlefieldTests.dll and reports through the C API.
 add_executable(BattlefieldTestRunner Runner/main.cpp)

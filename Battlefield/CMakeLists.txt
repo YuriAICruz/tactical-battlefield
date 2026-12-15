@@ -30,13 +30,9 @@ target_compile_definitions(Battlefield PRIVATE BATTLEFIELD_EXPORTS)
 
 # Debug and Release share one install prefix (dist): the Debug binaries get a "d" suffix (Battlefieldd.dll/.lib)
 # so the second install does not overwrite the first. find_package(Battlefield) picks the right one per config.
-set_target_properties(Battlefield PROPERTIES DEBUG_POSTFIX d)
+set_target_properties(Battlefield PROPERTIES DEBUG_POSTFIX d INSTALL_RPATH "${BATTLEFIELD_INSTALL_RPATH}")
 
-if(MSVC)
-  target_compile_options(Battlefield PRIVATE /W4 /permissive- /utf-8)
-else()
-  target_compile_options(Battlefield PRIVATE -Wall -Wextra)
-endif()
+battlefield_set_warnings(Battlefield)
 
 # --- Installable CMake package: find_package(Battlefield CONFIG) gives Battlefield::Battlefield ---
 include(CMakePackageConfigHelpers)

@@ -18,13 +18,9 @@ target_compile_features(Grid PUBLIC cxx_std_20)
 target_compile_definitions(Grid PRIVATE GRID_EXPORTS)
 
 # Same rule as Battlefield: Debug binaries get a "d" suffix so Debug and Release share one install prefix.
-set_target_properties(Grid PROPERTIES DEBUG_POSTFIX d)
+set_target_properties(Grid PROPERTIES DEBUG_POSTFIX d INSTALL_RPATH "${BATTLEFIELD_INSTALL_RPATH}")
 
-if(MSVC)
-  target_compile_options(Grid PRIVATE /W4 /permissive- /utf-8)
-else()
-  target_compile_options(Grid PRIVATE -Wall -Wextra)
-endif()
+battlefield_set_warnings(Grid)
 
 # --- Installable CMake package: find_package(Grid CONFIG) gives Grid::Grid ---
 include(CMakePackageConfigHelpers)

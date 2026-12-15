@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Configures and builds with CMake (Ninja if available, otherwise Makefiles).
 #   ./Generate.sh [Config]            -> configure + build into build-<config>/   (default Debug)
-#   ./Generate.sh Release run         -> ... then run the test suite
+#   ./Generate.sh Release run         -> ... then run the test suite and the Grid-only tests
 #   ./Generate.sh Release install     -> ... then install the DLL package into ./dist (used by ../BattlefieldGame)
 #   ./Generate.sh -h | --help         -> show this help
 set -euo pipefail
@@ -22,6 +22,9 @@ command -v ninja >/dev/null 2>&1 && GEN=(-G Ninja)
 cmake -S . -B "$DIR" "${GEN[@]}" -DCMAKE_BUILD_TYPE="$CONFIG"
 cmake --build "$DIR" --parallel
 
-[ "$ACTION" = "run" ] && "$DIR/bin/BattlefieldTestRunner" --quiet
+if [ "$ACTION" = "run" ]; then
+  "$DIR/bin/BattlefieldTestRunner" --quiet
+  "$DIR/bin/GridStandaloneTests"
+fi
 [ "$ACTION" = "install" ] && cmake --install "$DIR" --prefix dist
 exit 0
