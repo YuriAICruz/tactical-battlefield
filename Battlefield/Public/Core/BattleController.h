@@ -97,6 +97,13 @@ public:
 	// (OnUnitDidAttacked with the shooter and the victim, OnUnitDamaged, OnUnitDied). False for a null unit, for the
 	// shooter as its own victim and for a dead victim. Not callable from OnResolveAttack.
 	bool StrayHit(FBaseUnit* shooter, FBaseUnit* victim, int32 damage) const;
+	// A reaction shot (feature 36, overwatch): `shooter` attacks `target` with its equipped weapon outside its turn.
+	// The same rules as AttackUnitWithWeapon (hostile units, the weapon's range band, line of fire, leaning out, the
+	// OnResolveAttack hook, the same events) except that the shooter's team need not be the acting team and the shot
+	// costs no action points. False for a null, dead or same unit, for a friend, for an unarmed shooter and for a
+	// target out of reach. There is no counter-attack: the client calls this and decides what follows. Not callable
+	// from OnResolveAttack; callable from an event handler (OnUnitMoved: the unit that just moved is the target).
+	bool ReactionAttack(FBaseUnit* shooter, FBaseUnit* target) const;
 	bool HealUnitRaw(FBaseUnit* attacker, FBaseUnit* target, int32 range, int32 cost, int32 value) const;
 	int32 GetTurnNumber() const;
 

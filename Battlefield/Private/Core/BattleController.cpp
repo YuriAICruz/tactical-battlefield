@@ -154,6 +154,39 @@ bool FBattleController::AttackUnitWithWeapon(FBaseUnit* attacker, FBaseUnit* tar
 	return true;
 }
 
+bool FBattleController::ReactionAttack(FBaseUnit* shooter, FBaseUnit* target) const
+{
+	assert(!mResolvingAttack && "mutating the battle from OnResolveAttack");
+	if (!shooter || !target || shooter == target || !shooter->IsAlive() || !target->IsAlive())
+	{
+		return false;
+	}
+	if (!TeamSystemHelper::IsHostile(shooter, target))
+	{
+		return false;
+	}
+	const FWeaponDef* weapon = shooter->GetEquippedWeapon();
+	if (!weapon)
+	{
+		return false;
+	}
+	// In range and in line of fire, from the own tile or one the shooter leans out to (feature 15), as in
+	// AttackUnitWithWeapon; what differs is that no turn and no action points are involved.
+	const FGrid::FGridCoordinate shooterPos = mpGrid->GetUnitPosition(shooter);
+	FGrid::FGridCoordinate fireTile = shooterPos;
+	if (!mpGrid->FindShot(shooterPos, mpGrid->GetUnitPosition(target), weapon->minRange, weapon->maxRange, fireTile))
+	{
+		return false;
+	}
+
+	const FAttackResult result = ResolveAttack(shooter, target, *weapon);
+	const int32 damage = result.hit ? std::max(result.damage, 0) : 0;
+	target->ReceiveDamage(damage);
+
+	Notify(OnUnitDidAttacked, FBattleAttackEvent{shooter, target, damage, result.hit, result.critical, result.userValue});
+	return true;
+}
+
 FAttackResult FBattleController::ResolveAttack(FBaseUnit* attacker, FBaseUnit* target,
                                                const FWeaponDef& weapon) const
 {
