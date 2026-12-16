@@ -1302,6 +1302,96 @@ bool StrayHitRefusesBadCallsAndCanKillTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+BATTLEFIELD_CONTROLLER_TEST(ReactionAttackShootsOffTurnAndCostsNothingTest)
+
+bool ReactionAttackShootsOffTurnAndCostsNothingTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* target = TestsHelper::SpawnUnit(controller, ETeams::Player, {3, 1});
+	FBaseUnit* shooter = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {1, 1});
+	shooter->SetWeapons({TestsHelper::MakeWeapon("rifle", 1, 4, 3)});
+	const int32 points = shooter->GetActionPoints();
+	int32 events = 0;
+	controller.OnUnitDidAttacked = [&](const FBattleAttackEvent& e)
+	{
+		++events;
+		TestTrue(TEXT("The event names the shooter and the target"), e.Attacker == shooter && e.Target == target);
+	};
+
+	TestFalse(TEXT("A normal attack is refused: it is the player's turn"), controller.AttackUnitWithWeapon(shooter, target));
+	TestTrue(TEXT("A reaction shot is not"), controller.ReactionAttack(shooter, target));
+	TestTrue(TEXT("The target took damage"), target->GetHealth() < target->GetMaxHealth());
+	TestEqual(TEXT("No action points were spent"), shooter->GetActionPoints(), points);
+	TestEqual(TEXT("One attack event"), events, 1);
+	return true;
+}
+
+BATTLEFIELD_CONTROLLER_TEST(ReactionAttackKeepsRangeTeamAndLineOfFireRulesTest)
+
+bool ReactionAttackKeepsRangeTeamAndLineOfFireRulesTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* shooter = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {1, 1});
+	FBaseUnit* friendly = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {2, 1});
+	FBaseUnit* near = TestsHelper::SpawnUnit(controller, ETeams::Player, {3, 1});
+	FBaseUnit* far = TestsHelper::SpawnUnit(controller, ETeams::Player, {8, 8});
+	shooter->SetWeapons({TestsHelper::MakeWeapon("rifle", 1, 4, 3)});
+
+	TestFalse(TEXT("Null shooter"), controller.ReactionAttack(nullptr, near));
+	TestFalse(TEXT("Null target"), controller.ReactionAttack(shooter, nullptr));
+	TestFalse(TEXT("Itself"), controller.ReactionAttack(shooter, shooter));
+	TestFalse(TEXT("A friend"), controller.ReactionAttack(shooter, friendly));
+	TestFalse(TEXT("Out of reach"), controller.ReactionAttack(shooter, far));
+	TestEqual(TEXT("Nothing was hurt by the refusals"), near->GetHealth(), near->GetMaxHealth());
+
+	// line of fire: a sight blocker between them
+	grid.SetLineOfFireEnabled(true);
+	grid.SetTileBlocksSight(2, 2, true);
+	FBaseUnit* behind = TestsHelper::SpawnUnit(controller, ETeams::Player, {3, 3});
+	TestFalse(TEXT("A blocked line of fire (1,1)-(3,3) through (2,2)"), controller.ReactionAttack(shooter, behind));
+
+	// unarmed
+	shooter->SetWeapons({});
+	TestFalse(TEXT("An unarmed shooter"), controller.ReactionAttack(shooter, near));
+	return true;
+}
+
+BATTLEFIELD_CONTROLLER_TEST(ReactionAttackUsesTheResolveHookAndWorksInsideAMoveEventTest)
+
+bool ReactionAttackUsesTheResolveHookAndWorksInsideAMoveEventTest::RunTest(const FString& Parameters)
+{
+	FGrid grid = TestsHelper::CreateTestGrid();
+	FBattleController controller = TestsHelper::CreateController(&grid);
+	FBaseUnit* mover = TestsHelper::SpawnUnit(controller, ETeams::Player, {1, 1});
+	FBaseUnit* watcher = TestsHelper::SpawnUnit(controller, ETeams::Enemy, {6, 1});
+	watcher->SetWeapons({TestsHelper::MakeWeapon("rifle", 1, 4, 3)});
+	int32 hookCalls = 0;
+	bool wasHit = true;
+	controller.OnResolveAttack = [&](FBaseUnit&, FBaseUnit&, const FWeaponDef&)
+	{
+		++hookCalls;
+		FAttackResult miss;
+		miss.hit = false;
+		return miss;
+	};
+	controller.OnUnitDidAttacked = [&](const FBattleAttackEvent& e) { wasHit = e.Hit; };
+	bool reacted = false;
+	controller.OnUnitMoved = [&](const FBattleMoveEvent& e)
+	{
+		// the watcher reacts when the mover ends within its reach (distance 3 from x = 3)
+		reacted = controller.ReactionAttack(watcher, const_cast<FBaseUnit*>(e.Unit));
+	};
+
+	TestTrue(TEXT("The player moves"), controller.MoveUnit(mover, {3, 1}));
+	TestTrue(TEXT("The watcher fired from inside the move event"), reacted);
+	TestEqual(TEXT("through the resolve hook"), hookCalls, 1);
+	TestFalse(TEXT("which said miss"), wasHit);
+	TestEqual(TEXT("So the mover is unhurt"), mover->GetHealth(), mover->GetMaxHealth());
+	return true;
+}
+
 BATTLEFIELD_CONTROLLER_TEST(DoUnitActionDelegatesToDefaultActionTest)
 
 bool DoUnitActionDelegatesToDefaultActionTest::RunTest(const FString& Parameters)
