@@ -35,6 +35,9 @@ tests), including placeholders that are not finished yet. Section 10 lists them 
   segment enters (nearest first, ends excluded, no sight flags or units looked at), so a client can see which units
   stand in a shot's way; `StrayHit` damages any unit for free, so a missed shot can hit one of them. The DLL gives
   no cover to such units: that is a client rule.
+* **Reaction attack** (`ReactionAttack`, feature 36): an attack outside the shooter's turn and for no action points,
+  with every other rule of `AttackUnitWithWeapon` (hostile, range band, line of fire, resolve hook, events). The client
+  builds overwatch on it; the DLL has no notion of "watching".
 * **Corner fire** (`GetFiringTiles` / `FindShot`, feature 15): with line of fire on, a weapon with `maxRange > 1` also
   fires from the tiles its holder can lean out to round the end of a sight blocker.
 

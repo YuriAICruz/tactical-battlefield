@@ -11,7 +11,7 @@
 | `Hellmarch.Battlefield.Actor.*` | `ActorTests.cpp` | 51 | units on the grid, movement/AP budgets, damage/heal/death, status effects and their events, attribute bag, tag and name, weapon list and range bands, client-defined status effects |
 | `Hellmarch.Battlefield.Team.*` | `TeamTests.cpp` | 14 | turn rotation, who may act, refresh on turn start, defeat and winner |
 | `Hellmarch.Battlefield.Grid.*` | `GridTests.cpp` | 67 | bounds, tiles, tile tags, grid↔world maths, neighbours, BFS and weighted paths, weighted distance/areas |
-| `Hellmarch.Battlefield.Controller.*` | `BattlefieldControllerTests.cpp` | 56 | spawn (incl. name/attribute/weapon copy), move, attack (incl. range bands, resolve hook, preview, action registry), stray hit, end turn, death removal, victory |
+| `Hellmarch.Battlefield.Controller.*` | `BattlefieldControllerTests.cpp` | 59 | spawn (incl. name/attribute/weapon copy), move, attack (incl. range bands, resolve hook, preview, action registry), stray hit, reaction attack, end turn, death removal, victory |
 | `Hellmarch.Battlefield.Query.*` | `BattlefieldQueryTests.cpp` | 35 | movement area, targets, attack area, available actions, visibility, line of sight, valid actions, winner |
 | `Hellmarch.Battlefield.Text.*` | `TextSequenceTests.cpp` | 10 | text mode: page order and index, params copy, finish once, skip, rejected calls, queued calls from callbacks, reset and second run |
 | `Hellmarch.Battlefield.Conversation.*` | `ConversationTests.cpp` | 15 | conversation mode: list order and explicit jumps, choices and recorded result, ending choice, rejected calls, `AddLine`/`Start` validation incl. graph check, skip, loops, queued calls from callbacks, reset |

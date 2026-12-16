@@ -62,6 +62,7 @@ gives the order, decisions and phase rules. Tests for these tasks go to `GridTes
 | # | Feature | Depends on | Size |
 |---|---------|------------|------|
 | 35 | [Occlusion: units in the line of fire, and the stray hit](35-occlusion-and-stray-hit.md) | 06, 13 (implemented) | S |
+| 36 | [Reaction attack: a shot outside the unit's turn](36-reaction-attack.md) | 06, 13, 15 (implemented) | S |
 
 01 to 04 are independent and can be done in any order. The game project can start its non-DLL work (Lua host, terminal, renderer) in parallel; it needs 08 before it can use the new APIs.
 
