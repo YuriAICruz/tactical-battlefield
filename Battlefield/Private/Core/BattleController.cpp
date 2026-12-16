@@ -130,16 +130,20 @@ bool FBattleController::AttackUnitWithWeapon(FBaseUnit* attacker, FBaseUnit* tar
 	{
 		return false;
 	}
-	FGrid::FGridCoordinate attackerPos = mpGrid->GetUnitPosition(attacker);
-	FGrid::FGridCoordinate targetPos = mpGrid->GetUnitPosition(target);
+	return StrikeWithEquippedWeapon(attacker, target, cost);
+}
+
+bool FBattleController::StrikeWithEquippedWeapon(FBaseUnit* attacker, FBaseUnit* target, int32 cost) const
+{
 	const FWeaponDef* weapon = attacker->GetEquippedWeapon();
 	if (!weapon)
 	{
 		return false;
 	}
 	// In range and in line of fire, from the own tile or one the attacker leans out to (feature 15).
+	const FGrid::FGridCoordinate attackerPos = mpGrid->GetUnitPosition(attacker);
 	FGrid::FGridCoordinate fireTile = attackerPos;
-	if (!mpGrid->FindShot(attackerPos, targetPos, weapon->minRange, weapon->maxRange, fireTile))
+	if (!mpGrid->FindShot(attackerPos, mpGrid->GetUnitPosition(target), weapon->minRange, weapon->maxRange, fireTile))
 	{
 		return false;
 	}
@@ -165,26 +169,9 @@ bool FBattleController::ReactionAttack(FBaseUnit* shooter, FBaseUnit* target) co
 	{
 		return false;
 	}
-	const FWeaponDef* weapon = shooter->GetEquippedWeapon();
-	if (!weapon)
-	{
-		return false;
-	}
-	// In range and in line of fire, from the own tile or one the shooter leans out to (feature 15), as in
-	// AttackUnitWithWeapon; what differs is that no turn and no action points are involved.
-	const FGrid::FGridCoordinate shooterPos = mpGrid->GetUnitPosition(shooter);
-	FGrid::FGridCoordinate fireTile = shooterPos;
-	if (!mpGrid->FindShot(shooterPos, mpGrid->GetUnitPosition(target), weapon->minRange, weapon->maxRange, fireTile))
-	{
-		return false;
-	}
-
-	const FAttackResult result = ResolveAttack(shooter, target, *weapon);
-	const int32 damage = result.hit ? std::max(result.damage, 0) : 0;
-	target->ReceiveDamage(damage);
-
-	Notify(OnUnitDidAttacked, FBattleAttackEvent{shooter, target, damage, result.hit, result.critical, result.userValue});
-	return true;
+	// The same shot as AttackUnitWithWeapon (range, line of fire, leaning out, the hook, the events); what differs is
+	// that no turn is checked and no action points are spent (cost 0).
+	return StrikeWithEquippedWeapon(shooter, target, 0);
 }
 
 FAttackResult FBattleController::ResolveAttack(FBaseUnit* attacker, FBaseUnit* target,

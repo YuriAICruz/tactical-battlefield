@@ -143,6 +143,11 @@ public:
 	uint64 GetStateHash() const;
 
 private:
+	// The shot itself, after the callers' checks: `attacker` fires its equipped weapon at `target` (range band, line of
+	// fire, leaning out, the OnResolveAttack hook, damage, OnUnitDidAttacked) and spends `cost` action points. False
+	// when it holds no weapon or the target is out of reach (nothing happens then).
+	bool StrikeWithEquippedWeapon(FBaseUnit* attacker, FBaseUnit* target, int32 cost) const;
+
 	template <class TCallback, class... TArgs>
 	void Notify(const TCallback& callback, TArgs&&... args) const
 	{
