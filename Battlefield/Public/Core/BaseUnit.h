@@ -108,6 +108,9 @@ public:
 	int32 GetMovementPoints() const;
 	int32 GetMaxMovementPoints() const;
 	bool SpendMovementPoints(int32 value);
+	// Adds movement points to this turn's pool (a skill that lets a unit move on after acting). value <= 0 does
+	// nothing and returns false. The pool is refilled to the base value by ResetTurnStats as usual.
+	bool GrantMovementPoints(int32 value);
 
 	int32 GetActionPoints() const;
 	int32 GetMaxActionPoints() const;
