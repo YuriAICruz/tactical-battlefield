@@ -161,6 +161,17 @@ bool FBaseUnit::SpendMovementPoints(int32 value)
 	return true;
 }
 
+bool FBaseUnit::GrantMovementPoints(int32 value)
+{
+	if (value <= 0)
+	{
+		return false;
+	}
+
+	mCurrentTurnResources.move += value;
+	return true;
+}
+
 int32 FBaseUnit::GetActionPoints() const
 {
 	return mCurrentTurnResources.ap;

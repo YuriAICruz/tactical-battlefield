@@ -418,6 +418,45 @@ bool SpendMovementPointsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ACTOR_TEST(GrantMovementPointsAddsToThisTurnTest)
+
+bool GrantMovementPointsAddsToThisTurnTest::RunTest(const FString& Parameters)
+{
+	std::unique_ptr<FBaseUnit> Actor = CreateTestActor();
+	const int32 Base = TestsHelper::kBaseTurnResources.move;
+
+	TestTrue(TEXT("Grant succeeds"), Actor->GrantMovementPoints(2));
+	TestEqual(TEXT("Pool grew"), Actor->GetMovementPoints(), Base + 2);
+	TestEqual(TEXT("Base value unchanged"), Actor->GetMaxMovementPoints(), Base);
+
+	// A unit that spent everything can move again with a grant.
+	Actor->SpendMovementPoints(Base + 2);
+	TestEqual(TEXT("Nothing left"), Actor->GetMovementPoints(), 0);
+	TestTrue(TEXT("Grant after spending"), Actor->GrantMovementPoints(2));
+	TestEqual(TEXT("Two left"), Actor->GetMovementPoints(), 2);
+	TestTrue(TEXT("Can move one tile"), Actor->SpendMovementPoints(1));
+
+	// The next turn refills to the base value, the grant does not carry over.
+	Actor->ResetTurnStats();
+	TestEqual(TEXT("Refilled to base"), Actor->GetMovementPoints(), Base);
+
+	return true;
+}
+
+ACTOR_TEST(GrantMovementPointsRefusesZeroAndNegativeTest)
+
+bool GrantMovementPointsRefusesZeroAndNegativeTest::RunTest(const FString& Parameters)
+{
+	std::unique_ptr<FBaseUnit> Actor = CreateTestActor();
+	const int32 Base = TestsHelper::kBaseTurnResources.move;
+
+	TestFalse(TEXT("Zero refused"), Actor->GrantMovementPoints(0));
+	TestFalse(TEXT("Negative refused"), Actor->GrantMovementPoints(-3));
+	TestEqual(TEXT("Pool unchanged"), Actor->GetMovementPoints(), Base);
+
+	return true;
+}
+
 ACTOR_TEST(CannotOverspendMovementTest)
 
 bool CannotOverspendMovementTest::RunTest(const FString& Parameters)

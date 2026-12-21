@@ -58,6 +58,9 @@ tests), including placeholders that are not finished yet. Section 10 lists them 
   `IsWithdrawn()` is true.
 * `SpendActionPoints` / `SpendMovementPoints(n)` fail (return `false`, change nothing) when `n ≤ 0` or the unit has
   fewer than `n`.
+* `GrantMovementPoints(n)` (added for a skill that lets a unit move on after acting) adds `n` to this turn's movement
+  points; it returns `false` and changes nothing when `n ≤ 0`. It has no cap, and `GetMaxMovementPoints()` (the base
+  value) does not change: the next `ResetTurnStats()` refills the pool to the base value, so a grant lasts one turn.
 * `GetVisionRange()` is the unit's *current* movement points.
 
 ## 4. Turn refresh and status effects
