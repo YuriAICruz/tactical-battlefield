@@ -57,6 +57,12 @@ gives the order, decisions and phase rules. Tests for these tasks go to `GridTes
 | 33 | [Grid save and load](33-grid-serialization.md) | 24, 28, 30 | M |
 | 34 | [Benchmark and stress tests](34-grid-benchmark.md) | 24 | M |
 
+### Dialog
+
+| # | Feature | Depends on | Size |
+|---|---------|------------|------|
+| 40 | [Dialog system](40-dialog-system.md): a new `Dialog.dll`, phases P1 to P9 ([questions and decisions](40-dialog-questions.md)) | 10 | L |
+
 ### Gameplay rework (asked for by the game)
 
 | # | Feature | Depends on | Size |
