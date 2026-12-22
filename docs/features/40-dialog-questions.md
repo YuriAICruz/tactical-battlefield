@@ -32,3 +32,9 @@ Change any of them in a later task.
 ## Review findings
 
 One line per finding that was accepted or rejected, by phase.
+
+**P1**
+- Fixed: recursive loop search, quadratic path search, false loop error on action-only choice menus, `GetNode`
+  lifetime comment, docs that promised branching, missing tests.
+- Rejected: branches and conditions not run (they are P4 and P3); copied test shim and type aliases (repo convention,
+  and `Dialog` must not depend on `Grid`); session id wrap at 4 billion (not reachable in practice).

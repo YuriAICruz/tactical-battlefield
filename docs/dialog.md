@@ -21,8 +21,11 @@ Built with the rest of the repo. `cmake --install` puts `Dialog.dll` and the `Di
 | `Choose(session, i)` | picks a choice |
 | `GetState` / `GetNode` / `Remove` | read and drop a session |
 
-A node goes to the first matching branch, else `next`, else the following node in the list. `end` stops there. A choice
-with an empty `next` ends the dialogue.
+A node goes to `next`, else the following node in the list. `end` stops there. A choice with an empty `next` ends the
+dialogue. Branches, conditions, actions and timers are declared in the definition and validated, but not run yet (see
+the phases in the plan).
+
+Not thread safe: use a manager from one thread.
 
 ## Validation
 
@@ -30,6 +33,6 @@ with an empty `next` ends the dialogue.
 |---|---|
 | no nodes, empty or duplicate id, unknown target | error |
 | blank text on a node that is not `actionOnly` | error |
-| a node with no path to the end | error |
+| a reachable node with no path to the end | error |
 | a loop that needs no input | error |
 | node never reached, unknown speaker | warning |
