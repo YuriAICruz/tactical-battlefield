@@ -4,25 +4,6 @@
 
 using namespace MovementInternal;
 
-namespace
-{
-// Clears the flag even when a listener throws.
-struct FFlag
-{
-	bool& flag;
-
-	explicit FFlag(bool& value) : flag(value)
-	{
-		flag = true;
-	}
-
-	~FFlag()
-	{
-		flag = false;
-	}
-};
-}
-
 FMovementSystem::FMovementSystem(FGrid& grid) : mGrid(grid)
 {
 }
@@ -32,6 +13,10 @@ FMovementSystem::~FMovementSystem()
 	for (auto& [id, actor] : mActors)
 	{
 		mGrid.ForgetUnit(&actor->entity);
+	}
+	for (auto& [id, object] : mObjects)
+	{
+		mGrid.ForgetUnit(&object->entity);
 	}
 }
 
@@ -61,6 +46,9 @@ bool FMovementSystem::RemoveActor(FThingId id)
 		return false;
 	}
 	StopStep(*actor, EMovementEvent::MoveCancelled);
+	EndScript(*actor, EMoveResult::Cancelled);
+	EndSessionsWith(id);
+	mInteractions.erase(id);
 	mGrid.ForgetUnit(&actor->entity);
 	mActors.erase(id);
 	Dispatch();
@@ -145,7 +133,7 @@ const FMovementSystem::FActor* FMovementSystem::Find(FThingId id) const
 
 bool FMovementSystem::AddActor(const FActorDef& def)
 {
-	if (def.id == 0 || mActors.contains(def.id) || !Supports(def.eightWayFacing, def.facing) ||
+	if (def.id == 0 || IsUsed(def.id) ||!Supports(def.eightWayFacing, def.facing) ||
 		!mGrid.IsValid(def.cell) || mGrid.IsBlocked(def.cell))
 	{
 		return false;

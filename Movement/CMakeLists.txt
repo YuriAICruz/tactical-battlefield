@@ -5,6 +5,7 @@ add_library(Movement SHARED
   Private/Core/MovementSystem.cpp
   Private/Core/MovementInput.cpp
   Private/Core/MovementScript.cpp
+  Private/Core/MovementInteraction.cpp
 )
 add_library(Movement::Movement ALIAS Movement)
 

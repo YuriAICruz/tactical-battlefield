@@ -39,3 +39,6 @@ recommended"** and asked for recommended answers to be used and written here.
 | Q14 | 4 | Which locks stop what? | Disabled and Interaction stop everything, scripts wait. Dialog and Cutscene stop the player and `RequestMove`; scripts still walk |
 | Q15 | 4 | Is a key held through a lock? | No: the player presses again |
 | Q16 | 4 | A blocked scripted step | Ends the script and reports why |
+| Q17 | 5 | Who closes an interaction? | The client, with `FinishInteraction`; it closes by itself only if the handler removed the target |
+| Q18 | 5 | Opening a door | `SetObjectBlocking(false)` keeps the object and its interaction |
+| Q19 | 5 | Order of targets | Facing cells nearest first, then own cell; on a cell: priority, then lowest id |
