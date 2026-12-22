@@ -9,6 +9,7 @@ add_library(Economy SHARED
   Private/Economy/Market.cpp
   Private/Economy/Post.cpp
   Private/Economy/Resources.cpp
+  Private/Economy/Rows.cpp
   Private/Economy/Storage.cpp
   Private/Economy/Trade.cpp
   Private/Economy/World.cpp
