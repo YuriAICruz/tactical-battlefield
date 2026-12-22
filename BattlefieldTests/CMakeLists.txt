@@ -10,6 +10,7 @@ add_library(BattlefieldTests SHARED
   Private/Tests/CampaignTests.cpp
   Private/Tests/ConversationTests.cpp
   Private/Tests/EconomyResourceTests.cpp
+  Private/Tests/EconomyStorageTests.cpp
   Private/Tests/GridTests.cpp
   Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp

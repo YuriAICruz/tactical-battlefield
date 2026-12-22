@@ -29,6 +29,15 @@ enum class EEconomyError : uint8_t
 	Overflow,
 	DuplicateRequest, // the request key was used for another request
 	CorruptData,      // imported records that contradict each other
+	OverCapacity,     // it does not fit in the storage
+};
+
+/** What a storage does with more than it can hold. */
+enum class EOverflowPolicy : uint8_t
+{
+	Refuse,  // nothing moves
+	Partial, // what fits moves, the rest stays at the source
+	Discard, // all leaves the source, the rest is lost
 };
 
 /** A label for the client; the economy never behaves differently because of it. */
@@ -55,6 +64,7 @@ enum class ETransactionType : uint8_t
 	Opening, // the amounts an account is created with
 	Grant,   // a resource enters the economy
 	Consume, // a resource leaves the economy
+	Move,    // between two storages of one account
 };
 
 /** What a resource is. Coins, wood and reputation differ only in these values. */
@@ -93,10 +103,29 @@ struct FQuantity
 	int64_t amount = 0;
 };
 
+/** A place an account keeps resources in. Every account has one with its own id. */
+struct FStorage
+{
+	std::string id;
+	std::string account;
+	std::map<std::string, int64_t> maxByResource;
+	std::map<std::string, int64_t> maxByCategory; // all resources of a category together
+	int64_t maxWeight = std::numeric_limits<int64_t>::max();
+	int64_t maxVolume = std::numeric_limits<int64_t>::max();
+	EOverflowPolicy overflow = EOverflowPolicy::Refuse;
+};
+
+struct FStorageUsage
+{
+	int64_t weight = 0;
+	int64_t volume = 0;
+};
+
 /** One side of a movement: `amount` is added to the balance of (storage, resource). */
 struct FPosting
 {
 	std::string storage;
+	std::string account; // who owns the storage
 	std::string resource;
 	int64_t amount = 0;
 };
@@ -108,6 +137,7 @@ struct FTransaction
 	ETransactionType type = ETransactionType::Grant;
 	int64_t tick = 0; // simulation time
 	std::string requestKey; // empty = none
+	uint64_t requestHash = 0; // of what was asked, to tell a repeat from another use of the key
 	std::vector<FPosting> postings;
 };
 
@@ -117,6 +147,7 @@ struct FEconomyState
 	int64_t tick = 0;
 	std::map<std::string, FResourceDef> resources;
 	std::map<std::string, FAccount> accounts;
+	std::map<std::string, FStorage> storages;
 	std::map<std::pair<std::string, std::string>, int64_t> balances; // (storage, resource); zero is not stored
 	std::vector<FTransaction> ledger;
 };
