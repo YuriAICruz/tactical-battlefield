@@ -107,6 +107,36 @@ DIALOG_TEST(HoldRepeatTest, "Input.T038_HoldRepeats")
 	return true;
 }
 
+DIALOG_TEST(HoldAtChoiceTest, "Input.T038_HeldConfirmDoesNotAnswer")
+{
+	FDialogNode ask = Line("ask");
+	ask.choices = {Choice("yes", ""), Choice("no", "")};
+	FDialogManager manager;
+	manager.SetRepeat(0.5f, 0.2f);
+	const FDialogSessionId session = Run(manager, Dialog("a", {Line("one"), ask}));
+	manager.Press(session, EDialogCommand::Confirm);
+	manager.Tick(1.0f);
+	manager.Tick(1.0f);
+	TestEqual(TEXT("still asking"), manager.GetState(session), EDialogState::Choosing);
+	manager.Release(session, EDialogCommand::Confirm);
+	manager.Press(session, EDialogCommand::Confirm);
+	TestEqual(TEXT("a new press answers"), manager.GetState(session), EDialogState::Finished);
+	return true;
+}
+
+DIALOG_TEST(RebindHeldTest, "Input.T035_RebindWhileHeld")
+{
+	FPad pad;
+	pad.manager.SetRepeat(0.5f, 0.2f);
+	pad.manager.PressAction(pad.session, "ui_accept");
+	pad.manager.Unbind("ui_accept");
+	pad.manager.Tick(1.0f);
+	TestEqual(TEXT("no stuck key"), pad.At(), std::string("two"));
+	pad.manager.Bind("ui_accept", EDialogCommand::Confirm);
+	TestTrue(TEXT("works again"), pad.manager.PressAction(pad.session, "ui_accept"));
+	return true;
+}
+
 DIALOG_TEST(DisabledInputTest, "Input.T039_T040_DisableAndRestore")
 {
 	FPad pad;
