@@ -7,6 +7,9 @@ plantuml file `architecture.puml` (first diagram: layering; second diagram: the 
 Dependencies only point downwards: `FGrid` knows nothing about battles, `FBaseUnit` knows nothing about
 the controller, and the controller is the only place where the pieces are combined.
 
+The economy is a third library, `Economy.dll` (`Economy/` folder), which nothing here depends on: see
+[economy.md](economy.md).
+
 The grid is its own library, `Grid.dll` (`Grid/` folder). `Battlefield.dll` links it publicly, because
 `FBaseUnit` derives from `FGridEntity` and the controller and queries expose `FGrid`. `Grid.dll` depends on nothing.
 Classes marked **(Grid.dll)** below live there; their include paths did not change.

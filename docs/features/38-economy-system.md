@@ -1,6 +1,8 @@
 # 38 Economy system
 
-Status: **planned, waiting for approval**. Nothing here is built.
+Status: **built** (phases E1 to E10). This file is the plan; where the result differs, the
+[decisions](38-economy-decisions.md) say so and win (notably Q14 and Q16: one `econ_record` table instead of eleven).
+The library is described in [economy.md](../economy.md).
 
 `T1` to `T130` are the expected tests, numbered as they were given (two lists: 1-80 and 81-130).
 

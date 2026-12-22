@@ -65,6 +65,18 @@ counter makes the next save rewrite the whole book. There is no delete statement
 empty `data` and skipped on load. `FEconomyStore` keeps what it last wrote, so a save queues only changed rows and new
 ledger rows (`EconomyRows::Write(state, lastId)`). Loading reads the rows without the 1,000-row limit of scripts.
 
+**E8, approved by the user:** `Tests/SaveTests.cpp` and `scripts/tests/saves_test.lua`: 11 → 12 tables and 25 → 27
+statements (the new `econ_record`, `upsert_economy`, `select_economy`; the name added to the Lua test's list), and the
+version 1 reset now drops "all tables minus 3" (still 9). The Lua test's title still says "eleven tables".
+
+| Q17 | How did the game's money move? | the economy holds it (`funds` of `company`); the attribute `funds` stays as a copy; rewards, gifts and hires carry a request key | old saves carry over and no existing money test had to change |
+
+**Game phases:** E8, E9 and E10 are merged into `feature/economy` of `BattlefieldGame`; 62 of 62 test programs pass.
+
+**Known limits:** if the game crashes after a hire's charge is written but before the roster row, hiring again is free of
+charge but the screen still asks for enough funds; a reward is paid once per node in a campaign, also when a defeat route
+leads to winning the node again.
+
 ## Review findings
 
 Findings the Haiku reviewers raised, checked in the code.
@@ -76,5 +88,8 @@ Findings the Haiku reviewers raised, checked in the code.
 | E3 | limits netted an exchange's two sides; period limits re-read the whole period each time; comments | each type has its own fee (an exchange is not a transfer); `Adjust` trusts its caller (documented); rates and fees are validated on import in E7; a refused correction or conversion may still create its empty system account |
 | E4 | buy then sell-back made money with demand pricing; refunds re-read the customer's history; unchecked customer storage | indexing discounts and prices; fixed discounts count once per trade; overflow saturates before the final check |
 | E5 | none needed | a movement with no region is not in a regional ban (callers pass the context); at most 1000 catch-up runs per schedule; debt is not capped; "catch-up records get the wrong tick" is not the case |
+| E8 | reading another slot left the run's save cache stale | every record removed reading as "absent" (cannot happen) |
+| E9 | tax type defaulted, duplicate tax allowed, empty `kind` accepted; a second `open` could drop unsaved changes | a bad argument leaks a little memory (Lua built as C); a failed save retries each frame |
+| E10 | a refused payment was silent (now logged) | a failed Continue keeps the economy open (keyed opening, no double pay); a reload of the scripts hides the money until Continue (not checked) |
 | E6, E7 | repaying a full lender took money without paying the debt off; loan terms unchecked on load; signed overflow in one test of debt; includes | saves without a record hash (none exist); a penalty repeats each period the shortfall lasts (that is the rule) |
 | E2 | "keep" met by already spent goods; source cap doubled by two lines; hash counts; history paging; `Earn` under one lock; includes; hashing moved out of `ExchangeLocked` | exchange ignores the overflow policy (`partial` governs it); an empty exchange succeeds without a record; `Greater` is used by E3; more splitting of `ExchangeLocked`; caching account totals |
