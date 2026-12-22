@@ -18,6 +18,12 @@ Claude answered each question with its recommended answer while the user was awa
 | Q9 | What does a partial transaction do? | each line is applied as far as it can be, independently | the caller asks for it explicitly |
 | Q10 | Does spending draw from all storages? | no, from the one named (an account id is its default storage) | predictable; `Move` gathers resources |
 
+## Waiting for your yes: test changes
+
+| File, test | Before → after | Why |
+|---|---|---|
+| `EconomyTransactionTests.cpp`, `RecordIdsAreUniqueTest` (E2) | `loaded.GetHistory()[2]` → `loaded.GetHistory()[1]` | wrong row: record 3 is the transfer of 4, the grant of 100 is record 2. It fails today; T46 is covered by the added `RecordKeepsAmountTest` |
+
 ## Progress
 
 Worktrees: `.claude/worktrees/economy` in both repos. Branch per phase `feature/economy-<phase>`, merged `--no-ff` into
