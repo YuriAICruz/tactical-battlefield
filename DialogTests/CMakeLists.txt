@@ -11,6 +11,7 @@ add_executable(DialogTestRunner
   Private/Tests/SessionTests.cpp
   Private/Tests/SpeakerTests.cpp
   Private/Tests/TextTests.cpp
+  Private/Tests/ViewTests.cpp
   Private/Tests/ValidationTests.cpp
 )
 
