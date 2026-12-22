@@ -33,7 +33,13 @@ install(EXPORT MovementTargets NAMESPACE Movement:: FILE MovementTargets.cmake
   DESTINATION lib/cmake/Movement)
 
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/MovementConfig.cmake
-  "include(CMakeFindDependencyMacro)\nfind_dependency(Grid CONFIG)\ninclude(\"\${CMAKE_CURRENT_LIST_DIR}/MovementTargets.cmake\")\n")
+  "include(CMakeFindDependencyMacro)
+if(NOT Grid_DIR)
+  set(Grid_DIR \"\${CMAKE_CURRENT_LIST_DIR}/../Grid\")
+endif()
+find_dependency(Grid CONFIG)
+include(\"\${CMAKE_CURRENT_LIST_DIR}/MovementTargets.cmake\")
+")
 write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/MovementConfigVersion.cmake
   VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/MovementConfig.cmake

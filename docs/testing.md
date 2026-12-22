@@ -94,6 +94,16 @@ order of their full name.
 `TestsHelper` provides the base stats/resources/weapon constants, `CreateTestGrid(w, h)` (default 10 × 10),
 `CreateController(&grid)` and `ContainsTile(list, coord)`.
 
+## MovementTests.dll (Movement.dll)
+
+`MovementTests/` tests `Movement.dll`, with the same layout and runner flags as `GridTests` (it reuses its
+`AutomationShim.h`): 98 tests for walking, facing, events, timing, input, locks and scripts, interaction, pushing and
+save/load.
+
+```powershell
+build\bin\Debug\MovementTestRunner.exe --quiet
+```
+
 ## GridTests.dll (Grid.dll on its own)
 
 `GridTests/` is a second test DLL with the same layout as `BattlefieldTests`, but it links `Grid.dll` only. Its shim

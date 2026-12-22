@@ -1,7 +1,8 @@
 # 39 Movement system (free walking, interaction, pushing)
 
-Status: **planned, waiting for approval**. Nothing is implemented. First user: camp mode
-(`BattlefieldGame/docs/hellmarch-zero/camp.md`).
+Status: **implemented** (1.5.0). First user: camp mode (`BattlefieldGame/docs/hellmarch-zero/camp.md`). The API is in
+`Movement/Public/Core` (`MovementSystem.h`, `MovementTypes.h`), the tests in `MovementTests`, and the choices made while
+building in [39-movement-questions.md](39-movement-questions.md). The plan below is kept as written.
 
 ## Decided
 
