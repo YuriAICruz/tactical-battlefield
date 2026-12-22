@@ -55,7 +55,7 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E5, E5b | merged, 432 tests pass |
 | E6, E7 | merged, 442 tests pass |
 | E8, DLL part | merged, 443 tests pass, version 1.5.0, installed in the worktree's `dist` (`cmake --install build --config Debug --prefix dist`, and Release) |
-| E8, game part | next, in `BattlefieldGame/.claude/worktrees/economy` (branch `feature/economy`, from `develop`). Configure with `-DBattlefield_DIR=<DLL worktree>/dist/lib/cmake/Battlefield` and the matching `Economy_DIR`. Table `econ_record` in `scripts/data/saves.lua`; a store class in `Core/Private` using `EconomyRows`; tests S1-S10 |
+| E8, game part | **done on `feature/economy-e8`, not merged**: waits for a yes to update the table and statement counts in old tests (`Tests/SaveTests.cpp`, `scripts/tests/saves_test.lua`). 12 new tests pass. Review: fixed a stale cache after reading another slot; not changed: "a book with every record removed reads as absent" cannot happen (the meta rows stay). Set up in `BattlefieldGame/.claude/worktrees/economy` (branch `feature/economy`, from `develop`). Configure with `-DBattlefield_DIR=<DLL worktree>/dist/lib/cmake/Battlefield` and the matching `Economy_DIR`. Table `econ_record` in `scripts/data/saves.lua`; a store class in `Core/Private` using `EconomyRows`; tests S1-S10 |
 | E9, E10 | then: `scripts/data/economy.lua`, `bf.economy.*` (L1-L6); `funds` and barracks move (M1-M4), both manuals |
 
 **E8 game design** (`Core/Private`): `scripts/data/saves.lua` gets the table `econ_record` (`book_id`, `kind`, `key` as the
