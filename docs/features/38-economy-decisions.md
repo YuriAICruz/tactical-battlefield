@@ -27,9 +27,11 @@ Claude answered each question with its recommended answer while the user was awa
 |---|---|---|
 | `EconomyTransactionTests.cpp`, `RecordIdsAreUniqueTest` (E2) | `loaded.GetHistory()[2]` → `loaded.GetHistory()[1]` | wrong row: record 3 is the transfer of 4, the grant of 100 is record 2. Approved and applied on 2026-12-22 |
 
-**Waiting for a yes:** `EconomyMarketTests.cpp`, `RoundTripsNeverGainTest` (E4): give the merchant 10,000 coins before the
-second half, and assert that each sale there succeeds. The merchant holds 100, so the sale of 835 is refused and the
-test fails.
+Approved on 2026-12-22: `EconomyMarketTests.cpp`, `RoundTripsNeverGainTest` (E4) gives the merchant 10,000 coins before
+the second half and checks that each sale there succeeds. The merchant held too little, so the sale was refused.
+
+Also approved for the rest of this run: fixing mistakes in tests Claude writes itself that are not merged yet. Each one
+is listed here.
 
 ## Progress
 
