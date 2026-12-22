@@ -70,7 +70,8 @@ bool FMovementSystem::RemoveActor(FThingId id)
 bool FMovementSystem::Teleport(FThingId id, FCell cell)
 {
 	FActor* actor = Find(id);
-	if (actor == nullptr || !mGrid.IsValid(cell) || (cell != actor->cell && mGrid.IsBlocked(cell)))
+	if (actor == nullptr || !actor->def.canMove || !mGrid.IsValid(cell) ||
+		(cell != actor->cell && mGrid.IsBlocked(cell)))
 	{
 		return false;
 	}
@@ -80,6 +81,7 @@ bool FMovementSystem::Teleport(FThingId id, FCell cell)
 		return false;
 	}
 	StopStep(*actor, EMovementEvent::MoveCancelled); // reports the step it cuts, before the new cell is set
+	EndScript(*actor, EMoveResult::Cancelled);
 	actor->cell = actor->from = cell;
 	Emit(EMovementEvent::Teleported, *actor, from, cell);
 	Dispatch();
@@ -174,10 +176,16 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 	{
 		return EMoveResult::Paused;
 	}
+	const EMoveResult gate = Gate(*actor, false);
+	if (gate != EMoveResult::Started)
+	{
+		return gate;
+	}
 	if (actor->duration != 0 && !actor->def.interruptible)
 	{
 		return EMoveResult::Busy;
 	}
+	EndScript(*actor, EMoveResult::Cancelled);
 	const EMoveResult result = StepActor(*actor, direction);
 	Dispatch();
 	return result;

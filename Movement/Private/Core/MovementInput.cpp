@@ -80,6 +80,18 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 		}
 		return EMoveResult::Paused;
 	}
+	const EMoveResult gate = Gate(*actor, true);
+	if (gate != EMoveResult::Started)
+	{
+		return gate;
+	}
+	EndScript(*actor, EMoveResult::Cancelled); // an interruptible script gives way to the player
+	Dispatch();
+	actor = Find(id); // a listener may have removed it
+	if (actor == nullptr)
+	{
+		return EMoveResult::UnknownActor;
+	}
 
 	if (hold)
 	{
@@ -136,7 +148,9 @@ void FMovementSystem::StepHeld()
 {
 	for (auto& [id, actor] : mActors)
 	{
-		if (actor->held.empty() || actor->duration != 0 || actor->nextStep > mClock)
+		StepScript(*actor);
+		if (actor->held.empty() || actor->duration != 0 || actor->nextStep > mClock ||
+			Gate(*actor, true) != EMoveResult::Started)
 		{
 			continue;
 		}

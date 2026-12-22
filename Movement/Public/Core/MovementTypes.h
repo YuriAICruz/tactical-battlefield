@@ -41,7 +41,28 @@ enum class EMoveResult : uint8
 	Detached, // the client moved or removed the actor's unit on the grid itself
 	Paused,
 	Held, // Press only: the direction is held; it walks by the input priority and the repeat timing
-	Throttled // Press only: too soon after the last step
+	Throttled, // Press only: too soon after the last step
+	Immovable, // the actor can never move
+	NotControllable, // Press only: not a player's actor
+	Locked,
+	Scripted, // a script that the player may not interrupt is running
+	Cancelled // ScriptFinished only: ended before its last step
+};
+
+// Why an actor may not move. Locks are counted: each Lock needs its own Unlock.
+enum class ELockReason : uint8
+{
+	Disabled, // nothing moves it, scripts wait
+	Dialog, // blocks input and RequestMove; scripts still walk
+	Cutscene, // as Dialog
+	Interaction // as Disabled
+};
+constexpr size_t kLockReasons = 4;
+
+enum class EControl : uint8
+{
+	Player,
+	Npc // moved by RequestMove and scripts, never by Press
 };
 
 enum class EInputMode : uint8
@@ -75,7 +96,8 @@ enum class EMovementEvent : uint8
 	MoveBlocked,
 	FacingChanged,
 	MoveCancelled, // a step was cut by a teleport or a removal (an interrupted step reports MoveFinished)
-	Teleported
+	Teleported,
+	ScriptFinished // result: Started = walked to the end, else why it stopped
 };
 
 struct FMovementEvent
@@ -97,4 +119,6 @@ struct FActorDef
 	double walkDuration = 0.15; // seconds per step; 0 = instant
 	double runDuration = 0.08;
 	bool interruptible = false; // a new step may cut the current one short
+	EControl control = EControl::Player;
+	bool canMove = true; // false: never steps or teleports
 };

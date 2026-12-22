@@ -36,6 +36,19 @@ public:
 	void Release(FThingId id, EDirection direction);
 	void ReleaseAll(FThingId id);
 
+	// Restrictions. Locking releases held keys. The All forms also cover actors added later.
+	bool Lock(FThingId id, ELockReason reason);
+	bool Unlock(FThingId id, ELockReason reason);
+	void LockAll(ELockReason reason);
+	bool UnlockAll(ELockReason reason);
+	bool IsLocked(FThingId id) const;
+
+	// Walks the steps one after another, replacing a running script. The player is refused (Scripted) meanwhile,
+	// unless playerMayInterrupt. A blocked step ends the script; ScriptFinished reports how it ended.
+	EMoveResult RunScript(FThingId id, const std::vector<EDirection>& steps, bool playerMayInterrupt = false);
+	bool CancelScript(FThingId id); // the step under way still finishes
+	bool IsScripted(FThingId id) const;
+
 	// Turns without moving. False for an unknown actor or a direction the actor does not support.
 	bool Face(FThingId id, EDirection direction);
 
@@ -79,6 +92,10 @@ private:
 	EDirection ActiveDirection(const FActor& actor) const;
 	int64 Period(double seconds) const;
 	void StepHeld();
+	EMoveResult Gate(const FActor& actor, bool playerInput) const;
+	bool ScriptHeldBack(const FActor& actor) const;
+	void StepScript(FActor& actor);
+	void EndScript(FActor& actor, EMoveResult result);
 	void Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to,
 	          EMoveResult result = EMoveResult::Started);
 	void Dispatch();
@@ -91,6 +108,7 @@ private:
 	bool mDispatching = false;
 	bool mPaused = false;
 	FInputConfig mInput;
+	uint32 mLocks[kLockReasons] = {};
 	double mSeconds = 0.0; // total time given to Advance
 	int64 mClock = 0; // microseconds already simulated
 };

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <vector>
 
 namespace MovementInternal
@@ -66,4 +67,10 @@ struct FMovementSystem::FActor
 	std::vector<EDirection> held; // in the order pressed
 	int64 lastStep = MovementInternal::kNever;
 	int64 nextStep = 0; // when a held direction steps again
+
+	// Restrictions.
+	uint32 locks[kLockReasons] = {};
+	std::deque<EDirection> script;
+	bool scripted = false;
+	bool scriptInterruptible = false;
 };
