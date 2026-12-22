@@ -88,6 +88,27 @@ bool RepaymentReducesDebtTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(RepaymentIsWholeTest) // T61, review
+bool RepaymentIsWholeTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Bank(economy);
+	economy.CreateLoan(Lend());
+	FStorage vault = *economy.FindStorage("bank");
+	vault.maxByResource["coins"] = 9300;
+	vault.overflow = EOverflowPolicy::Discard;
+	economy.UpdateStorage(vault);
+	TestTrue(TEXT("Does not fit"), economy.Repay("loan", 500).error == EEconomyError::OverCapacity);
+	TestTrue(TEXT("Nothing taken or paid off"),
+		economy.GetBalance("player", "coins") == 1000 && Owed(economy) == 1000);
+	TestTrue(TEXT("What fits"), bool(economy.Repay("loan", 300)) && Owed(economy) == 700);
+	FEconomyState state = economy.Export();
+	state.loans["loan"].rateBp = -1;
+	FEconomy target;
+	TestTrue(TEXT("Bad terms are refused"), target.Import(state) == EEconomyError::CorruptData);
+	return true;
+}
+
 ECONOMY_TEST(InterestFollowsRateTest) // T62
 bool InterestFollowsRateTest::RunTest(const FString& Parameters)
 {
