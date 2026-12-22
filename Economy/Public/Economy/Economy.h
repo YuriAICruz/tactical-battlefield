@@ -28,6 +28,7 @@ struct FEconomyResult
 	EEconomyError error = EEconomyError::None;
 	int64_t transactionId = 0; // 0 when nothing was recorded
 	bool replayed = false; // the request key had already been applied; nothing changed this time
+	std::vector<FQuantity> left; // what a full storage did not take
 
 	explicit operator bool() const { return error == EEconomyError::None; }
 };
@@ -68,12 +69,25 @@ public:
 	/** Every resource the account holds (non-zero). */
 	std::vector<FQuantity> GetBalances(const std::string& account) const;
 
-	// Movements. `requestKey`, when given, makes a repeated call do nothing and return the first result.
+	// Storages. An account's balance is the sum of its storages.
+	EEconomyError CreateStorage(const FStorage& storage);
+	/** Replaces the limits and policy. The owner cannot change. */
+	EEconomyError UpdateStorage(const FStorage& storage);
+	std::optional<FStorage> FindStorage(const std::string& id) const;
+	std::vector<FStorage> GetStorages(const std::string& account) const; // by id, the default one included
+	int64_t GetStorageBalance(const std::string& storage, const std::string& resource) const;
+	FStorageUsage GetStorageUsage(const std::string& storage) const;
+
+	// Movements. A storage id names one side; an account id names its default storage. `requestKey`, when given, makes
+	// a repeated call do nothing and return the first result.
 	/** Resources enter the economy (a reward, production). */
-	FEconomyResult Grant(const std::string& account, const std::vector<FQuantity>& amounts,
+	FEconomyResult Grant(const std::string& storage, const std::vector<FQuantity>& amounts,
 		const std::string& requestKey = {});
 	/** Resources leave the economy (a cost, consumption). */
-	FEconomyResult Consume(const std::string& account, const std::vector<FQuantity>& amounts,
+	FEconomyResult Consume(const std::string& storage, const std::vector<FQuantity>& amounts,
+		const std::string& requestKey = {});
+	/** Between two storages of the same account. */
+	FEconomyResult Move(const std::string& from, const std::string& to, const std::vector<FQuantity>& amounts,
 		const std::string& requestKey = {});
 
 	// Time
@@ -93,21 +107,22 @@ public:
 	EEconomyError Import(const FEconomyState& state);
 
 private:
-	struct FRequest
-	{
-		ETransactionType type = ETransactionType::Grant;
-		std::string requestKey;
-		std::vector<FPosting> postings;
-	};
+	using FChanges = std::map<std::pair<std::string, std::string>, int64_t>; // (storage or account, resource)
 
 	void CreateSystemAccounts();
+	void RebuildIndexesLocked();
 	bool IsUsedLocked(const std::string& resource) const;
 	int64_t StorageBalanceLocked(const std::string& storage, const std::string& resource) const;
-	/** Checks the whole request and then applies it. The caller holds the lock. */
-	FEconomyResult PostLocked(const FRequest& request);
+	int64_t AccountBalanceLocked(const std::string& account, const std::string& resource) const;
+	/** How many more units of `resource` the storage takes once `pending` has happened. */
+	int64_t RoomLocked(const std::string& storage, const std::string& resource, const FChanges& pending) const;
+	EEconomyError CheckCapacityLocked(const FChanges& changes) const;
+	/** The first result when the key was already used (or DuplicateRequest when it was used for something else). */
+	std::optional<FEconomyResult> ReplayLocked(const std::string& requestKey, uint64_t requestHash) const;
+	/** Checks the whole transaction and then applies and records it. The caller holds the lock. */
+	FEconomyResult PostLocked(FTransaction transaction);
 	/** Fills `changes` with the net change of each (storage, resource). */
-	EEconomyError CheckLocked(const std::vector<FPosting>& postings,
-		std::map<std::pair<std::string, std::string>, int64_t>& changes) const;
+	EEconomyError CheckLocked(const std::vector<FPosting>& postings, FChanges& changes) const;
 	FEconomyResult MoveSystem(ETransactionType type, const std::string& from, const std::string& to,
 		const std::string& client, const std::vector<FQuantity>& amounts, const std::string& requestKey);
 	FEconomyResult MoveLocked(ETransactionType type, const std::string& from, const std::string& to,
@@ -117,6 +132,7 @@ private:
 	mutable std::mutex mMutex;
 	FEconomyState mState;
 	std::map<std::string, int64_t> mRequests; // request key -> transaction id
+	std::map<std::string, std::vector<std::string>> mAccountStorages; // storages beyond the default one
 };
 
 #ifdef _MSC_VER
