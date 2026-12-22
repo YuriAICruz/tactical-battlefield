@@ -32,6 +32,34 @@ enum class EEconomyError : uint8_t
 	CorruptData,      // imported records that contradict each other
 	OverCapacity,     // it does not fit in the storage
 	NotAllowed,       // a rule forbids it: not transferable, not from this source...
+	Frozen,           // the account is frozen in that direction
+	LimitExceeded,    // over the account's limit per transaction or per period
+};
+
+/** Which movements of an account are blocked. */
+enum class EFreeze : uint8_t
+{
+	None,
+	Outgoing,
+	Incoming,
+	Both,
+};
+
+/** How much of one resource an account may send out. Admin changes and moves between its own storages do not count. */
+struct FLimit
+{
+	std::string resource;
+	int64_t maxPerTransaction = std::numeric_limits<int64_t>::max();
+	int64_t maxPerPeriod = std::numeric_limits<int64_t>::max();
+	int64_t period = 0; // ticks; needed when maxPerPeriod is set
+};
+
+/** Where something happens, in the client's ids. Empty = nowhere in particular. */
+struct FContext
+{
+	std::string region;
+	std::string faction;
+	std::string establishment;
 };
 
 /** A configured way to earn resources. */
@@ -78,6 +106,35 @@ enum class ETransactionType : uint8_t
 	Transfer, // between two accounts
 	Earn,    // from a configured source
 	Trade,   // costs and rewards of several resources at once
+	Convert, // one resource into another at a configured rate
+	Adjust,  // an administrator's correction
+	Freeze,  // a change of an account's frozen state; no postings
+};
+
+/** What a movement of one type costs on top, paid by the sender in the resource sent. */
+struct FFeeRule
+{
+	struct FShare
+	{
+		std::string storage; // who gets it
+		int32_t shareBp = 0; // all shares add up to 10000
+	};
+	ETransactionType type = ETransactionType::Transfer;
+	std::string resource;
+	int64_t flat = 0;
+	int32_t rateBp = 0; // of the amount sent, rounded up
+	std::vector<FShare> shares; // empty = the sink; the rounding remainder goes to the first
+};
+
+/** One direction of one pair. Amounts are in smallest units: out = in * num / den, rounded down. */
+struct FConversion
+{
+	std::string from;
+	std::string to;
+	int64_t num = 1;
+	int64_t den = 1;
+	std::vector<std::string> regions; // empty = anywhere
+	std::vector<std::string> establishments; // empty = any or none
 };
 
 /** What a resource is. Coins, wood and reputation differ only in these values. */
@@ -107,6 +164,8 @@ struct FAccount
 {
 	std::string id;
 	EOwnerKind kind = EOwnerKind::Player;
+	EFreeze freeze = EFreeze::None;
+	std::vector<FLimit> limits;
 };
 
 /** An amount of one resource. */
@@ -152,6 +211,10 @@ struct FTransaction
 	std::string requestKey; // empty = none
 	uint64_t requestHash = 0; // of what was asked, to tell a repeat from another use of the key
 	std::vector<FPosting> postings;
+	std::string account; // the subject of a record without postings (a freeze)
+	std::string actor; // who did it, for administrative records
+	std::string reason;
+	EFreeze freeze = EFreeze::None; // the new state, for a Freeze record
 };
 
 /** One line of a cost: a quantity, or a share of what the storage holds. Set exactly one of the two. */
@@ -199,6 +262,8 @@ struct FEconomyState
 	std::map<std::string, FAccount> accounts;
 	std::map<std::string, FStorage> storages;
 	std::map<std::string, FSource> sources;
+	std::map<std::pair<ETransactionType, std::string>, FFeeRule> fees; // (type, resource)
+	std::map<std::pair<std::string, std::string>, FConversion> conversions; // (from, to)
 	std::map<std::pair<std::string, std::string>, int64_t> balances; // (storage, resource); zero is not stored
 	std::vector<FTransaction> ledger;
 };

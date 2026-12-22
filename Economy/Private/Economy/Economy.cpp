@@ -13,14 +13,17 @@ FEconomy::FEconomy()
 
 void FEconomy::CreateSystemAccounts()
 {
-	for (const char* id : {EconomyAccounts::kMint, EconomyAccounts::kSink})
-	{
-		mState.accounts[id] = FAccount{id, EOwnerKind::System};
-		FStorage storage;
-		storage.id = id;
-		storage.account = id;
-		mState.storages[id] = storage;
-	}
+	EnsureSystemAccountLocked(EconomyAccounts::kMint);
+	EnsureSystemAccountLocked(EconomyAccounts::kSink);
+}
+
+void FEconomy::EnsureSystemAccountLocked(const char* id)
+{
+	mState.accounts[id] = FAccount{id, EOwnerKind::System};
+	FStorage storage;
+	storage.id = id;
+	storage.account = id;
+	mState.storages[id] = storage;
 }
 
 EEconomyError FEconomy::CreateAccount(const std::string& id, EOwnerKind kind, const std::vector<FQuantity>& opening)
@@ -213,6 +216,10 @@ FEconomyResult FEconomy::MoveLocked(ETransactionType type, const std::string& fr
 	if (transaction.postings.empty())
 	{
 		return {EEconomyError::OverCapacity};
+	}
+	if (const EEconomyError error = AddFeesLocked(transaction, from); error != EEconomyError::None)
+	{
+		return {error};
 	}
 	FEconomyResult result = PostLocked(std::move(transaction));
 	if (result)

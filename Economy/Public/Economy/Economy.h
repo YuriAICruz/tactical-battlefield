@@ -20,6 +20,8 @@ namespace EconomyAccounts
 {
 constexpr const char* kMint = "@mint"; // where resources come from
 constexpr const char* kSink = "@sink"; // where consumed resources go
+constexpr const char* kAdmin = "@admin"; // the other side of corrections; appears when first used
+constexpr const char* kExchange = "@exchange"; // the other side of conversions; appears when first used
 }
 
 /** What a movement returns. */
@@ -103,6 +105,26 @@ public:
 	 * for lack of resources lists what is missing in `left`. */
 	FEconomyResult Exchange(const FExchange& request);
 
+	// Controls. Frozen state changes and corrections need who and why, and are recorded.
+	FEconomyResult SetFrozen(const std::string& account, EFreeze freeze, const std::string& actor,
+		const std::string& reason, const std::string& requestKey = {});
+	/** Replaces the account's limits. */
+	EEconomyError SetLimits(const std::string& account, const std::vector<FLimit>& limits);
+	/** Replaces the rule of its (type, resource); no flat amount and no rate removes it. Fees apply to Transfer, Trade,
+	 * Convert, Consume and Earn-like movements out of a client's storage. */
+	EEconomyError SetFee(const FFeeRule& rule);
+	/** Positive amounts are added, negative ones taken. It ignores freezes and limits, not minimums or capacity. */
+	FEconomyResult Adjust(const std::string& storage, const std::vector<FQuantity>& amounts, const std::string& actor,
+		const std::string& reason, const std::string& requestKey = {});
+
+	// Conversion
+	/** Adds or replaces one direction of a pair. NotAllowed when it would give more value than it takes. */
+	EEconomyError SetConversion(const FConversion& conversion);
+	EEconomyError RemoveConversion(const std::string& from, const std::string& to);
+	/** Converts up to `amount`: only what buys whole units of the target is taken. */
+	FEconomyResult Convert(const std::string& storage, const std::string& from, const std::string& to, int64_t amount,
+		const FContext& context = {}, const std::string& requestKey = {});
+
 	// History: copies, oldest first.
 	std::vector<FTransaction> GetHistory(const FHistoryFilter& filter = {}) const;
 
@@ -146,7 +168,15 @@ private:
 	/** Checks the whole transaction and then applies and records it. The caller holds the lock. */
 	FEconomyResult PostLocked(FTransaction transaction);
 	/** Fills `changes` with the net change of each (storage, resource). */
-	EEconomyError CheckLocked(const std::vector<FPosting>& postings, FChanges& changes) const;
+	EEconomyError CheckLocked(ETransactionType type, const std::vector<FPosting>& postings, FChanges& changes) const;
+	/** Gives the record its id and tick and writes it. */
+	FEconomyResult AppendLocked(FTransaction transaction);
+	/** Adds the fee postings for what `payer` sends out. */
+	EEconomyError AddFeesLocked(FTransaction& transaction, const std::string& payer) const;
+	/** What the account has sent out since `fromTick`, for the period limits. */
+	int64_t SentSinceLocked(const std::string& account, const std::string& resource, int64_t fromTick) const;
+	void EnsureSystemAccountLocked(const char* id);
+	static bool IsFairRate(const FResourceDef& from, const FResourceDef& to, int64_t num, int64_t den);
 	FEconomyResult MoveSystem(ETransactionType type, const std::string& from, const std::string& to,
 		const std::string& client, const std::vector<FQuantity>& amounts, const std::string& requestKey);
 	FEconomyResult MoveLocked(ETransactionType type, const std::string& from, const std::string& to,

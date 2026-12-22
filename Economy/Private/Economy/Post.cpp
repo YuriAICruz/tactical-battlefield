@@ -3,6 +3,7 @@
 #include "Economy/Economy.h"
 
 #include <algorithm>
+#include <limits>
 
 #include "Economy/Util.h"
 
@@ -25,8 +26,11 @@ std::optional<FEconomyResult> FEconomy::ReplayLocked(const std::string& requestK
 	return FEconomyResult{EEconomyError::None, first.id, true};
 }
 
-EEconomyError FEconomy::CheckLocked(const std::vector<FPosting>& postings, FChanges& changes) const
+EEconomyError FEconomy::CheckLocked(ETransactionType type, const std::vector<FPosting>& postings,
+	FChanges& changes) const
 {
+	// A move stays inside one account and a correction is above the account's controls.
+	const bool controlled = type != ETransactionType::Move && type != ETransactionType::Adjust;
 	FChanges totals; // (account, resource)
 	// One request may touch a balance more than once: the bounds apply to the net change.
 	for (const FPosting& posting : postings)
@@ -43,6 +47,15 @@ EEconomyError FEconomy::CheckLocked(const std::vector<FPosting>& postings, FChan
 		if (!resource->second.enabled)
 		{
 			return EEconomyError::ResourceDisabled;
+		}
+		if (controlled && !EconomyUtil::IsSystemId(posting.account))
+		{
+			const EFreeze freeze = mState.accounts.at(posting.account).freeze;
+			if (freeze == EFreeze::Both || (freeze == EFreeze::Outgoing && posting.amount < 0) ||
+				(freeze == EFreeze::Incoming && posting.amount > 0))
+			{
+				return EEconomyError::Frozen;
+			}
 		}
 		int64_t& change = changes[{posting.storage, posting.resource}];
 		int64_t& total = totals[{posting.account, posting.resource}];
@@ -87,14 +100,78 @@ EEconomyError FEconomy::CheckLocked(const std::vector<FPosting>& postings, FChan
 		{
 			return EEconomyError::AboveMaximum;
 		}
+		if (!controlled || change >= 0)
+		{
+			continue;
+		}
+		const int64_t sent = change == std::numeric_limits<int64_t>::min() ? std::numeric_limits<int64_t>::max()
+																		   : -change;
+		for (const FLimit& limit : mState.accounts.at(key.first).limits)
+		{
+			if (limit.resource != key.second)
+			{
+				continue;
+			}
+			if (sent > limit.maxPerTransaction)
+			{
+				return EEconomyError::LimitExceeded;
+			}
+			if (limit.period > 0)
+			{
+				// Periods are fixed windows: ticks 0 to period-1, period to 2*period-1...
+				const int64_t start = mState.tick - mState.tick % limit.period;
+				if (EconomyUtil::AddSaturated(SentSinceLocked(key.first, key.second, start), sent) >
+					limit.maxPerPeriod)
+				{
+					return EEconomyError::LimitExceeded;
+				}
+			}
+		}
 	}
 	return CheckCapacityLocked(changes);
+}
+
+int64_t FEconomy::SentSinceLocked(const std::string& account, const std::string& resource, int64_t fromTick) const
+{
+	const auto own = mHistory.find(account);
+	if (own == mHistory.end())
+	{
+		return 0;
+	}
+	int64_t sent = 0;
+	// Ticks never go back, so the period is at the end of the history.
+	for (auto it = own->second.rbegin(); it != own->second.rend(); ++it)
+	{
+		const FTransaction& transaction = mState.ledger[*it];
+		if (transaction.tick < fromTick)
+		{
+			break;
+		}
+		if (transaction.type == ETransactionType::Move || transaction.type == ETransactionType::Adjust)
+		{
+			continue;
+		}
+		int64_t net = 0;
+		for (const FPosting& posting : transaction.postings)
+		{
+			if (posting.account == account && posting.resource == resource)
+			{
+				net = EconomyUtil::AddSaturated(net, posting.amount);
+			}
+		}
+		if (net < 0)
+		{
+			sent = EconomyUtil::AddSaturated(sent, -(net + 1));
+			sent = EconomyUtil::AddSaturated(sent, 1);
+		}
+	}
+	return sent;
 }
 
 FEconomyResult FEconomy::PostLocked(FTransaction transaction)
 {
 	FChanges changes;
-	const EEconomyError error = CheckLocked(transaction.postings, changes);
+	const EEconomyError error = CheckLocked(transaction.type, transaction.postings, changes);
 	if (error != EEconomyError::None)
 	{
 		return {error};
@@ -106,6 +183,11 @@ FEconomyResult FEconomy::PostLocked(FTransaction transaction)
 			mState.balances.erase(key);
 		}
 	}
+	return AppendLocked(std::move(transaction));
+}
+
+FEconomyResult FEconomy::AppendLocked(FTransaction transaction)
+{
 	transaction.id = static_cast<int64_t>(mState.ledger.size()) + 1;
 	transaction.tick = mState.tick;
 	if (!transaction.requestKey.empty())
