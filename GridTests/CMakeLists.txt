@@ -12,6 +12,7 @@ add_library(GridTests SHARED
   Private/Tests/LogTests.cpp
   Private/Tests/HeightTests.cpp
   Private/Tests/TerrainEditTests.cpp
+  Private/Tests/LandformTests.cpp
 )
 
 target_include_directories(GridTests
