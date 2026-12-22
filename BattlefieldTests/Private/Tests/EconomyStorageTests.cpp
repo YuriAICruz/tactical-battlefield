@@ -126,6 +126,29 @@ bool OverCapacityFollowsPolicyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(RequestAmountsShareTheRoomTest) // review
+bool RequestAmountsShareTheRoomTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	SetupSizes(economy);
+	FStorage bag = Store("bag", "player");
+	bag.maxWeight = 10; // wood weighs 2, stone 5
+	economy.CreateStorage(bag);
+	TestTrue(TEXT("Each fits alone, not together"),
+		economy.Grant("bag", {{"wood", 3}, {"stone", 1}}).error == EEconomyError::OverCapacity);
+	TestTrue(TEXT("The same resource twice"),
+		economy.Grant("bag", {{"wood", 3}, {"wood", 3}}).error == EEconomyError::OverCapacity);
+	TestTrue(TEXT("A storage into itself"),
+		economy.Move("bag", "bag", {{"wood", 1}}).error == EEconomyError::InvalidArgument);
+	bag.overflow = EOverflowPolicy::Partial;
+	economy.UpdateStorage(bag);
+	const FEconomyResult result = economy.Grant("bag", {{"wood", 3}, {"stone", 1}});
+	TestTrue(TEXT("The first takes its room, the second is left"),
+		bool(result) && result.left.size() == 1 && result.left[0].resource == "stone");
+	TestEqual(TEXT("Wood in"), economy.GetStorageBalance("bag", "wood"), int64_t(3));
+	return true;
+}
+
 ECONOMY_TEST(MultipleStoragesTest) // T100
 bool MultipleStoragesTest::RunTest(const FString& Parameters)
 {
