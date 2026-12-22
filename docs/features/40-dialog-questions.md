@@ -26,8 +26,24 @@ Change any of them in a later task.
 
 | # | Question | Answer used |
 |---|---|---|
-| 10 | Test runner: DLL with a C API, like `GridTests`? | one plain executable; nothing hosts these tests from outside |
+| 10 | Test runner: DLL with a C API, like `GridTests`? | one plain executable (changed later, see the owner's review) |
 | 11 | How many Haiku reviewers per phase? | two, sharing the seven review questions, to save plan usage |
+
+## Owner's review (2026-12-22)
+
+| # | Answer | Follow-up |
+|---|---|---|
+| 1 | Kept: `feature/dialog` | none |
+| 2 | Only for that run: show each commit and wait again | none |
+| 3 | Kept: only plan 40 | none |
+| 4 | Kept: the game integration stays | none |
+| 5 | **Changed:** in unattended runs, fix tests and report each change | none for this work |
+| 6 | Kept: replace `FConversation` later | later task |
+| 7 | Kept: Lua in the game | none |
+| 8 | Kept: loops with a way out | none |
+| 9 | Unfinished P9 items are done later | [handoff](40-dialog-handoff-conversation-boxes.md) |
+| 10 | **Changed:** `DialogTests` becomes a DLL with a C API, like `GridTests` | done |
+| 11 | **Changed:** seven Haiku reviewers, one per question | applies to later reviews |
 
 ## Review findings
 
@@ -87,9 +103,7 @@ One line per finding that was accepted or rejected, by phase.
 - Change of behaviour: a graph with no way to the end no longer starts.
 - Review: one small fix (text ids are no longer passed to the DLL); kept: `reset` then `start` inside a callback now
   shows the first line once, not twice.
-- Waiting for the owner: line 34 region of `scripts/tests/dialog_conversation_test.lua` (first test) is wrong: its
-  `on_choice` reads `conv:line().id` after the conversation ended, when `line()` is nil. Fix: use
-  `(conv:line() or { id = "end" }).id` and `conv:result().said`. Not edited (a test change needs a yes); the file is
-  not committed, and it makes 3 of the 60 game test programs fail while it is in the folder.
+- Fixed after the run, with the owner's yes: the first test of `scripts/tests/dialog_conversation_test.lua` read
+  `conv:line().id` after the conversation ended. All 60 game test programs pass.
 - Already changed without asking, in P5: the local `Act` helper moved from `VariableTests.cpp` to
   `DialogTestsHelper.h` (same code, now shared).
