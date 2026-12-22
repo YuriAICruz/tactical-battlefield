@@ -1,0 +1,54 @@
+#pragma once
+#include "Core/DialogManager.h"
+#include "Framework/AutomationShim.h"
+
+// Short builders for test dialogues. Test names carry the id of the expected test they cover (T1..T120).
+
+#define DIALOG_TEST(Name, Pretty) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(F##Name, "Hellmarch.Dialog." Pretty, \
+	                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool F##Name::RunTest(const FString& Parameters)
+
+namespace DialogTest
+{
+inline FDialogNode Line(const std::string& id, const std::string& speaker = "captain")
+{
+	FDialogNode node;
+	node.id = id;
+	node.speakerId = speaker;
+	node.textId = "text_" + id;
+	return node;
+}
+
+inline FDialogChoice Choice(const std::string& id, const std::string& next)
+{
+	FDialogChoice choice;
+	choice.id = id;
+	choice.textId = "text_" + id;
+	choice.next = next;
+	return choice;
+}
+
+inline FDialogDefinition Dialog(const std::string& id, std::vector<FDialogNode> nodes)
+{
+	FDialogDefinition definition;
+	definition.id = id;
+	definition.nodes = std::move(nodes);
+	return definition;
+}
+
+// Id of the node the session shows, or "" when none.
+inline std::string NodeId(const FDialogManager& manager, FDialogSessionId session)
+{
+	const FDialogNode* node = manager.GetNode(session);
+	return node ? node->id : std::string();
+}
+
+inline FDialogSessionId Run(FDialogManager& manager, const FDialogDefinition& definition)
+{
+	manager.Register(definition);
+	const FDialogSessionId session = manager.Create(definition.id);
+	manager.Start(session);
+	return session;
+}
+}
