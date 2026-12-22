@@ -272,7 +272,7 @@ GRID_TEST(Landform, C65_C66_TransitionsStayLocal)
 	}
 	FTerrainEditSession session(composed);
 	TestTrue(TEXT("Soften by hand"), session.Smooth({{6, 4}, {7, 4}}, ESmoothing::Average));
-	TestTrue(TEXT("Cliff edge eased"), session.GetPreview().GetCorner(7, 4) < composed.GetCorner(7, 4) ||
-		session.GetPreview().GetCorner(6, 4) < composed.GetCorner(6, 4));
+	TestTrue(TEXT("Inner side of the edge lowered"), session.GetPreview().GetCorner(6, 4) < composed.GetCorner(6, 4));
+	TestTrue(TEXT("Outer side of the edge raised"), session.GetPreview().GetCorner(7, 4) > composed.GetCorner(7, 4));
 	return true;
 }

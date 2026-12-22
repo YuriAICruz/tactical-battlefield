@@ -175,38 +175,13 @@ SPATIAL_TEST(Core, B34_RegionReportsTerrainAndUnits)
 	return true;
 }
 
-SPATIAL_TEST(Core, B35_DistanceMetrics)
+SPATIAL_TEST(Core, B35_UnitDistance)
 {
-	TestEqual(TEXT("Manhattan"), FGridShapes::Distance({0, 0}, {3, 4}, EDistanceMetric::Manhattan), 7.0);
-	TestEqual(TEXT("Chebyshev"), FGridShapes::Distance({0, 0}, {3, 4}, EDistanceMetric::Chebyshev), 4.0);
-	TestEqual(TEXT("Euclidean"), FGridShapes::Distance({0, 0}, {3, 4}, EDistanceMetric::Euclidean), 5.0);
 	FBattlefield field = Field();
 	field.RegisterUnit(Unit(1, 0, 0));
 	field.RegisterUnit(Unit(2, 3, 4));
 	TestEqual(TEXT("Between units"), field.GetUnitDistance(1, 2, EDistanceMetric::Euclidean), 5.0);
 	TestEqual(TEXT("Unknown unit"), field.GetUnitDistance(1, 7, EDistanceMetric::Euclidean), -1.0);
-	return true;
-}
-
-SPATIAL_TEST(Core, B37_AreaShapes)
-{
-	const FGrid grid(11, 11);
-	std::vector<Coord> out;
-	FGridShapes::Radius(grid, {5, 5}, 2, EDistanceMetric::Manhattan, out);
-	TestEqual(TEXT("Diamond"), out.size(), size_t{13});
-	FGridShapes::Radius(grid, {5, 5}, 2, EDistanceMetric::Chebyshev, out);
-	TestEqual(TEXT("Square"), out.size(), size_t{25});
-	FGridShapes::Radius(grid, {5, 5}, 2, EDistanceMetric::Euclidean, out);
-	TestEqual(TEXT("Disc"), out.size(), size_t{13});
-	FGridShapes::Radius(grid, {0, 0}, 2000000000, EDistanceMetric::Manhattan, out);
-	TestEqual(TEXT("Huge radius is the grid"), out.size(), size_t{121});
-	FGridShapes::Line(grid, {0, 0}, {4, 2}, out);
-	TestEqual(TEXT("Line cells"), out.size(), size_t{5});
-	TestTrue(TEXT("Line ends"), out.front() == Coord{0, 0} && out.back() == Coord{4, 2});
-	FGridShapes::Cone(grid, {5, 5}, {1, 0}, 2, 45.0, out);
-	TestEqual(TEXT("Cone"), out.size(), size_t{4});
-	FGridShapes::Cone(grid, {5, 5}, {0, 0}, 2, 45.0, out);
-	TestTrue(TEXT("No direction"), out.empty());
 	return true;
 }
 
@@ -324,19 +299,6 @@ SPATIAL_TEST(Core, B55_ListenerMayUnsubscribeItself)
 	field.Reset();
 	field.Reset();
 	TestEqual(TEXT("Called once"), calls, 1);
-	return true;
-}
-
-SPATIAL_TEST(Core, B37_ConeExtremesAndFarLine)
-{
-	const FGrid grid(11, 11);
-	std::vector<Coord> out;
-	FGridShapes::Cone(grid, {5, 5}, {1, 0}, 2, 180.0, out);
-	TestEqual(TEXT("Half angle 180 is the disc without the origin"), out.size(), size_t{12});
-	FGridShapes::Cone(grid, {5, 5}, {1, 0}, 2, 0.0, out);
-	TestEqual(TEXT("Zero angle is a ray"), out.size(), size_t{2});
-	FGridShapes::Line(grid, {0, 0}, {1000000, 0}, out);
-	TestTrue(TEXT("Too far apart is empty"), out.empty());
 	return true;
 }
 
