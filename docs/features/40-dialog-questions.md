@@ -38,3 +38,8 @@ One line per finding that was accepted or rejected, by phase.
   lifetime comment, docs that promised branching, missing tests.
 - Rejected: branches and conditions not run (they are P4 and P3); copied test shim and type aliases (repo convention,
   and `Dialog` must not depend on `Grid`); session id wrap at 4 billion (not reachable in practice).
+
+**P2** (one reviewer from here on)
+- Fixed: text frozen at speed 0, page length recounted every tick, forgotten absent speakers, page reset by an
+  unchanged setting, `\r` shown as a character, missing tests.
+- Rejected: speakers are only checked once one is registered (so a client may skip speaker definitions).
