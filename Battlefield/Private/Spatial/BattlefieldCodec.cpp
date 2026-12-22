@@ -249,6 +249,24 @@ std::vector<uint8> FBattlefieldCodec::Save(const FBattlefield& field)
 			out.Put(layer);
 		}
 	}
+	out.PutCount(state.ground.size());
+	for (const auto& [id, corners] : state.ground)
+	{
+		out.Put(id);
+		out.PutCount(corners.size());
+		for (const auto& [at, change] : corners)
+		{
+			out.Put(at.first);
+			out.Put(at.second);
+			out.Put(change.before);
+			out.Put(change.after);
+		}
+	}
+	out.PutCount(state.freeLayers.size());
+	for (const int32 layer : state.freeLayers)
+	{
+		out.Put(layer);
+	}
 	return out.Seal(kMagic, kVersion);
 }
 
@@ -583,6 +601,39 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 			!areCells(0, built.record.cells) || !state.buildings.emplace(id, built).second)
 		{
 			return fail("bad building");
+		}
+	}
+
+	for (size_t i = in.Count(8); i > 0 && in.Ok(); --i)
+	{
+		const int32 id = in.Get<int32>();
+		const auto foundation = state.foundations.find(id);
+		if (foundation == state.foundations.end() || state.ground.contains(id))
+		{
+			return fail("remembered ground without a foundation");
+		}
+		const FHeightMap& heights = state.layers[foundation->second.layer].heights;
+		auto& corners = state.ground[id];
+		for (size_t n = in.Count(12); n > 0 && in.Ok(); --n)
+		{
+			const int32 x = in.Get<int32>();
+			const int32 y = in.Get<int32>();
+			const int16 before = in.Get<int16>();
+			const int16 after = in.Get<int16>();
+			if (!heights.IsCorner(x, y) || !corners.emplace(std::pair{x, y}, FBattlefield::FState::FGroundChange{before, after}).second)
+			{
+				return fail("bad remembered ground");
+			}
+		}
+	}
+	for (size_t i = in.Count(4); i > 0 && in.Ok(); --i)
+	{
+		const int32 layer = in.Get<int32>();
+		if (layer <= 0 || layer >= static_cast<int32>(layerCount) || storeys.contains(layer) ||
+			std::ranges::find(state.layers[layer].surface, true) != state.layers[layer].surface.end() ||
+			!state.freeLayers.insert(layer).second)
+		{
+			return fail("bad free layer");
 		}
 	}
 

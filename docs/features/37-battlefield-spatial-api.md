@@ -155,6 +155,9 @@ their outline. Under `Latest` only neighbours in the order added can merge.
 - `AddBuilding`: a levelled ground floor plus one layer per storey. Moving its foundation moves the storeys and all
   that stands on them. `GetRoom` returns the cells enclosed by walls, doors and windows.
 - `CheckTerrain` also reports broken or buried foundations and ramps made too steep.
+- Foundations remember the ground they changed: moving one rebuilds from it and `RemoveFoundation` puts it back.
+- `RemoveBuilding` demolishes a building once its upper floors are empty. Layer numbers do not change; emptied
+  layers are reused by the next `AddLayer`.
 
 ## Save and load (phase 12)
 

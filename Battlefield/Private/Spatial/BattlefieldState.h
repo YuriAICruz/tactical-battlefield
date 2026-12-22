@@ -1,5 +1,6 @@
 #pragma once
 #include "Spatial/Battlefield.h"
+#include <set>
 #include <tuple>
 
 struct FBattlefield::FState
@@ -28,6 +29,13 @@ struct FBattlefield::FState
 	};
 
 	std::vector<FLayer> layers;
+
+	// FGrid cannot be assigned, so a layer is replaced by building the new one in its place.
+	void ReplaceLayer(size_t index, const FLayer& layer)
+	{
+		std::destroy_at(&layers[index]);
+		std::construct_at(&layers[index], layer);
+	}
 	std::map<int32, FTerrainType> terrainTypes{{0, FTerrainType{}}};
 	std::map<uint32, FUnitRecord> units;
 	std::map<int32, FEnvironmentObject> objects;
@@ -75,6 +83,15 @@ struct FBattlefield::FState
 		std::vector<int32> layers; // storeys above the ground floor
 	};
 
+	// What a foundation did to a corner, so moving or removing it can put the old ground back.
+	struct FGroundChange
+	{
+		int16 before = 0;
+		int16 after = 0;
+	};
+
+	std::map<int32, std::map<std::pair<int32, int32>, FGroundChange>> ground; // by foundation id
+	std::set<int32> freeLayers; // emptied by a demolition; AddLayer fills these first
 	std::map<int32, FFoundation> foundations;
 	std::map<int32, FRamp> ramps;
 	std::map<int32, FBuilt> buildings;

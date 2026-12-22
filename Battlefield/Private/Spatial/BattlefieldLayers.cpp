@@ -23,8 +23,17 @@ int32 FBattlefield::AddLayer(const FLayerConfig& config)
 		}
 		layer.surface[layer.Index(cell.x, cell.y)] = true;
 	}
-	mState->layers.push_back(layer);
-	const int32 index = GetLayerCount() - 1;
+	int32 index = GetLayerCount();
+	if (mState->freeLayers.empty())
+	{
+		mState->layers.push_back(layer);
+	}
+	else
+	{
+		index = *mState->freeLayers.begin();
+		mState->freeLayers.erase(mState->freeLayers.begin());
+		mState->ReplaceLayer(index, layer);
+	}
 	Publish(EBattlefieldChange::Layer, 0, {index, 0, 0});
 	return index;
 }
