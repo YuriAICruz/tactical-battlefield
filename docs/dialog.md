@@ -42,6 +42,18 @@ The client plugs in `IDialogText` (text id and language to text) and `IDialogWor
 
 A missing text shows as `[textId]` with `FDialogView::missingText` set. `Choose` works once the last page is shown.
 
+## Input and choices
+
+The client maps keys and buttons to its own action names, and `Bind`s them to `Confirm`, `Cancel`, `Up`, `Down`.
+Unbound actions (movement, for example) do nothing. A command is handled once until released; `SetRepeat` makes a held
+one repeat from `Tick`, at most once per tick. `SetInputEnabled(session, false)` ignores input and forgets held keys.
+
+`Cancel` follows the dialogue's `cancelPolicy`: ignore (default), skip (only when `skippable`) or cancel.
+
+A choice is disabled when a condition fails; it is shown so, or left out with `hideWhenDisabled`. Conditions compare a
+variable (`local`, `global`) or a value of `IDialogState`. The cursor starts on `defaultChoice` if enabled. With no
+enabled choice the node's `fallback` is taken, else the session is cancelled.
+
 ## Validation
 
 | Issue | Level |

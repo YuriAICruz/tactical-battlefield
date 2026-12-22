@@ -98,6 +98,22 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 		left -= DialogTextLength(line);
 	}
 
+	if (session.state == EDialogState::Choosing && IsRead(session))
+	{
+		for (size_t i = 0; i < node.choices.size(); ++i)
+		{
+			const bool enabled = session.enabled[i];
+			if (!enabled && node.choices[i].hideWhenDisabled)
+			{
+				continue;
+			}
+			const int32 index = static_cast<int32>(i);
+			view.choices.push_back({index, node.choices[i].id,
+			                        WrapDialogText(Resolve(node.choices[i].textId, nullptr), columns), enabled,
+			                        index == session.selected});
+		}
+	}
+
 	if (node.speakerId.empty())
 	{
 		return view;

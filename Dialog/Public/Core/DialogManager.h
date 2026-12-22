@@ -18,6 +18,15 @@ enum class EDialogState : uint8
 	Cancelled
 };
 
+// What the player asks for. The client maps its keys and buttons to these.
+enum class EDialogCommand : uint8
+{
+	Confirm,
+	Cancel,
+	Up,
+	Down
+};
+
 class DIALOG_API FDialogManager
 {
 public:
@@ -42,7 +51,24 @@ public:
 	bool Start(FDialogSessionId session); // only from Created
 	bool Next(FDialogSessionId session); // next page or next line
 	bool Confirm(FDialogSessionId session); // shows the rest of the text, else like Next
-	bool Choose(FDialogSessionId session, int32 index); // only once the text is read
+	bool Choose(FDialogSessionId session, int32 index); // once the text is read, an enabled choice
+
+	// Input. A command that stays down is handled once, until released (or repeated by Tick).
+	bool Press(FDialogSessionId session, EDialogCommand command);
+	bool Release(FDialogSessionId session, EDialogCommand command);
+	bool Bind(const FName& action, EDialogCommand command); // the client's action names
+	void Unbind(const FName& action);
+	bool PressAction(FDialogSessionId session, const FName& action); // false: not bound
+	bool ReleaseAction(FDialogSessionId session, const FName& action);
+	bool SetInputEnabled(FDialogSessionId session, bool enabled);
+	void SetRepeat(float delaySeconds, float intervalSeconds); // 0 = no repeat (default)
+
+	// Game state and variables.
+	void SetState(const IDialogState* state);
+	bool SetGlobal(const FName& name, const FDialogValue& value);
+	bool SetLocal(FDialogSessionId session, const FName& name, const FDialogValue& value);
+	FDialogValue GetGlobal(const FName& name) const; // 0 when never set
+	FDialogValue GetLocal(FDialogSessionId session, const FName& name) const;
 	bool Remove(FDialogSessionId session);
 	void Tick(float seconds); // reveals text
 	bool SetSessionTextSpeed(FDialogSessionId session, float charactersPerSecond); // < 0 = the manager's

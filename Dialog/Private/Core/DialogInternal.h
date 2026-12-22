@@ -26,6 +26,13 @@ struct FDialogSession
 	bool speakerGone = false;
 	float textSpeed = -1.0f; // < 0: the manager's
 
+	std::vector<bool> enabled; // per choice of the node, decided when the node is entered
+	int32 selected = 0;
+
+	std::map<FName, FDialogValue> locals;
+	std::map<EDialogCommand, float> held; // command -> seconds until it repeats
+	bool inputEnabled = true;
+
 	bool IsActive() const { return state == EDialogState::Showing || state == EDialogState::Choosing; }
 	const FDialogNode& Node() const { return graph->definition.nodes[static_cast<size_t>(node)]; }
 };
@@ -46,7 +53,27 @@ struct FDialogManager::FImpl
 	int32 columns = 0;
 	int32 rows = 0;
 
+	const IDialogState* state = nullptr;
+	std::map<FName, FDialogValue> globals;
+	std::map<FName, EDialogCommand> bindings;
+	float repeatDelay = 0.0f;
+	float repeatInterval = 0.0f;
+
 	FDialogSession* Find(FDialogSessionId id);
+
+	// Input.
+	void ForgetHeld();
+	bool Confirm(FDialogSession& session);
+	bool Handle(FDialogSession& session, EDialogCommand command);
+	bool CancelByPlayer(FDialogSession& session);
+	bool MoveCursor(FDialogSession& session, int32 step);
+	bool Choose(FDialogSession& session, int32 index);
+	void RepeatHeld(FDialogSession& session, float seconds);
+
+	// Conditions.
+	bool Passes(const FDialogSession& session, const FDialogCondition& condition) const;
+	bool PassesAll(const FDialogSession& session, const std::vector<FDialogCondition>& conditions) const;
+	void EnterChoices(FDialogSession& session, int32 jumps);
 
 	// Flow. `target` is a node index, or -1 to end the dialogue.
 	void Enter(FDialogSession& session, int32 target, int32 jumps = 0);

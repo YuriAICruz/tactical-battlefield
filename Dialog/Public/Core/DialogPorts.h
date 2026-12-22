@@ -11,6 +11,15 @@ public:
 	virtual bool Resolve(const FName& textId, const FName& language, std::string& out) const = 0;
 };
 
+// The game's state: inventory, quests, relationships, time... `source` and `key` are the client's own names.
+// Return false when unknown: a condition on it then fails.
+class IDialogState
+{
+public:
+	virtual ~IDialogState() = default;
+	virtual bool Query(const FName& source, const FName& key, FDialogValue& out) const = 0;
+};
+
 // Who is still there (actors, speakers).
 class IDialogWorld
 {

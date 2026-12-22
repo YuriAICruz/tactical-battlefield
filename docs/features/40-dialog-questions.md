@@ -43,3 +43,10 @@ One line per finding that was accepted or rejected, by phase.
 - Fixed: text frozen at speed 0, page length recounted every tick, forgotten absent speakers, page reset by an
   unchanged setting, `\r` shown as a character, missing tests.
 - Rejected: speakers are only checked once one is registered (so a client may skip speaker definitions).
+
+**P3**
+- Fixed: a held Confirm could answer an unseen choice; a rebind could leave a command stuck; work done for ended
+  sessions.
+- Moved to P5: a client callback that removes a session during a call (calls are queued there).
+- Rejected: choice positions versus `index` (documented), repeat delay read at press time, held commands that did
+  nothing (both harmless).
