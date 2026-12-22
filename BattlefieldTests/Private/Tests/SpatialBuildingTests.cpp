@@ -51,8 +51,9 @@ SPATIAL_TEST(Buildings, C76_C79_PlacementLevelsTheGround)
 	TestFalse(TEXT("Used id"), field.AddFoundation(Slab(1, 0, 0, 0.0f)));
 	TestFalse(TEXT("Overlap"), field.AddFoundation(Slab(2, 5, 3, 1.0f)));
 	TestFalse(TEXT("Outside"), field.AddFoundation(Slab(3, 7, 7, 0.0f)));
+	const std::vector<int16> levelled = field.GetHeights()->GetCorners();
 	TestFalse(TEXT("Would break the neighbour"), field.AddFoundation(Slab(4, 2, 2, 3.0f)));
-	TestEqual(TEXT("Nothing changed by the refusal"), field.GetElevation({0, 2, 2}) < 1.0f, true);
+	TestTrue(TEXT("Nothing changed by the refusal"), field.GetHeights()->GetCorners() == levelled);
 	TestTrue(TEXT("Removed"), field.RemoveFoundation(1));
 	TestEqual(TEXT("Low corner is back"), static_cast<int32>(field.GetHeights()->GetCorner(4, 2)), 0);
 	TestEqual(TEXT("High corner is back"), static_cast<int32>(field.GetHeights()->GetCorner(5, 2)), 2);

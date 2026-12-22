@@ -144,7 +144,9 @@ SPATIAL_TEST(Elevation, G21_DropsLimitDescent)
 	TestFalse(TEXT("Drop of 2"), field.CanStep(1, {0, 3, 0}, rules));
 	rules.maxDrop = 2.0f;
 	TestTrue(TEXT("Allowed"), field.CanStep(1, {0, 3, 0}, rules));
-	TestEqual(TEXT("Discontinuities are listed"), field.GetHeights()->FindSteepCells(45.0f).size(), size_t{2});
+	const auto steep = field.GetHeights()->FindSteepCells(45.0f);
+	TestEqual(TEXT("Discontinuities are listed"), steep.size(), size_t{2});
+	TestTrue(TEXT("Both sides of the raised cell"), steep.size() == 2 && steep[0].x == 1 && steep[1].x == 3);
 	return true;
 }
 
