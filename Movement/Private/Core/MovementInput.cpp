@@ -70,6 +70,11 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 		return EMoveResult::Unsupported;
 	}
 	const bool hold = mInput.mode == EInputMode::Hold;
+	const EMoveResult gate = Gate(*actor, true);
+	if (gate != EMoveResult::Started)
+	{
+		return gate; // a locked actor keeps no key, paused or not
+	}
 	if (mPaused)
 	{
 		// The key is down: remember it, so it walks once time runs again (unless released first).
@@ -79,6 +84,26 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 			actor->nextStep = mClock;
 		}
 		return EMoveResult::Paused;
+	}
+	// An interruptible script gives way to the player. A tap that could not step anyway leaves it running.
+	const bool wouldDrop = !hold &&
+		(mClock - actor->lastStep < ToDuration(mInput.minInterval) ||
+		 (actor->duration != 0 && !actor->def.interruptible));
+	if (actor->scripted && !wouldDrop)
+	{
+		EndScript(*actor, EMoveResult::Cancelled);
+		Dispatch();
+		// A listener may have removed, locked or re-scripted the actor.
+		actor = Find(id);
+		if (actor == nullptr)
+		{
+			return EMoveResult::UnknownActor;
+		}
+		const EMoveResult again = Gate(*actor, true);
+		if (again != EMoveResult::Started)
+		{
+			return again;
+		}
 	}
 
 	if (hold)
@@ -136,7 +161,9 @@ void FMovementSystem::StepHeld()
 {
 	for (auto& [id, actor] : mActors)
 	{
-		if (actor->held.empty() || actor->duration != 0 || actor->nextStep > mClock)
+		StepScript(*actor);
+		if (actor->held.empty() || actor->duration != 0 || actor->nextStep > mClock ||
+			Gate(*actor, true) != EMoveResult::Started)
 		{
 			continue;
 		}
