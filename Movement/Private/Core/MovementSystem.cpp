@@ -286,6 +286,9 @@ void FMovementSystem::Advance(double seconds)
 		{
 			if (object->duration != 0 && (object->elapsed += slice) >= object->duration)
 			{
+				mEvents.push_back({EMovementEvent::PushFinished, object->pushedBy, object->from, object->cell,
+				                   EDirection::Down, EMoveResult::Started, id,
+				                   mGrid.GetTileTag(object->cell.x, object->cell.y)});
 				object->from = object->cell;
 				object->duration = 0;
 			}

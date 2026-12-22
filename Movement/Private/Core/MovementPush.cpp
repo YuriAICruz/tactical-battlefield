@@ -31,7 +31,8 @@ bool FMovementSystem::SetObjectMovable(FThingId id, bool movable)
 EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration)
 {
 	FObject* object = BlockingObjectOn(to);
-	if (object == nullptr || !object->def.pushable || !actor.def.canPush)
+	// A wall under the object (the map changed) still stops the actor, so the object must stay too.
+	if (object == nullptr || !object->def.pushable || !actor.def.canPush || mGrid.TryGetTile(to)->IsWeightBlocked())
 	{
 		return EMoveResult::Blocked;
 	}
@@ -65,7 +66,12 @@ EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection d
 	object->from = duration == 0 ? next : to;
 	object->elapsed = 0;
 	object->duration = duration;
+	object->pushedBy = actor.def.id;
 	EmitPush(EMovementEvent::ObjectPushed, actor, id, to, next, EMoveResult::Started);
+	if (duration == 0)
+	{
+		EmitPush(EMovementEvent::PushFinished, actor, id, to, next, EMoveResult::Started);
+	}
 	return EMoveResult::Started;
 }
 

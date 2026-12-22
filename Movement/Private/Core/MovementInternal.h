@@ -75,6 +75,7 @@ struct FMovementSystem::FObject
 	FCell from; // while pushed
 	int64 elapsed = 0;
 	int64 duration = 0; // 0 = at rest
+	FThingId pushedBy = 0;
 };
 
 struct FMovementSystem::FActor
