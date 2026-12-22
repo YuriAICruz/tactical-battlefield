@@ -1,0 +1,157 @@
+#pragma once
+#include "Platform/CoreTypes.h"
+#include "Core/Grid.h"
+#include "Enums/Teams.h"
+#include "Math/GridShapes.h"
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+// The spatial state of a battlefield: terrain, units and queries. It holds no combat rules and no pointers to
+// game objects: everything is data addressed by ids, so a copy is a fully independent battlefield.
+
+struct FSpot
+{
+	int32 layer = 0;
+	int32 x = 0;
+	int32 y = 0;
+
+	FGrid::FGridCoordinate Coord() const { return {x, y}; }
+	bool operator==(const FSpot& other) const { return layer == other.layer && x == other.x && y == other.y; }
+	bool operator!=(const FSpot& other) const { return !(*this == other); }
+};
+
+struct FTerrainType
+{
+	int32 id = 0;
+	std::string name;
+	int8 moveWeight = 0; // FGrid tile weight; negative is impassable
+	bool blocksSight = false;
+	int32 concealment = 0; // client meaning (percent, level...)
+	uint32 environment = 0; // client bit flags (wet, dark, flammable...)
+};
+
+struct FUnitRecord
+{
+	uint32 id = 0; // 0 is invalid
+	ETeams team = ETeams::Neutral;
+	FSpot origin;
+	// Tiles the unit covers, as offsets from origin at rotation 0.
+	std::vector<FGrid::FGridCoordinate> footprint{{0, 0}};
+};
+
+struct FBattlefieldConfig
+{
+	uint16 width = 0;
+	uint16 height = 0;
+	std::vector<FTerrainType> terrainTypes; // id 0 is the plain default and need not be listed
+	std::vector<int32> terrain; // row-major terrain ids; empty means all 0
+	std::vector<FUnitRecord> units;
+};
+
+enum class EBattlefieldChange : uint8
+{
+	Terrain,
+	UnitRegistered,
+	UnitRemoved,
+	UnitMoved,
+	Reset
+};
+
+struct FBattlefieldChange
+{
+	EBattlefieldChange type = EBattlefieldChange::Reset;
+	uint32 id = 0; // unit id when it concerns one
+	FSpot spot;
+};
+
+struct FRegionReport
+{
+	std::vector<FSpot> spots;
+	std::vector<uint32> units; // ascending ids, each once
+	std::vector<int32> terrainIds; // ascending, each once
+};
+
+class BATTLEFIELD_API FBattlefield
+{
+public:
+	using FCoord = FGrid::FGridCoordinate;
+
+	FBattlefield(); // empty, 0 x 0
+	// Adopts the terrain (weights, tags, sight flags) of an existing grid. Its units are not taken over.
+	explicit FBattlefield(const FGrid& grid);
+	// Copies are independent. Listeners are not copied.
+	FBattlefield(const FBattlefield& other);
+	FBattlefield& operator=(const FBattlefield& other);
+	~FBattlefield();
+
+	// Builds from a config. On failure returns false, sets `error` and leaves `out` unchanged. The loaded state
+	// becomes the initial state.
+	static bool Load(const FBattlefieldConfig& config, FBattlefield& out, std::string* error = nullptr);
+
+	uint16 GetWidth() const;
+	uint16 GetHeight() const;
+	int32 GetLayerCount() const;
+	bool IsValid(const FSpot& spot) const;
+	// The grid of a layer (terrain only: it holds no units). Null for a bad layer.
+	const FGrid* GetGrid(int32 layer = 0) const;
+
+	// Appends one line per inconsistency; true when there is none.
+	bool Validate(std::vector<std::string>& problems) const;
+
+	// The current state becomes the one Reset() returns to. Construction also does this.
+	void MarkInitialState();
+	void Reset();
+
+	// Terrain
+	bool DefineTerrain(const FTerrainType& type); // adds or replaces; re-applies to the cells using it
+	const FTerrainType* FindTerrain(int32 id) const;
+	bool SetTerrain(const FSpot& spot, int32 terrainId); // false for a bad spot or unknown id
+	int32 GetTerrain(const FSpot& spot) const; // 0 outside
+
+	// Units
+	bool RegisterUnit(const FUnitRecord& unit);
+	bool RemoveUnit(uint32 id);
+	bool MoveUnit(uint32 id, const FSpot& destination);
+	const FUnitRecord* GetUnit(uint32 id) const; // valid until the next change
+	std::vector<uint32> GetUnitIds() const;
+	uint32 GetUnitAt(const FSpot& spot) const; // 0 when free
+	// Tiles a footprint covers with its origin on `origin`.
+	static std::vector<FSpot> CellsOf(const FUnitRecord& unit);
+	std::vector<FSpot> GetUnitCells(uint32 id) const;
+	// Every cell of `unit` is inside, passable and free (or already held by `unit` itself).
+	bool CanOccupy(const FUnitRecord& unit) const;
+
+	// Queries
+	void GetNeighbours(const FSpot& spot, EAdjacency adjacency, std::vector<FSpot>& out) const;
+	void GetArea(int32 layer, const std::vector<FCoord>& cells, FRegionReport& out) const;
+	void GetRegion(int32 layer, const FCoord& a, const FCoord& b, FRegionReport& out) const; // rectangle
+	void GetUnitsInRadius(const FSpot& center, int32 radius, EDistanceMetric metric, std::vector<uint32>& out) const;
+	// Up to `count` units of `teams` on the same layer, nearest first (ties by id).
+	void GetNearestUnits(const FSpot& from, int32 count, EDistanceMetric metric, ETeams teams,
+	                     std::vector<uint32>& out) const;
+	// Smallest distance between two cells of the units; -1 when unknown or on different layers.
+	double GetUnitDistance(uint32 a, uint32 b, EDistanceMetric metric) const;
+	bool AreAdjacent(uint32 a, uint32 b, EAdjacency adjacency) const;
+	// True when some cell of each unit shares a row, a column or a diagonal.
+	bool AreAligned(uint32 a, uint32 b) const;
+	bool Overlaps(uint32 id, const std::vector<FSpot>& cells) const;
+
+	// Change notices. Listeners run after the change; they must not change the battlefield.
+	using FListener = std::function<void(const FBattlefieldChange&)>;
+	int32 Subscribe(FListener listener);
+	void Unsubscribe(int32 handle);
+
+private:
+	struct FState;
+
+	void Publish(EBattlefieldChange type, uint32 id, const FSpot& spot) const;
+	void ApplyTerrain(const FSpot& spot, const FTerrainType& type);
+
+	std::unique_ptr<FState> mState;
+	std::unique_ptr<FState> mInitial;
+	std::map<int32, FListener> mListeners;
+	int32 mNextListener = 1;
+};

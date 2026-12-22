@@ -1,0 +1,36 @@
+# 37 Battlefield spatial API
+
+What the [roadmap](37-battlefield-spatial-roadmap.md) built. `FBattlefield` (Battlefield.dll,
+`Spatial/Battlefield.h`) holds terrain and units as plain data addressed by ids: a copy is an independent
+battlefield. It carries no combat rules and `FBattleController` does not use it yet.
+Tests: `Hellmarch.Spatial.*`, named after the requirement ids.
+
+```plantuml
+@startuml
+title FBattlefield
+class FBattlefield {
+  +Load(config, out, error)
+  +Reset() / MarkInitialState()
+  +SetTerrain() / DefineTerrain()
+  +RegisterUnit() / MoveUnit() / RemoveUnit()
+  +GetRegion() / GetNearestUnits()
+  +Subscribe()
+}
+class FGridShapes
+FBattlefield *-- "1..*" FGrid : terrain per layer
+FBattlefield ..> FGridShapes
+@enduml
+```
+
+## Core and queries (phase 1)
+
+| Topic | Calls |
+|---|---|
+| Build | `FBattlefield(grid)`, `Load(config)` (all or nothing) |
+| Check | `IsValid`, `Validate(problems)` |
+| Reset and clone | `MarkInitialState`, `Reset`, copy constructor (listeners are not copied) |
+| Terrain | `DefineTerrain` (weight, sight, concealment, environment), `SetTerrain`, `GetTerrain`; the grid tag holds the terrain id |
+| Units | `RegisterUnit`, `MoveUnit`, `RemoveUnit`, `GetUnitAt`, `CanOccupy` |
+| Queries | `GetNeighbours` (4 or 8), `GetRegion`, `GetArea`, `GetUnitsInRadius`, `GetNearestUnits`, `GetUnitDistance`, `AreAdjacent`, `AreAligned`, `Overlaps` |
+| Shapes (Grid.dll) | `FGridShapes`: distance (Manhattan, Chebyshev, Euclidean), radius, rectangle, line, cone |
+| Notices | `Subscribe` / `Unsubscribe`; listeners must not change the battlefield |
