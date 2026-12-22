@@ -37,7 +37,12 @@ public:
 
 	// Pushing. An actor that may push and steps into a pushable object moves it one cell on; both are committed
 	// together, and the object's cell must be free. Refusals are reported with PushFailed.
+	// An object also refuses by its own rules (FObjectDef): locked, direction, floor tag, weight, condition. Heavy
+	// objects need helpers: actors standing still beside the object, facing it. With SetMaxPushChain above 1, a row
+	// of up to that many pushable objects moves together; if one cannot, none does.
 	bool SetObjectMovable(FThingId id, bool movable);
+	bool SetObjectLocked(FThingId id, bool locked);
+	void SetMaxPushChain(int32 objects);
 
 	// Interaction. Any actor or object can get one. The target is looked for in the facing direction, up to the
 	// actor's range and not past a wall, then on the actor's own cell; on one cell the highest priority wins, then
@@ -115,6 +120,8 @@ private:
 
 	bool IsUsed(FThingId id) const;
 	FObject* BlockingObjectOn(FCell cell) const;
+	int32 PushStrength(const FActor& pusher, FCell object) const;
+	EMoveResult CanShift(const FActor& actor, const FObject& object, EDirection direction) const;
 	EMoveResult TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration);
 	void EmitPush(EMovementEvent type, const FActor& actor, FThingId object, FCell from, FCell to, EMoveResult result);
 	FThingId TargetOn(FCell cell, FThingId self, bool sameCell) const;
@@ -147,6 +154,7 @@ private:
 	std::map<FThingId, std::unique_ptr<FObject>> mObjects;
 	std::map<FThingId, FInteractionDef> mInteractions;
 	std::map<FThingId, FSession> mSessions; // by the interacting actor
+	int32 mMaxPushChain = 1;
 	bool mStarting = false; // inside an interaction handler
 	uint32 mNextListener = 1;
 	bool mDispatching = false;
