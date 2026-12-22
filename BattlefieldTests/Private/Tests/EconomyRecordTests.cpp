@@ -1,7 +1,9 @@
 // Phase E7: records out and in, damage detection and volume.
 
+#include <algorithm>
 #include <chrono>
 
+#include "Economy/Rows.h"
 #include "Tests/EconomyTestsHelper.h"
 
 using namespace EconomyTests;
@@ -111,6 +113,49 @@ bool CorruptDataDetectedTest::RunTest(const FString& Parameters)
 	refused(TEXT("A loan of nothing"), [](FEconomyState& s) { s.loans["loan"].lender = "ghost"; });
 	TestEqual(TEXT("Untouched"), target.GetBalance("player", "coins"), int64_t(1));
 	TestTrue(TEXT("The good one loads"), target.Import(good) == EEconomyError::None);
+	return true;
+}
+
+ECONOMY_TEST(RowsRoundTripTest) // T77 as rows, for a store
+bool RowsRoundTripTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Busy(economy);
+	FResourceDef odd = Resource("odd");
+	odd.name = "a|b:c 12:\n";
+	economy.RegisterResource(odd);
+	economy.SetRestriction("odd", {{"north"}, {}, {}});
+	economy.SetUnavailable("odd", "", 50);
+	economy.SetTax(ETransactionType::Purchase, {100, "bank"});
+	FStorage chest;
+	chest.id = "chest";
+	chest.account = "player";
+	chest.maxByResource["wood"] = 4;
+	economy.CreateStorage(chest);
+	std::vector<FEconomyRow> rows = EconomyRows::Write(economy.Export());
+	std::reverse(rows.begin(), rows.end()); // a store gives no order
+	const std::optional<FEconomyState> read = EconomyRows::Read(rows);
+	TestTrue(TEXT("Read"), read.has_value());
+	FEconomy loaded;
+	TestTrue(TEXT("Consistent"), loaded.Import(*read) == EEconomyError::None);
+	const std::vector<FEconomyRow> again = EconomyRows::Write(loaded.Export());
+	std::reverse(rows.begin(), rows.end());
+	bool same = again.size() == rows.size();
+	for (size_t i = 0; same && i < rows.size(); ++i)
+	{
+		same = again[i].kind == rows[i].kind && again[i].key == rows[i].key && again[i].data == rows[i].data;
+	}
+	TestTrue(TEXT("Nothing lost"), same);
+	const int64_t records = static_cast<int64_t>(economy.GetHistory().size());
+	TestEqual(TEXT("Only new ledger rows"),
+		rows.size() - EconomyRows::Write(economy.Export(), records - 2).size(), static_cast<size_t>(records - 2));
+	for (const std::string& bad : {std::string(), std::string("x"), std::string("999:1"), rows[0].data + "1:0"})
+	{
+		std::vector<FEconomyRow> damaged = rows;
+		damaged.back().data = bad;
+		TestTrue(TEXT("Damaged row"), !EconomyRows::Read(damaged));
+	}
+	TestTrue(TEXT("Unknown kind"), !EconomyRows::Read({{"nonsense", "a", "1:1"}}));
 	return true;
 }
 
