@@ -6,6 +6,7 @@ add_library(Dialog SHARED
   Private/Core/DialogEvents.cpp
   Private/Core/DialogFlow.cpp
   Private/Core/DialogInput.cpp
+  Private/Core/DialogLifecycle.cpp
   Private/Core/DialogLine.cpp
   Private/Core/DialogManager.cpp
   Private/Core/DialogPresent.cpp
