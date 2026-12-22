@@ -64,6 +64,9 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q47 | 12 | Save the `Reset()` state too? | No: a loaded battlefield resets to what was loaded. |
 | Q48 | 12 | Should loading re-run every setter rule? | Only those a saved state can never break. Terrain edits may flatten a ramp or steepen ground under an object, and a wall may be set through a unit, so those are not refused. |
 | Q49 | 12 | **Needs your yes.** Reviewer: the last assert of `Codec.B59_HostileValuesAreRefused` (`accepted >= 0`) is always true. Replace it with a minimum number of refusals? | Left unchanged; new tests check specific refusals. |
+| Q50 | 13 | Optimise the slow cases now (long paths 62 ms, flat-area search 138 ms, landform compose 67 ms)? | No: measured and recorded. Likely fixes: flat arrays in path search, prefix sums, composing only each landform's box. |
+| Q51 | 13 | What does "concurrent modifications" mean for a single-threaded library? | Each thread changes its own copy; one `FBattlefield` must not be shared between threads while it changes. |
+| Q52 | 13 | **Needs your yes.** Reviewer, on the benchmark tests: skip them in normal runs; check that the setup calls (`AddObject`, `AddZone`, landform `Add`, `Undo`, threaded moves) succeeded; do not count the copy in the "build" timing. Change them? | Left unchanged: they are existing tests. Until then, the printed numbers rest on setup calls that are not all checked. |
 
 ## Follow-ups outside this job
 

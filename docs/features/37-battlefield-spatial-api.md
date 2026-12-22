@@ -157,3 +157,23 @@ their outline. Under `Latest` only neighbours in the order added can merge.
 - `FTerrainCodec` (Grid.dll): height maps, landscapes and undo history.
 - Both formats carry a version and a checksum. Damaged bytes and broken references are refused; the target is left
   unchanged.
+
+## Performance (phase 13)
+
+Run the `Benchmark` tests with `--filter Benchmark` in a Release build. One run on the development machine:
+
+| Case | Time each |
+|---|---|
+| Units in radius 10 (400 units, 200x200) | 16 us |
+| Line of sight across the map | 0.16 ms |
+| Zones at a cell (200 zones) | 0.8 us |
+| Reachable cells, budget 12 | 0.48 ms |
+| **Path across the map** | **62 ms** |
+| Move a unit | 0.7 us |
+| **Flat 8x8 areas, whole map** | **138 ms** |
+| Copy / save / load (4000 objects) | 3.6 / 3.1 / 17 ms |
+| Commit a 16-cell edit, 1024x1024 | 4.7 ms |
+| Compose 50 landforms, 256x256 | 67 ms |
+| Save / load 1024x1024 heights | 9 / 4.7 ms |
+
+The bold ones are too slow to run every frame (see Q50).

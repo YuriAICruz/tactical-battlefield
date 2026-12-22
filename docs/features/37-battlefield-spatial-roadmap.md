@@ -1,6 +1,6 @@
 # 37 Battlefield spatial and terrain roadmap
 
-Status: **in progress**. Builds on the [Grid roadmap](16-grid-roadmap.md) (tasks 19 to 34).
+Status: **implemented (13 phases); open points in [questions](37-questions.md)**. Builds on the [Grid roadmap](16-grid-roadmap.md) (tasks 19 to 34).
 
 Ids: `B` = battlefield list (1 to 60), `G` = grid height list (1 to 30), `C` = construction list (31 to 90).
 
