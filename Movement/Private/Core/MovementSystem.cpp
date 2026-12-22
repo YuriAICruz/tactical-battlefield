@@ -191,12 +191,18 @@ EMoveResult FMovementSystem::StepActor(FActor& stepping, EDirection direction)
 	Turn(*actor, direction);
 	const FCell from = actor->cell;
 	const FCell to = from + Offset(direction);
+	const int64 duration =
+		ToDuration((actor->running ? actor->def.runDuration : actor->def.walkDuration) / actor->speed);
 	EMoveResult result = EMoveResult::Started;
 	if (!mGrid.IsValid(to))
 	{
 		result = EMoveResult::OutOfBounds;
 	}
-	else if (mGrid.IsBlocked(to) || !mGrid.MoveUnitToTile(to, &actor->entity))
+	else if (mGrid.IsBlocked(to))
+	{
+		result = TryPush(*actor, to, direction, duration);
+	}
+	if (result == EMoveResult::Started && !mGrid.MoveUnitToTile(to, &actor->entity))
 	{
 		result = EMoveResult::Blocked;
 	}
@@ -211,7 +217,7 @@ EMoveResult FMovementSystem::StepActor(FActor& stepping, EDirection direction)
 		actor->cell = to;
 		actor->elapsed = 0;
 		actor->lastStep = mClock;
-		actor->duration = ToDuration((actor->running ? actor->def.runDuration : actor->def.walkDuration) / actor->speed);
+		actor->duration = duration;
 		Emit(EMovementEvent::MoveStarted, *actor, from, to);
 		if (actor->duration == 0)
 		{
@@ -268,7 +274,25 @@ void FMovementSystem::Advance(double seconds)
 				slice = std::min(slice, actor->nextStep - mClock);
 			}
 		}
+		for (const auto& [id, object] : mObjects)
+		{
+			if (object->duration != 0)
+			{
+				slice = std::min(slice, object->duration - object->elapsed);
+			}
+		}
 		mClock += slice;
+		for (const auto& [id, object] : mObjects)
+		{
+			if (object->duration != 0 && (object->elapsed += slice) >= object->duration)
+			{
+				mEvents.push_back({EMovementEvent::PushFinished, object->pushedBy, object->from, object->cell,
+				                   EDirection::Down, EMoveResult::Started, id,
+				                   mGrid.GetTileTag(object->cell.x, object->cell.y)});
+				object->from = object->cell;
+				object->duration = 0;
+			}
+		}
 		for (const auto& [id, actor] : mActors)
 		{
 			if (actor->duration == 0)
@@ -317,17 +341,21 @@ bool FMovementSystem::IsMoving(FThingId id) const
 
 bool FMovementSystem::GetVisualPosition(FThingId id, double& x, double& y) const
 {
-	const FActor* actor = Find(id);
-	if (actor == nullptr)
+	const auto Between = [&x, &y](FCell from, FCell to, int64 elapsed, int64 duration)
 	{
-		return false;
+		const double t = duration == 0 ? 1.0 : static_cast<double>(elapsed) / static_cast<double>(duration);
+		x = from.x + (to.x - from.x) * t;
+		y = from.y + (to.y - from.y) * t;
+		return true;
+	};
+	if (const FActor* actor = Find(id))
+	{
+		return Between(actor->from, actor->cell, actor->elapsed, actor->duration);
 	}
-	const double t = actor->duration == 0
-		                 ? 1.0
-		                 : static_cast<double>(actor->elapsed) / static_cast<double>(actor->duration);
-	x = actor->from.x + (actor->cell.x - actor->from.x) * t;
-	y = actor->from.y + (actor->cell.y - actor->from.y) * t;
-	return true;
+	const auto it = mObjects.find(id);
+	return it != mObjects.end() &&
+		Between(it->second->duration == 0 ? it->second->cell : it->second->from, it->second->cell,
+		        it->second->elapsed, it->second->duration);
 }
 
 uint32 FMovementSystem::Subscribe(FListener listener)
