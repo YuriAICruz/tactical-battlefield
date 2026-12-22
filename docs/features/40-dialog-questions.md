@@ -71,3 +71,8 @@ One line per finding that was accepted or rejected, by phase.
   session that never starts.
 - Kept: the lock port, like text, state and world, must not throw; the manager's destructor releases no lock (end or
   remove sessions first).
+
+**P8**
+- Fixed: a restored question with nothing left to pick was stuck (now fallback, else cancel with an error); input
+  enabled and session text speed were not saved; a choice below -1 was accepted.
+- Not saved on purpose: window settings, held keys, the auto-advance timer.
