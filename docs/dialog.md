@@ -21,9 +21,9 @@ Built with the rest of the repo. `cmake --install` puts `Dialog.dll` and the `Di
 | `Choose(session, i)` | picks a choice |
 | `GetState` / `GetNode` / `Remove` | read and drop a session |
 
-A node goes to `next`, else the following node in the list. `end` stops there. A choice with an empty `next` ends the
-dialogue. Branches, conditions, actions and timers are declared in the definition and validated, but not run yet (see
-the phases in the plan).
+A node goes to the first branch whose conditions pass, else `next`, else the following node in the list. `end` stops
+there. A branch or choice with an empty target ends the dialogue. An `actionOnly` node without choices is passed at
+once. Timers are declared but not run yet (see the phases in the plan).
 
 Not thread safe: use a manager from one thread.
 
@@ -53,6 +53,19 @@ one repeat from `Tick`, at most once per tick. `SetInputEnabled(session, false)`
 A choice is disabled when a condition fails; it is shown so, or left out with `hideWhenDisabled`. Conditions compare a
 variable (`local`, `global`) or a value of `IDialogState`. The cursor starts on `defaultChoice` if enabled. With no
 enabled choice the node's `fallback` is taken, else the session is cancelled.
+
+## Values
+
+| Source | Meaning | Never set |
+|---|---|---|
+| `local` | variables of one session | 0 or "" |
+| `global` | variables of the manager | 0 or "" |
+| `choice` | key `dialogId/nodeId`, value = the id last chosen there | "" |
+| anything else | `IDialogState::Query` | the condition fails |
+
+Actions `set_local`, `add_local`, `set_global`, `add_global` change variables: on entering a node, and on a choice.
+Text, choice labels and speaker names may hold `{name}` (local, then global, then `Query("text", name)`) or
+`{source:key}`. `{{` is a literal brace; what cannot be resolved stays as written.
 
 ## Validation
 
