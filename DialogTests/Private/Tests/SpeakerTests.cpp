@@ -150,5 +150,31 @@ DIALOG_TEST(SpeakerLeavesTest, "Speaker.T020_SpeakerBecomesUnavailable")
 		const FDialogSessionId session = Run(cast.manager, Dialog("a", {first, Line("gone", "aldo")}));
 		TestEqual(TEXT("jumped on entry"), NodeId(cast.manager, session), std::string("gone"));
 	}
+	{
+		// Two absent speakers that send each other back and forth.
+		FCast cast;
+		FDialogSpeaker captain = Speaker("captain");
+		captain.onUnavailable = EDialogUnavailable::Jump;
+		captain.unavailableNode = "two";
+		FDialogSpeaker aldo = Speaker("aldo");
+		aldo.onUnavailable = EDialogUnavailable::Jump;
+		aldo.unavailableNode = "one";
+		cast.manager.RegisterSpeaker(captain);
+		cast.manager.RegisterSpeaker(aldo);
+		cast.world.gone = {"captain", "aldo"};
+		const FDialogSessionId session = Run(cast.manager, Dialog("a", {Line("one"), Line("two", "aldo")}));
+		TestEqual(TEXT("gives up"), cast.manager.GetState(session), EDialogState::Cancelled);
+	}
+	{
+		// Without a world, the notice is remembered for later lines.
+		FCast cast;
+		const FDialogSessionId session = Run(cast.manager, Dialog("a", {Line("one", "aldo"), Line("two")}));
+		cast.manager.NotifyUnavailable("captain");
+		cast.manager.Next(session);
+		TestFalse(TEXT("still gone"), cast.manager.GetView(session).portraitVisible);
+		cast.manager.NotifyAvailable("captain");
+		const FDialogSessionId again = Run(cast.manager, Dialog("b", {Line("one")}));
+		TestTrue(TEXT("back"), cast.manager.GetView(again).portraitVisible);
+	}
 	return true;
 }

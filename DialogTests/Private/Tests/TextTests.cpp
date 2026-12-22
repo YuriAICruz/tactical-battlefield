@@ -132,6 +132,27 @@ DIALOG_TEST(OverflowTest, "Text.T030_TextBiggerThanTheWindow")
 	return true;
 }
 
+DIALOG_TEST(SettingsWhileShownTest, "Text.T024_SettingsWhileALineIsShown")
+{
+	FScreen screen;
+	screen.manager.SetTextSpeed(10.0f);
+	screen.texts.entries["text_one"] = "one two three four five";
+	screen.manager.SetPageSize(9, 2);
+	const FDialogSessionId session = screen.Start();
+	screen.manager.SetTextSpeed(0.0f);
+	TestFalse(TEXT("speed 0 finishes the reveal"), screen.manager.GetView(session).revealing);
+	screen.manager.Next(session);
+	screen.manager.SetPageSize(9, 2);
+	screen.manager.SetLanguage("");
+	TestEqual(TEXT("nothing changed, same page"), screen.manager.GetView(session).page, 1);
+
+	const std::vector<std::string> lines = WrapDialogText("Hi\r\n\xC3\xA9t\xC3\xA9 ici", 3);
+	TestEqual(TEXT("lines"), lines.size(), size_t{3});
+	TestEqual(TEXT("no carriage return"), lines[0], std::string("Hi"));
+	TestEqual(TEXT("cut by characters, not bytes"), lines[1], std::string("\xC3\xA9t\xC3\xA9"));
+	return true;
+}
+
 DIALOG_TEST(LanguageTest, "Text.T114_MissingTextAndLanguages")
 {
 	FScreen screen;
