@@ -80,6 +80,9 @@ public:
 	uint32 Subscribe(FDialogListener listener); // returns a handle for Unsubscribe
 	bool Unsubscribe(uint32 handle);
 	void SetActions(IDialogActions* actions);
+	void SetPresenter(IDialogPresenter* presenter); // told after each call that changes a view
+	bool SetWindow(FDialogSessionId session, const FDialogWindow& window);
+	bool SetPortraitVisible(FDialogSessionId session, bool visible);
 	void Tick(float seconds); // reveals text
 	bool SetSessionTextSpeed(FDialogSessionId session, float charactersPerSecond); // < 0 = the manager's
 	void NotifyUnavailable(const FName& speakerId); // remembered until NotifyAvailable

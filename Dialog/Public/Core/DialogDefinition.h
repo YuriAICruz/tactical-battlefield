@@ -120,8 +120,37 @@ enum class EDialogCancelPolicy : uint8
 	Cancel
 };
 
+enum class EDialogAnchor : uint8
+{
+	Bottom,
+	Middle,
+	Top
+};
+
+enum class EDialogAlign : uint8
+{
+	Left,
+	Center,
+	Right
+};
+
+// How the window should look. The DLL uses `columns` and `rows` to wrap and page; the rest is for the UI.
+struct FDialogWindow
+{
+	FName layout; // client id
+	EDialogAnchor anchor = EDialogAnchor::Bottom;
+	int32 x = 0; // offset from the anchor
+	int32 y = 0;
+	EDialogAlign align = EDialogAlign::Left;
+	int32 columns = 0; // 0 = the manager's page size
+	int32 rows = 0;
+
+	bool operator==(const FDialogWindow&) const = default;
+};
+
 struct FDialogDefinition
 {
+	FDialogWindow window;
 	FName id;
 	std::vector<FDialogNode> nodes; // the first one is the start
 	bool skippable = true;

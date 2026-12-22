@@ -12,8 +12,27 @@ struct FDialogGraph
 	std::map<FName, int32> ids;
 };
 
+// What the presenter was last told about a session.
+struct FDialogShown
+{
+	bool visible = false;
+	EDialogState state = EDialogState::None;
+	int32 node = -1;
+	int32 page = 0;
+	int32 characters = 0;
+	int32 selected = 0;
+	uint32 version = 0;
+
+	bool operator==(const FDialogShown&) const = default;
+};
+
 struct FDialogSession
 {
+	FDialogWindow window;
+	bool portraitHidden = false;
+	uint32 version = 0; // bumped by changes the signature does not otherwise see
+	FDialogShown shown;
+
 	FDialogSessionId id = 0;
 	std::shared_ptr<const FDialogGraph> graph;
 	EDialogState state = EDialogState::Created;
@@ -75,6 +94,11 @@ struct FDialogManager::FImpl
 	uint32 lastListener = 0;
 	std::deque<std::function<bool()>> queue; // calls made from a callback
 	bool busy = false;
+	IDialogPresenter* presenter = nullptr;
+
+	FDialogShown Signature(const FDialogSession& session) const;
+	void Present();
+	FDialogWindow WindowOf(const FDialogSession& session) const;
 
 	FDialogSession* Find(FDialogSessionId id);
 

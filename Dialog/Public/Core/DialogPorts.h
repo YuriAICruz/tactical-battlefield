@@ -1,5 +1,5 @@
 #pragma once
-#include "Core/DialogDefinition.h"
+#include "Core/DialogView.h"
 
 // What the client plugs into the manager. The manager does not own these objects; they must outlive it.
 
@@ -27,6 +27,15 @@ class IDialogActions
 public:
 	virtual ~IDialogActions() = default;
 	virtual void Execute(uint32 session, const FDialogAction& action, uint64 token) = 0;
+};
+
+// The UI. Told when what a session shows changes, and when its window has to close.
+class IDialogPresenter
+{
+public:
+	virtual ~IDialogPresenter() = default;
+	virtual void Present(uint32 session, const FDialogView& view) = 0;
+	virtual void Hide(uint32 session) = 0;
 };
 
 // Who is still there (actors, speakers).

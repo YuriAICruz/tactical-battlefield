@@ -59,3 +59,9 @@ One line per finding that was accepted or rejected, by phase.
 - Fixed: a removed listener was still called; an exception from a listener or action could strand a session (now
   caught); reading the view during a load could go out of bounds; no `LineFinished` when an absent speaker caused a jump.
 - Exceptions from the text, state and world ports are not caught: they must not throw.
+
+**P6**
+- Fixed: a presenter calling back could loop for ever; speed changes and a late presenter were not presented; calls
+  left queued after an exception.
+- Known limit: the presenter is not told when only the game's state changes (for example the "more" indicator of a
+  branch); poll `GetView` for that.

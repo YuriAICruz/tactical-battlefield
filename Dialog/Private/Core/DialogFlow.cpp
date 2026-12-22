@@ -138,6 +138,7 @@ int32 FDialogManager::FImpl::SpeakerLeft(FDialogSession& session)
 	if (policy == EDialogUnavailable::HidePortrait)
 	{
 		session.speakerGone = true;
+		++session.version;
 		return -1;
 	}
 	if (policy == EDialogUnavailable::Jump)
