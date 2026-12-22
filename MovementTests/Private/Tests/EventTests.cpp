@@ -11,6 +11,34 @@ MOVE_TEST(Events, StartAndFinish) // 101, 102
 	TestEqual(TEXT("not finished yet"), w.Count(EMovementEvent::MoveFinished), 0);
 	w.moves.Advance(0.1);
 	TestEqual(TEXT("finished once"), w.Count(EMovementEvent::MoveFinished), 1);
+
+	// Facing was already down, so there are exactly two events.
+	TestEqual(TEXT("two events"), static_cast<int>(w.events.size()), 2);
+	const EMovementEvent types[] = {EMovementEvent::MoveStarted, EMovementEvent::MoveFinished};
+	for (size_t i = 0; i < 2 && i < w.events.size(); ++i)
+	{
+		const FMovementEvent& e = w.events[i];
+		TestEqual(TEXT("type"), e.type, types[i]);
+		TestEqual(TEXT("actor"), e.actor, 1u);
+		TestTrue(TEXT("cells"), e.from == FCell(1, 1) && e.to == FCell(1, 2));
+		TestEqual(TEXT("facing"), e.facing, EDirection::Down);
+		TestEqual(TEXT("result"), e.result, EMoveResult::Started);
+	}
+	return true;
+}
+
+MOVE_TEST(Events, BlockedByAWallTurnsFirst) // 103, 104
+{
+	FWorld w;
+	w.Add(1, 2, 2);
+	w.grid.SetTileWeight(1, 2, FGrid::kImpassableWeight);
+	w.moves.RequestMove(1, EDirection::Left);
+	TestEqual(TEXT("two events"), static_cast<int>(w.events.size()), 2);
+	TestEqual(TEXT("turn first"), w.events.front().type, EMovementEvent::FacingChanged);
+	TestEqual(TEXT("new facing"), w.events.front().facing, EDirection::Left);
+	TestTrue(TEXT("turns in place"), w.events.front().from == FCell(2, 2) && w.events.front().to == FCell(2, 2));
+	TestEqual(TEXT("then blocked"), w.events.back().type, EMovementEvent::MoveBlocked);
+	TestEqual(TEXT("reason"), w.events.back().result, EMoveResult::Blocked);
 	return true;
 }
 
@@ -56,8 +84,10 @@ MOVE_TEST(Events, ManySubscribersAndReentry) // 109
 	TestEqual(TEXT("both heard everything"), second, static_cast<int>(w.events.size()));
 	TestEqual(TEXT("in order"), w.events.back().type, EMovementEvent::MoveFinished);
 
+	const int heard = second;
 	w.moves.Unsubscribe(handle);
 	w.moves.RequestMove(1, EDirection::Right);
-	TestTrue(TEXT("unsubscribed"), second < static_cast<int>(w.events.size()));
+	TestEqual(TEXT("unsubscribed"), second, heard);
+	TestEqual(TEXT("the other still hears"), static_cast<int>(w.events.size()), heard + 2);
 	return true;
 }

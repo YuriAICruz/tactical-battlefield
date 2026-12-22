@@ -7,7 +7,8 @@ bool StepsTo(EDirection direction, int32 x, int32 y)
 {
 	FWorld w;
 	w.Add(1, 2, 2);
-	return w.moves.RequestMove(1, direction) == EMoveResult::Started && w.At(1, x, y) && !w.grid.IsBlocked(2, 2);
+	return w.moves.RequestMove(1, direction) == EMoveResult::Started && w.At(1, x, y) &&
+		w.grid.TryGetTile(2, 2)->unit == nullptr;
 }
 }
 
@@ -146,6 +147,49 @@ MOVE_TEST(Walk, ThroughNonBlockingCells) // 16
 	w.moves.RequestMove(1, EDirection::Right);
 	TestEqual(TEXT("and out again"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Started);
 	TestEqual(TEXT("tag kept"), w.grid.GetTileTag(1, 0), 7);
+	return true;
+}
+
+MOVE_TEST(Walk, CellIsClaimedWhenTheStepStarts) // 6, 18
+{
+	FWorld w;
+	w.Add(1, 1, 1, 0.2);
+	w.Add(2, 3, 1, 0.2);
+	w.moves.RequestMove(1, EDirection::Right);
+	TestEqual(TEXT("taken mid-step"), w.moves.RequestMove(2, EDirection::Left), EMoveResult::Blocked);
+	TestTrue(TEXT("origin already free"), w.Add(3, 1, 1));
+	return true;
+}
+
+MOVE_TEST(Walk, BadActorsAndValues)
+{
+	FWorld w;
+	w.Add(1, 1, 1);
+	TestFalse(TEXT("id 0"), w.Add(0, 0, 0));
+	TestFalse(TEXT("used id"), w.Add(1, 0, 0));
+	TestFalse(TEXT("outside"), w.Add(2, 9, 9));
+	TestEqual(TEXT("unknown move"), w.moves.RequestMove(7, EDirection::Up), EMoveResult::UnknownActor);
+	TestFalse(TEXT("unknown turn"), w.moves.Face(7, EDirection::Up));
+	w.Add(4, 3, 3, 1.0e300);
+	w.moves.RequestMove(4, EDirection::Up);
+	w.moves.Advance(1.0e300);
+	TestFalse(TEXT("huge times are capped"), w.moves.IsMoving(4));
+	w.grid.ClearUnits();
+	TestEqual(TEXT("unit taken off the grid"), w.moves.RequestMove(1, EDirection::Up), EMoveResult::Detached);
+	return true;
+}
+
+MOVE_TEST(Walk, DestructorFreesCells)
+{
+	FGrid grid(3, 3);
+	{
+		FMovementSystem moves(grid);
+		FActorDef def;
+		def.id = 1;
+		moves.AddActor(def);
+		TestTrue(TEXT("placed"), grid.IsBlocked(0, 0));
+	}
+	TestFalse(TEXT("freed"), grid.IsBlocked(0, 0));
 	return true;
 }
 

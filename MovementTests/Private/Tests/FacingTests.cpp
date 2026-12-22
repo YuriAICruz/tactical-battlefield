@@ -62,6 +62,7 @@ MOVE_TEST(Facing, TurnWithoutMoving) // 47, 49
 	w.moves.RequestMove(1, EDirection::Right);
 	w.moves.Advance(0.1);
 	TestTrue(TEXT("turns mid-step"), w.moves.Face(1, EDirection::Up));
+	TestEqual(TEXT("facing changed"), w.Facing(1), EDirection::Up);
 	double x = 0, y = 0;
 	w.moves.GetVisualPosition(1, x, y);
 	TestTrue(TEXT("step unchanged"), x == 2.5 && w.moves.IsMoving(1) && w.At(1, 3, 2));
