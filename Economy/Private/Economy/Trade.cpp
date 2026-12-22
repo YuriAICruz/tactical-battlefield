@@ -3,7 +3,8 @@
 #include "Economy/Economy.h"
 
 #include <algorithm>
-#include <iterator>
+#include <limits>
+#include <map>
 
 #include "Economy/Math.h"
 #include "Economy/Util.h"
@@ -54,6 +55,11 @@ EEconomyError FEconomy::RegisterSource(const FSource& source)
 FEconomyResult FEconomy::Earn(const std::string& storage, const std::string& source,
 	const std::vector<FQuantity>& amounts, const std::string& requestKey)
 {
+	if (EconomyUtil::IsSystemId(storage))
+	{
+		return {EEconomyError::InvalidArgument};
+	}
+	FEconomyResult result;
 	{
 		std::lock_guard<std::mutex> lock(mMutex);
 		const auto found = mState.sources.find(source);
@@ -62,16 +68,21 @@ FEconomyResult FEconomy::Earn(const std::string& storage, const std::string& sou
 			return {EEconomyError::NotAllowed};
 		}
 		const std::vector<std::string>& allowed = found->second.resources;
+		std::map<std::string, int64_t> totals; // the limit is per resource, however many lines name it
 		for (const FQuantity& quantity : amounts)
 		{
+			int64_t& total = totals[quantity.resource];
+			total = EconomyUtil::AddSaturated(total, quantity.amount);
 			if ((!allowed.empty() && std::find(allowed.begin(), allowed.end(), quantity.resource) == allowed.end()) ||
-				quantity.amount > found->second.maxPerRequest)
+				total > found->second.maxPerRequest)
 			{
 				return {EEconomyError::NotAllowed};
 			}
 		}
+		result = MoveLocked(ETransactionType::Earn, EconomyAccounts::kMint, storage, amounts, requestKey);
 	}
-	return MoveSystem(ETransactionType::Earn, EconomyAccounts::kMint, storage, storage, amounts, requestKey);
+	Notify(result);
+	return result;
 }
 
 FEconomyResult FEconomy::Exchange(const FExchange& request)
@@ -124,14 +135,18 @@ int64_t FEconomy::SpendableLocked(const std::string& storage, const std::string&
 	return std::min(above(inStorage, std::min<int64_t>(floor, 0)), above(inAccount, floor));
 }
 
-FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
+namespace
+{
+uint64_t ExchangeHash(const FExchange& request)
 {
 	uint64_t hash = EconomyUtil::Hash(EconomyUtil::kHashStart, static_cast<uint64_t>(ETransactionType::Trade));
 	hash = EconomyUtil::Hash(EconomyUtil::Hash(hash, request.storage), request.counterparty);
 	hash = EconomyUtil::Hash(hash, static_cast<uint64_t>(request.partial));
+	hash = EconomyUtil::Hash(hash, static_cast<uint64_t>(request.needs.size()));
 	for (const FNeed& need : request.needs)
 	{
 		hash = EconomyUtil::Hash(hash, static_cast<uint64_t>(need.choice));
+		hash = EconomyUtil::Hash(hash, static_cast<uint64_t>(need.options.size()));
 		for (const std::vector<FCost>& option : need.options)
 		{
 			hash = EconomyUtil::Hash(hash, static_cast<uint64_t>(option.size()));
@@ -148,6 +163,13 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 	{
 		hash = EconomyUtil::Hash(EconomyUtil::Hash(hash, reward.resource), static_cast<uint64_t>(reward.amount));
 	}
+	return hash;
+}
+}
+
+FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
+{
+	const uint64_t hash = ExchangeHash(request);
 	if (const auto replay = ReplayLocked(request.requestKey, hash))
 	{
 		return *replay;
@@ -196,6 +218,14 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 																			: EEconomyError::None;
 	};
 
+	std::vector<FQuantity> keeps; // checked again once every cost is known
+	const auto holding = [&](const std::string& resource) // what the storage will hold after the plan so far
+	{
+		const auto planned = pending.find({request.storage, resource});
+		return EconomyUtil::AddSaturated(StorageBalanceLocked(request.storage, resource),
+			planned == pending.end() ? 0 : planned->second);
+	};
+
 	for (const FNeed& need : request.needs)
 	{
 		if (need.options.empty() || need.choice >= static_cast<int32_t>(need.options.size()))
@@ -224,20 +254,30 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 			std::vector<FQuantity> short_by;
 			for (const FCost& cost : option)
 			{
-				const int64_t amount = CostLocked(request.storage, cost);
-				int64_t& total = wanted[cost.resource];
-				const int64_t spendable = SpendableLocked(request.storage, account, cost.resource, pending);
-				const int64_t needed = cost.keep ? amount : EconomyUtil::AddSaturated(total, amount);
-				const int64_t held = cost.keep
-					? std::max<int64_t>(StorageBalanceLocked(request.storage, cost.resource), 0)
-					: spendable;
-				if (needed > held)
+				if (cost.keep)
 				{
-					short_by.push_back({cost.resource, needed - held});
+					continue;
 				}
+				int64_t& total = wanted[cost.resource];
+				total = EconomyUtil::AddSaturated(total, CostLocked(request.storage, cost));
+				const int64_t spendable = SpendableLocked(request.storage, account, cost.resource, pending);
+				if (total > spendable)
+				{
+					short_by.push_back({cost.resource, total - spendable});
+				}
+			}
+			for (const FCost& cost : option) // what must still be there after paying
+			{
 				if (!cost.keep)
 				{
-					total = needed;
+					continue;
+				}
+				const int64_t amount = CostLocked(request.storage, cost);
+				const int64_t rest =
+					std::max<int64_t>(EconomyUtil::AddSaturated(holding(cost.resource), -wanted[cost.resource]), 0);
+				if (amount > rest)
+				{
+					short_by.push_back({cost.resource, amount - rest});
 				}
 			}
 			return short_by;
@@ -267,6 +307,7 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 		{
 			if (cost.keep)
 			{
+				keeps.push_back({cost.resource, CostLocked(request.storage, cost)});
 				continue;
 			}
 			const int64_t amount = CostLocked(request.storage, cost);
@@ -276,6 +317,18 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 				left.push_back({cost.resource, amount - paid});
 			}
 			move(request.storage, costsTo, cost.resource, paid);
+		}
+	}
+
+	// A requirement to hold something is a condition: it is never met in part.
+	for (const FQuantity& keep : keeps)
+	{
+		const int64_t held = std::max<int64_t>(holding(keep.resource), 0);
+		if (keep.amount > held)
+		{
+			FEconomyResult refused{EEconomyError::BelowMinimum};
+			refused.left = {{keep.resource, keep.amount - held}};
+			return refused;
 		}
 	}
 
@@ -340,7 +393,14 @@ std::vector<FTransaction> FEconomy::GetHistory(const FHistoryFilter& filter) con
 	};
 	if (filter.account.empty())
 	{
-		std::copy_if(mState.ledger.begin(), mState.ledger.end(), std::back_inserter(out), matches);
+		for (size_t i = static_cast<size_t>(std::max<int64_t>(filter.afterId, 0));
+			i < mState.ledger.size() && out.size() < filter.limit; ++i) // ids are positions
+		{
+			if (matches(mState.ledger[i]))
+			{
+				out.push_back(mState.ledger[i]);
+			}
+		}
 		return out;
 	}
 	const auto own = mHistory.find(filter.account);
@@ -348,7 +408,7 @@ std::vector<FTransaction> FEconomy::GetHistory(const FHistoryFilter& filter) con
 	{
 		for (const size_t index : own->second)
 		{
-			if (matches(mState.ledger[index]))
+			if (out.size() < filter.limit && mState.ledger[index].id > filter.afterId && matches(mState.ledger[index]))
 			{
 				out.push_back(mState.ledger[index]);
 			}

@@ -159,8 +159,8 @@ struct FCost
 {
 	std::string resource;
 	int64_t amount = 0;
-	int32_t percentBp = 0; // basis points of the balance, rounded up (100% = 10000)
-	bool keep = false; // must be held, but is not taken
+	int32_t percentBp = 0; // basis points of the balance before the exchange, rounded up (100% = 10000)
+	bool keep = false; // must still be held after paying; not taken, and never met in part
 };
 
 /** One requirement: any one of the options satisfies it, and an option needs all its lines. */
@@ -187,6 +187,8 @@ struct FHistoryFilter
 	std::optional<ETransactionType> type;
 	int64_t fromTick = std::numeric_limits<int64_t>::min(); // both ends included
 	int64_t toTick = std::numeric_limits<int64_t>::max();
+	int64_t afterId = 0; // for paging: only records after this one
+	size_t limit = static_cast<size_t>(-1);
 };
 
 /** The whole state of an economy. */
