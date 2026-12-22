@@ -22,6 +22,7 @@ Claude answered each question with its recommended answer while the user was awa
 | Q13 | May discounts take a price below what the merchant pays back? | yes, down to the price line's `min` | a 100% discount is a valid setting; set `min` to stop resale of free goods |
 | Q14 | Does the DLL report every changed record? | no: a client reads new ledger records after the last id it wrote, and rewrites the small tables | one simple path, no second change feed to keep in step |
 | Q15 | How does a loan accrue? | at each period: a penalty if the previous installment is short, then interest; repayment pays penalty, interest, principal | matches the plan's order |
+| Q16 | How is the economy stored in the save? | the DLL turns its state into rows (`kind`, `key`, `data` text; `Economy/Rows.h`); the game keeps them in one table `econ_record(book_id, kind, key, data)`, new ledger rows appended, the other rows rewritten | instead of the plan's eleven tables: one serializer, tested in the DLL, and the game needs no code per record type |
 
 ## Changes to existing tests (approved)
 
