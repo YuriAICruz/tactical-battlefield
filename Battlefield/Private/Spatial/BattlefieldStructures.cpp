@@ -84,33 +84,52 @@ std::vector<FSpot> FBattlefield::FindFlatAreas(int32 layer, int32 width, int32 h
 		return origins;
 	}
 	const FHeightMap& heights = mState->layers[layer].heights;
-	const auto fits = [&](int32 x0, int32 y0)
+	// Each cell is looked at once; its range is then combined along rows and after that down columns. A cell that
+	// cannot be used gets an endless range, which no tolerance accepts.
+	struct FRange
 	{
 		float low = 1.0e30f;
 		float high = -1.0e30f;
-		for (int32 y = y0; y < y0 + height; ++y)
+		bool open = true;
+
+		void Add(const FRange& other)
 		{
-			for (int32 x = x0; x < x0 + width; ++x)
+			low = std::min(low, other.low);
+			high = std::max(high, other.high);
+			open = open && other.open;
+		}
+	};
+	const int32 columns = GetWidth() - width + 1;
+	std::vector<FRange> rows(static_cast<size_t>(columns) * GetHeight());
+	std::vector<FRange> line(GetWidth());
+	for (int32 y = 0; y < GetHeight(); ++y)
+	{
+		for (int32 x = 0; x < GetWidth(); ++x)
+		{
+			const FSpot cell{layer, x, y};
+			FRange& range = line[x] = {};
+			range.open = IsOpenGround(cell) && GetUnitAt(cell) == 0 && GetReservation(cell) == 0 &&
+				!Collides(cell, 0.0f, kFlatClearance) && heights.GetCellRange(x, y, range.low, range.high);
+		}
+		for (int32 x = 0; x < columns; ++x)
+		{
+			FRange& row = rows[static_cast<size_t>(y) * columns + x];
+			for (int32 i = 0; i < width; ++i)
 			{
-				const FSpot cell{layer, x, y};
-				float cellLow = 0.0f;
-				float cellHigh = 0.0f;
-				if (!IsOpenGround(cell) || GetUnitAt(cell) != 0 || GetReservation(cell) != 0 ||
-					Collides(cell, 0.0f, kFlatClearance) || !heights.GetCellRange(x, y, cellLow, cellHigh))
-				{
-					return false;
-				}
-				low = std::min(low, cellLow);
-				high = std::max(high, cellHigh);
+				row.Add(line[x + i]);
 			}
 		}
-		return high - low <= tolerance;
-	};
+	}
 	for (int32 y = 0; y + height <= GetHeight(); ++y)
 	{
-		for (int32 x = 0; x + width <= GetWidth(); ++x)
+		for (int32 x = 0; x < columns; ++x)
 		{
-			if (fits(x, y))
+			FRange area;
+			for (int32 i = 0; i < height; ++i)
+			{
+				area.Add(rows[static_cast<size_t>(y + i) * columns + x]);
+			}
+			if (area.open && area.high - area.low <= tolerance)
 			{
 				origins.push_back({layer, x, y});
 			}

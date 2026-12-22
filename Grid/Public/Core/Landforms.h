@@ -95,6 +95,8 @@ public:
 
 private:
 	float Combined(const std::vector<const FLandform*>& forms, int32 x, int32 y) const;
+	void Apply(float& total, float value) const; // one more landform by the combine rule
+	static void Bounds(const FLandform& form, int32& x0, int32& y0, int32& x1, int32& y1); // corners it can reach
 	std::vector<FStampCorner> Stamp(const std::vector<const FLandform*>& forms, int32 originX, int32 originY) const;
 
 	FHeightMap mBase;

@@ -148,6 +148,7 @@ bool FBattlefield::AddRestriction(const FRestrictedArea& area)
 		}
 	}
 	mState->restrictions.emplace(area.id, area);
+	mState->IndexRestrictions();
 	Publish(EBattlefieldChange::Restriction, static_cast<uint32>(area.id),
 	        {area.layer, area.cells[0].x, area.cells[0].y});
 	return true;
@@ -159,22 +160,20 @@ bool FBattlefield::RemoveRestriction(int32 id)
 	{
 		return false;
 	}
+	mState->IndexRestrictions();
 	Publish(EBattlefieldChange::Restriction, static_cast<uint32>(id), {});
 	return true;
 }
 
 bool FBattlefield::IsRestricted(const FSpot& spot, bool forDeployment) const
 {
-	for (const auto& entry : mState->restrictions)
+	if (mState->restrictions.empty() || !IsValid(spot))
 	{
-		const FRestrictedArea& area = entry.second;
-		const bool applies = area.blocksPosition || (forDeployment && area.blocksDeployment);
-		if (applies && area.layer == spot.layer && Holds(area.cells, spot.Coord()))
-		{
-			return true;
-		}
+		return false;
 	}
-	return false;
+	const FState::FLayer& layer = mState->layers[spot.layer];
+	const uint8 mask = forDeployment ? FState::kNoPosition | FState::kNoDeployment : FState::kNoPosition;
+	return (layer.closed[layer.Index(spot.x, spot.y)] & mask) != 0;
 }
 
 EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const

@@ -1,5 +1,6 @@
 #pragma once
 #include "Spatial/Battlefield.h"
+#include <algorithm>
 #include <set>
 #include <tuple>
 
@@ -15,20 +16,45 @@ struct FBattlefield::FState
 		float baseHeight = 0.0f;
 		std::vector<bool> surface; // floor per cell
 		std::map<size_t, std::vector<int32>> objectCells; // cell index -> object ids
+		std::vector<uint8> closed; // restricted cells: kNoPosition, kNoDeployment (see IndexRestrictions)
 
 		// The terrain id of a cell is its grid tag.
 		FLayer(uint16 width, uint16 height) :
 			grid(width, height),
 			occupant(static_cast<size_t>(width) * height, 0),
 			heights(width, height),
-			surface(static_cast<size_t>(width) * height, true)
+			surface(static_cast<size_t>(width) * height, true),
+			closed(static_cast<size_t>(width) * height, 0)
 		{
 		}
 
 		size_t Index(int32 x, int32 y) const { return static_cast<size_t>(y) * grid.GetWidth() + x; }
 	};
 
+	static constexpr uint8 kNoPosition = 1;
+	static constexpr uint8 kNoDeployment = 2;
+
 	std::vector<FLayer> layers;
+
+	// The restrictions as one byte per cell, so asking about a cell does not scan every area. Rebuilt on change.
+	void IndexRestrictions()
+	{
+		for (FLayer& layer : layers)
+		{
+			std::ranges::fill(layer.closed, uint8{0});
+		}
+		for (const auto& [id, area] : restrictions)
+		{
+			const uint8 bits = area.blocksPosition
+				                   ? kNoPosition | kNoDeployment
+				                   : (area.blocksDeployment ? kNoDeployment : 0);
+			for (const FGrid::FGridCoordinate& cell : area.cells)
+			{
+				FLayer& layer = layers[area.layer];
+				layer.closed[layer.Index(cell.x, cell.y)] |= bits;
+			}
+		}
+	}
 
 	// FGrid cannot be assigned, so a layer is replaced by building the new one in its place.
 	void ReplaceLayer(size_t index, const FLayer& layer)
