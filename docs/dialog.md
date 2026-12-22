@@ -84,6 +84,17 @@ shown, `Hide(session)` when the window closes. The view carries the definition's
 offset, alignment, size), `moreIndicator` and `choiceIndicator`. `SetWindow` changes it for one session (a new size
 wraps again); `SetPortraitVisible` hides the portrait only.
 
+## Lifecycle
+
+| Feature | How |
+| --- | --- |
+| One session per actor | `SetExclusive(true)` with `Create(dialog, actor)` |
+| Movement lock, paused systems | `IDialogLocks`; taken on start, released when the session ends, is removed or suspended |
+| NPCs and objects | `BindInteraction(target, dialog)`, then `Interact(target, actor)`; 0 if the target is unavailable |
+| Auto advance | `autoSeconds` on a node; a `scripted` dialogue advances every line, picks `defaultChoice`, ignores input |
+| Skip | `Skip`: to the next choice, waiting action or the end, running actions; not if `skippable` is false |
+| Interrupt and resume | `Suspend` / `Resume`, or `Cancel` |
+
 ## Validation
 
 | Issue | Level |
