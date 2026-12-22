@@ -207,7 +207,7 @@ EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 		{
 			return EDeployResult::Impassable;
 		}
-		if (GetUnitAt(cell) != 0 || Collides(cell, 0.0f, unit.height))
+		if (GetUnitAt(cell) != 0 || GetReservation(cell) != 0 || Collides(cell, 0.0f, unit.height))
 		{
 			return EDeployResult::Occupied;
 		}

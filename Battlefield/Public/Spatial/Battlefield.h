@@ -219,7 +219,33 @@ enum class EBattlefieldChange : uint8
 	Height,
 	Object, // an environment object was added, moved or removed; id is its id
 	Edge,
-	Layer // a layer, its floor or a link changed
+	Layer, // a layer, its floor or a link changed
+	Reservation // a unit's reserved cells changed; id is the unit
+};
+
+struct FMoveOrder
+{
+	uint32 unitId = 0;
+	FSpot destination;
+};
+
+enum class EMoveConflict : uint8
+{
+	UnknownUnit,
+	DuplicateUnit,
+	SharedDestination, // two orders end on the same cell
+	Crossing, // two units swap places, or cross on a diagonal
+	Occupied, // a unit that does not move is there
+	Reserved, // someone else holds the cell
+	Blocked // outside, no floor, impassable, restricted, object or wall
+};
+
+struct FMoveConflict
+{
+	EMoveConflict reason = EMoveConflict::Blocked;
+	uint32 unitId = 0;
+	uint32 otherId = 0; // 0 when no other unit is involved
+	FSpot spot;
 };
 
 struct FBattlefieldChange
@@ -403,6 +429,24 @@ public:
 	bool RemoveLink(const FSpot& from, const FSpot& to);
 	const std::vector<FLayerLink>& GetLinks() const;
 
+	// Reservations hold cells for a registered unit: nobody else can stand there and no blocking object can be put
+	// there. They last until released or the unit is removed. Reserve replaces the unit's previous cells, all or
+	// nothing. Any cells may be held: a large unit that wants room to arrive passes its whole footprint there.
+	bool Reserve(uint32 unitId, const std::vector<FSpot>& cells);
+	bool Release(uint32 unitId); // false when it held nothing
+	uint32 GetReservation(const FSpot& spot) const; // unit id, 0 when free
+	std::vector<FSpot> GetReservedCells(uint32 unitId) const;
+
+	// Simultaneous moves. Units may follow each other into the cells they leave, but two one-step moves may not swap
+	// or cross. Longer jumps are placements, like MoveUnit: only the destination is checked.
+	std::vector<FMoveConflict> CheckMoves(const std::vector<FMoveOrder>& orders) const;
+	// All orders or none. On success the movers' reservations are released.
+	bool ApplyMoves(const std::vector<FMoveOrder>& orders, std::vector<FMoveConflict>* conflicts = nullptr);
+
+	// Runs `edits`; when it returns false or throws, every change it made is undone. Notices are delivered after the
+	// outermost transaction succeeds and dropped when it fails. MarkInitialState is ignored inside.
+	bool Transact(const std::function<bool(FBattlefield&)>& edits);
+
 	// Change notices. Listeners run after the change; they must not change the battlefield.
 	using FListener = std::function<void(const FBattlefieldChange&)>;
 	int32 Subscribe(FListener listener);
@@ -438,11 +482,16 @@ private:
 	void Search(const FUnitRecord& unit, const FMoveRules& rules, float maxCost, const FSpot* goal,
 	            std::map<uint64, FSearchNode>& nodes) const;
 
+	// Takes the movers off the map and puts them on their destinations; reports what does not fit.
+	std::vector<FMoveConflict> PlaceMoves(const std::vector<FMoveOrder>& orders);
 	void Publish(EBattlefieldChange type, uint32 id, const FSpot& spot) const;
+	void Notify(const FBattlefieldChange& change) const;
 	void ApplyTerrain(const FSpot& spot, const FTerrainType& type);
 
 	std::unique_ptr<FState> mState;
 	std::unique_ptr<FState> mInitial;
 	std::map<int32, FListener> mListeners;
 	int32 mNextListener = 1;
+	int32 mTransactionDepth = 0;
+	mutable std::vector<FBattlefieldChange> mPending; // notices held by an open transaction
 };
