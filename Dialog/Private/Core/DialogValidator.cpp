@@ -20,11 +20,12 @@ bool IsBlank(const std::string& text)
 // A node waits for the player when it shows text that does not advance by itself, or offers choices.
 bool NeedsInput(const FDialogDefinition& definition, const FDialogNode& node)
 {
-	if (node.actionOnly || definition.scripted)
+	if (definition.scripted)
 	{
 		return false;
 	}
-	return !node.choices.empty() || node.autoSeconds < 0.0f;
+	// Choices always wait for the player, even on a node without text.
+	return !node.choices.empty() || (!node.actionOnly && node.autoSeconds < 0.0f);
 }
 
 FGraph BuildGraph(const FDialogDefinition& definition, const std::map<FName, int32>& ids)
@@ -73,27 +74,90 @@ FGraph BuildGraph(const FDialogDefinition& definition, const std::map<FName, int
 	return graph;
 }
 
-// True when a loop can be walked using only nodes that never wait for the player.
-bool HasAutoLoop(const FDialogDefinition& definition, const FGraph& graph, int32 node, std::vector<uint8>& colour)
+// The nodes with a path to the end: a walk backwards from the end. No recursion, linear in the size of the graph.
+std::vector<bool> NodesThatCanEnd(const FGraph& graph)
 {
-	if (NeedsInput(definition, definition.nodes[static_cast<size_t>(node)]))
+	const size_t count = graph.edges.size();
+	std::vector<std::vector<int32>> sources(count);
+	std::vector<bool> ends(count, false);
+	std::vector<int32> open;
+	for (size_t i = 0; i < count; ++i)
 	{
-		return false;
-	}
-	if (colour[static_cast<size_t>(node)] != 0)
-	{
-		return colour[static_cast<size_t>(node)] == 1;
-	}
-	colour[static_cast<size_t>(node)] = 1;
-	for (int32 next : graph.edges[static_cast<size_t>(node)])
-	{
-		if (next != kEnd && HasAutoLoop(definition, graph, next, colour))
+		for (int32 next : graph.edges[i])
 		{
-			return true;
+			if (next != kEnd)
+			{
+				sources[static_cast<size_t>(next)].push_back(static_cast<int32>(i));
+			}
+			else if (!ends[i])
+			{
+				ends[i] = true;
+				open.push_back(static_cast<int32>(i));
+			}
 		}
 	}
-	colour[static_cast<size_t>(node)] = 2;
-	return false;
+	while (!open.empty())
+	{
+		const int32 node = open.back();
+		open.pop_back();
+		for (int32 source : sources[static_cast<size_t>(node)])
+		{
+			if (!ends[static_cast<size_t>(source)])
+			{
+				ends[static_cast<size_t>(source)] = true;
+				open.push_back(source);
+			}
+		}
+	}
+	return ends;
+}
+
+// A node on a loop that can be walked without ever waiting for the player, or -1. Kahn's algorithm on the nodes that
+// need no input: whatever cannot be peeled off is on (or behind) such a loop.
+int32 FindAutoLoop(const FDialogDefinition& definition, const FGraph& graph)
+{
+	const size_t count = graph.edges.size();
+	std::vector<bool> automatic(count);
+	std::vector<int32> incoming(count, 0);
+	for (size_t i = 0; i < count; ++i)
+	{
+		automatic[i] = !NeedsInput(definition, definition.nodes[i]);
+	}
+	for (size_t i = 0; i < count; ++i)
+	{
+		for (int32 next : graph.edges[i])
+		{
+			if (automatic[i] && next != kEnd && automatic[static_cast<size_t>(next)])
+			{
+				++incoming[static_cast<size_t>(next)];
+			}
+		}
+	}
+
+	std::vector<int32> open;
+	for (size_t i = 0; i < count; ++i)
+	{
+		if (automatic[i] && incoming[i] == 0)
+		{
+			open.push_back(static_cast<int32>(i));
+		}
+	}
+	while (!open.empty())
+	{
+		const size_t node = static_cast<size_t>(open.back());
+		open.pop_back();
+		automatic[node] = false; // peeled off
+		for (int32 next : graph.edges[node])
+		{
+			if (next != kEnd && automatic[static_cast<size_t>(next)] && --incoming[static_cast<size_t>(next)] == 0)
+			{
+				open.push_back(next);
+			}
+		}
+	}
+
+	const auto left = std::find(automatic.begin(), automatic.end(), true);
+	return left == automatic.end() ? -1 : static_cast<int32>(left - automatic.begin());
 }
 }
 
@@ -179,23 +243,7 @@ FDialogReport ValidateDialog(const FDialogDefinition& definition, const std::vec
 	const FGraph graph = BuildGraph(definition, ids);
 	const size_t count = definition.nodes.size();
 
-	// Nodes with a path to the end: grow the set backwards until it stops changing.
-	std::vector<bool> ends(count, false);
-	for (bool changed = true; changed;)
-	{
-		changed = false;
-		for (size_t i = 0; i < count; ++i)
-		{
-			for (int32 next : graph.edges[i])
-			{
-				if (!ends[i] && (next == kEnd || ends[static_cast<size_t>(next)]))
-				{
-					ends[i] = true;
-					changed = true;
-				}
-			}
-		}
-	}
+	const std::vector<bool> ends = NodesThatCanEnd(graph);
 
 	std::vector<bool> reached(count, false);
 	std::vector<int32> open{0};
@@ -214,8 +262,12 @@ FDialogReport ValidateDialog(const FDialogDefinition& definition, const std::vec
 		}
 	}
 
-	std::vector<uint8> colour(count, 0);
-	bool autoLoop = false;
+	const int32 loop = FindAutoLoop(definition, graph);
+	if (loop >= 0)
+	{
+		const FName& id = definition.nodes[static_cast<size_t>(loop)].id;
+		error(EDialogIssue::AutoLoop, id, "a loop through or after '" + id + "' needs no input");
+	}
 	for (size_t i = 0; i < count; ++i)
 	{
 		const FName& id = definition.nodes[i].id;
@@ -226,11 +278,6 @@ FDialogReport ValidateDialog(const FDialogDefinition& definition, const std::vec
 		else if (!ends[i])
 		{
 			error(EDialogIssue::NoWayOut, id, "node '" + id + "' has no path to the end");
-		}
-		if (!autoLoop && HasAutoLoop(definition, graph, static_cast<int32>(i), colour))
-		{
-			autoLoop = true;
-			error(EDialogIssue::AutoLoop, id, "a loop through '" + id + "' needs no input");
 		}
 	}
 	return report;

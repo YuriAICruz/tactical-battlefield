@@ -34,7 +34,8 @@ public:
 	bool Remove(FDialogSessionId session);
 
 	EDialogState GetState(FDialogSessionId session) const;
-	const FDialogNode* GetNode(FDialogSessionId session) const; // null unless Showing or Choosing
+	// Null unless Showing or Choosing. The pointer is valid until the session is removed.
+	const FDialogNode* GetNode(FDialogSessionId session) const;
 
 private:
 	struct FImpl;
