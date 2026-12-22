@@ -10,7 +10,7 @@
 #include "Economy/Util.h"
 
 FEconomyResult FEconomy::Transfer(const std::string& from, const std::string& to,
-	const std::vector<FQuantity>& amounts, const std::string& requestKey)
+	const std::vector<FQuantity>& amounts, const std::string& requestKey, const FContext& context)
 {
 	FEconomyResult result;
 	{
@@ -27,6 +27,10 @@ FEconomyResult FEconomy::Transfer(const std::string& from, const std::string& to
 		{
 			const auto resource = mState.resources.find(quantity.resource);
 			if (resource != mState.resources.end() && !resource->second.transferable)
+			{
+				return {EEconomyError::NotAllowed};
+			}
+			if (!IsAllowedLocked(quantity.resource, context))
 			{
 				return {EEconomyError::NotAllowed};
 			}
@@ -214,8 +218,10 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 		{
 			return EEconomyError::UnknownResource;
 		}
-		return !request.counterparty.empty() && !found->second.transferable ? EEconomyError::NotAllowed
-																			: EEconomyError::None;
+		return (!request.counterparty.empty() && !found->second.transferable) ||
+				!IsAllowedLocked(resource, request.context)
+			? EEconomyError::NotAllowed
+			: EEconomyError::None;
 	};
 
 	std::vector<FQuantity> keeps; // checked again once every cost is known
@@ -373,17 +379,6 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 		result.left = std::move(left);
 	}
 	return result;
-}
-
-EEconomyError FEconomy::AdvanceTo(int64_t tick)
-{
-	std::lock_guard<std::mutex> lock(mMutex);
-	if (tick < mState.tick)
-	{
-		return EEconomyError::InvalidArgument; // time does not go back
-	}
-	mState.tick = tick;
-	return EEconomyError::None;
 }
 
 std::vector<FTransaction> FEconomy::GetHistory(const FHistoryFilter& filter) const

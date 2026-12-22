@@ -112,6 +112,51 @@ enum class ETransactionType : uint8_t
 	Purchase, // goods from a merchant
 	Sale,     // goods to a merchant
 	Refund,   // part or all of a purchase undone
+	Scheduled, // a recurring or delayed movement: income, expense, wage, regeneration
+};
+
+/** What happens to periods that AdvanceTo jumps over. */
+enum class EMissedPolicy : uint8_t
+{
+	RunAll,  // every one, up to maxCatchUp of the latest
+	RunOnce, // only the latest
+	Skip,    // only one due exactly at the new tick
+};
+
+/** What happens when a payment cannot be made in full. */
+enum class EUnpaidPolicy : uint8_t
+{
+	Skip,    // nothing is paid
+	Partial, // what there is is paid, the rest forgotten
+	Debt,    // what there is is paid, the rest is owed and added to the next time
+};
+
+/** A movement that happens by itself as ticks pass. */
+struct FSchedule
+{
+	std::string id;
+	std::string from; // storage; empty = new resources (income, regeneration)
+	std::string to; // storage; empty = consumed (an expense)
+	std::string resource;
+	int64_t amount = 0;
+	int64_t next = 0; // the tick of the next run
+	int64_t every = 0; // 0 = once
+	int64_t upTo = std::numeric_limits<int64_t>::max(); // stop filling the destination here
+	EMissedPolicy missed = EMissedPolicy::RunAll;
+	EUnpaidPolicy unpaid = EUnpaidPolicy::Skip;
+	int32_t maxCatchUp = 100; // 1..1000
+	bool payPaused = false; // on resume, treat the paused periods as missed instead of dropping them
+	bool paused = false;
+	int64_t owed = 0;
+	uint64_t order = 0; // creation order, set by the economy
+};
+
+/** Where a resource may be used; an empty list allows any. */
+struct FRestriction
+{
+	std::vector<std::string> regions;
+	std::vector<std::string> factions;
+	std::vector<std::string> establishments;
 };
 
 /** An amount of one resource. */
@@ -300,6 +345,7 @@ struct FExchange
 	std::vector<FQuantity> rewards;
 	bool partial = false; // apply each line as far as it can be instead of refusing
 	std::string requestKey;
+	FContext context; // for restricted resources
 };
 
 struct FHistoryFilter
@@ -327,6 +373,10 @@ struct FEconomyState
 	std::map<std::string, FDiscount> discounts;
 	std::map<ETransactionType, FTax> taxes; // Purchase and Sale
 	uint64_t marketSeed = 0;
+	std::map<std::string, FSchedule> schedules;
+	uint64_t nextScheduleOrder = 0;
+	std::map<std::string, FRestriction> restrictions; // by resource
+	std::map<std::pair<std::string, std::string>, int64_t> unavailable; // (resource, region): until this tick
 	std::map<std::pair<std::string, std::string>, int64_t> balances; // (storage, resource); zero is not stored
 	std::vector<FTransaction> ledger;
 };
