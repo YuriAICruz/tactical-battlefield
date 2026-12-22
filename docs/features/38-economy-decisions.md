@@ -17,6 +17,13 @@ Claude answered each question with its recommended answer while the user was awa
 | Q8 | Where do min and max balances apply? | to the account total; one storage cannot be negative unless the resource may be | several storages must not evade a maximum |
 | Q9 | What does a partial transaction do? | each line is applied as far as it can be, independently | the caller asks for it explicitly |
 | Q10 | Does spending draw from all storages? | no, from the one named (an account id is its default storage) | predictable; `Move` gathers resources |
+| Q11 | Can a "must hold" requirement be met in part? | no, it refuses even a partial exchange, and must still be held after paying | it is a condition, not a cost |
+
+## Changes to existing tests (approved)
+
+| File, test | Before → after | Why |
+|---|---|---|
+| `EconomyTransactionTests.cpp`, `RecordIdsAreUniqueTest` (E2) | `loaded.GetHistory()[2]` → `loaded.GetHistory()[1]` | wrong row: record 3 is the transfer of 4, the grant of 100 is record 2. Approved and applied on 2026-12-22 |
 
 ## Progress
 
@@ -28,7 +35,7 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 |---|---|
 | E1 | merged, 369 tests pass |
 | E1b | merged, 375 tests pass |
-| E2 | next: `AdvanceTo`, sources + Earn/Spend/Transfer (check `transferable`), history filters, multi-resource trade (alternatives, percent costs, partial), concurrency test. Then E3, E4, E5, E5b, E6, E7, E8-E10 as in the plan |
+| E2 | merged, 395 tests pass |
 
 ## Review findings
 
@@ -38,3 +45,4 @@ Findings the Haiku reviewers raised, checked in the code.
 |---|---|---|
 | E1 | import with bad ids; `Notify` out of bounds; `UpdateResource` re-enabled a resource; request keys untested; checked net values applied; warning pragma scoped; `ECONOMY_STATIC` removed; small cleanups | full import validation (E7); ledger archiving (out of scope); `Export` copies the ledger (change notices come in E7); fields unused until later phases |
 | E1b | `GetBalances` and `GetStorages` visit only the account's own data; shared-room test added | "move into itself loses goods": already refused (test added); migrating E1 saves: none exist |
+| E2 | "keep" met by already spent goods; source cap doubled by two lines; hash counts; history paging; `Earn` under one lock; includes; hashing moved out of `ExchangeLocked` | exchange ignores the overflow policy (`partial` governs it); an empty exchange succeeds without a record; `Greater` is used by E3; more splitting of `ExchangeLocked`; caching account totals |

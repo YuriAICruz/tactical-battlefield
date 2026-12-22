@@ -299,12 +299,15 @@ void FEconomy::RebuildIndexesLocked()
 {
 	mRequests.clear();
 	mAccountStorages.clear();
-	for (const FTransaction& transaction : mState.ledger)
+	mHistory.clear();
+	for (size_t i = 0; i < mState.ledger.size(); ++i)
 	{
+		const FTransaction& transaction = mState.ledger[i];
 		if (!transaction.requestKey.empty())
 		{
 			mRequests[transaction.requestKey] = transaction.id;
 		}
+		IndexHistoryLocked(i);
 	}
 	for (const auto& [id, storage] : mState.storages)
 	{

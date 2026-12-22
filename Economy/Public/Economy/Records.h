@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,6 +31,15 @@ enum class EEconomyError : uint8_t
 	DuplicateRequest, // the request key was used for another request
 	CorruptData,      // imported records that contradict each other
 	OverCapacity,     // it does not fit in the storage
+	NotAllowed,       // a rule forbids it: not transferable, not from this source...
+};
+
+/** A configured way to earn resources. */
+struct FSource
+{
+	std::string id;
+	std::vector<std::string> resources; // empty = any
+	int64_t maxPerRequest = std::numeric_limits<int64_t>::max();
 };
 
 /** What a storage does with more than it can hold. */
@@ -65,6 +75,9 @@ enum class ETransactionType : uint8_t
 	Grant,   // a resource enters the economy
 	Consume, // a resource leaves the economy
 	Move,    // between two storages of one account
+	Transfer, // between two accounts
+	Earn,    // from a configured source
+	Trade,   // costs and rewards of several resources at once
 };
 
 /** What a resource is. Coins, wood and reputation differ only in these values. */
@@ -141,6 +154,43 @@ struct FTransaction
 	std::vector<FPosting> postings;
 };
 
+/** One line of a cost: a quantity, or a share of what the storage holds. Set exactly one of the two. */
+struct FCost
+{
+	std::string resource;
+	int64_t amount = 0;
+	int32_t percentBp = 0; // basis points of the balance before the exchange, rounded up (100% = 10000)
+	bool keep = false; // must still be held after paying; not taken, and never met in part
+};
+
+/** One requirement: any one of the options satisfies it, and an option needs all its lines. */
+struct FNeed
+{
+	std::vector<std::vector<FCost>> options;
+	int32_t choice = -1; // the option to use; -1 = the first that can be paid
+};
+
+/** Costs and rewards applied together. */
+struct FExchange
+{
+	std::string storage; // who pays and receives
+	std::string counterparty; // empty: costs are consumed and rewards are new
+	std::vector<FNeed> needs; // all of them
+	std::vector<FQuantity> rewards;
+	bool partial = false; // apply each line as far as it can be instead of refusing
+	std::string requestKey;
+};
+
+struct FHistoryFilter
+{
+	std::string account; // empty = every account
+	std::optional<ETransactionType> type;
+	int64_t fromTick = std::numeric_limits<int64_t>::min(); // both ends included
+	int64_t toTick = std::numeric_limits<int64_t>::max();
+	int64_t afterId = 0; // for paging: only records after this one
+	size_t limit = static_cast<size_t>(-1);
+};
+
 /** The whole state of an economy. */
 struct FEconomyState
 {
@@ -148,6 +198,7 @@ struct FEconomyState
 	std::map<std::string, FResourceDef> resources;
 	std::map<std::string, FAccount> accounts;
 	std::map<std::string, FStorage> storages;
+	std::map<std::string, FSource> sources;
 	std::map<std::pair<std::string, std::string>, int64_t> balances; // (storage, resource); zero is not stored
 	std::vector<FTransaction> ledger;
 };

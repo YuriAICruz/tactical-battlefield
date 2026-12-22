@@ -90,8 +90,26 @@ public:
 	FEconomyResult Move(const std::string& from, const std::string& to, const std::vector<FQuantity>& amounts,
 		const std::string& requestKey = {});
 
+	/** Between two accounts; the resources must be transferable. */
+	FEconomyResult Transfer(const std::string& from, const std::string& to, const std::vector<FQuantity>& amounts,
+		const std::string& requestKey = {});
+
+	EEconomyError RegisterSource(const FSource& source);
+	/** Like Grant, limited to what the configured source allows. */
+	FEconomyResult Earn(const std::string& storage, const std::string& source, const std::vector<FQuantity>& amounts,
+		const std::string& requestKey = {});
+
+	/** Several costs and rewards as one record: all of them, or (when partial) as much of each as possible. A refusal
+	 * for lack of resources lists what is missing in `left`. */
+	FEconomyResult Exchange(const FExchange& request);
+
+	// History: copies, oldest first.
+	std::vector<FTransaction> GetHistory(const FHistoryFilter& filter = {}) const;
+
 	// Time
 	int64_t GetTick() const;
+	/** The simulation time new records are stamped with. It never goes back. */
+	EEconomyError AdvanceTo(int64_t tick);
 
 	/** The singular name for an amount of exactly one whole unit, else the plural. */
 	static std::string NameFor(const FResourceDef& definition, int64_t amount);
@@ -110,6 +128,12 @@ private:
 	using FChanges = std::map<std::pair<std::string, std::string>, int64_t>; // (storage or account, resource)
 
 	void CreateSystemAccounts();
+	void IndexHistoryLocked(size_t index);
+	FEconomyResult ExchangeLocked(const FExchange& request);
+	int64_t CostLocked(const std::string& storage, const FCost& cost) const;
+	/** How much can still be taken from the storage without breaking a minimum. */
+	int64_t SpendableLocked(const std::string& storage, const std::string& account, const std::string& resource,
+		const FChanges& pending) const;
 	void RebuildIndexesLocked();
 	bool IsUsedLocked(const std::string& resource) const;
 	int64_t StorageBalanceLocked(const std::string& storage, const std::string& resource) const;
@@ -132,6 +156,7 @@ private:
 	mutable std::mutex mMutex;
 	FEconomyState mState;
 	std::map<std::string, int64_t> mRequests; // request key -> transaction id
+	std::map<std::string, std::vector<size_t>> mHistory; // account -> ledger positions
 	std::map<std::string, std::vector<std::string>> mAccountStorages; // storages beyond the default one
 };
 

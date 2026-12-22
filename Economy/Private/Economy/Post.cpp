@@ -113,6 +113,7 @@ FEconomyResult FEconomy::PostLocked(FTransaction transaction)
 		mRequests[transaction.requestKey] = transaction.id;
 	}
 	mState.ledger.push_back(std::move(transaction));
+	IndexHistoryLocked(mState.ledger.size() - 1);
 	return {EEconomyError::None, mState.ledger.back().id, false};
 }
 
