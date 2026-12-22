@@ -36,11 +36,11 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q19 | 3 | Fix three new assertions that did not compile? | Fixed before the test ever ran, with the same expected values and tolerance. |
 | Q20 | 3 | Reviewer: a large unit is checked for height changes on cells it already covers. | Kept: every part of the body really moves from one cell to the next, so the limits apply to it. |
 | Q21 | 3 | Reviewer: use flat arrays and fewer copies in the path search. | Lookups fixed now; the rest waits for the phase 13 benchmarks. |
-| Q22 | 4 | **Needs your yes.** `Hellmarch.Spatial.Objects.B50_LargeUnitsNeedRoom` fails because its map is wrong (3 rows cannot let a 2-row unit pass a rock in row 1). | Left unchanged and failing. Proposed: in `SpatialObjectTests.cpp`, `Field(6, 3)` becomes `Field(6, 4)` and the second rock moves from `(3, 2)` to `(3, 3)`. `B50_LargeUnitsGoAroundWhereTheyFit` already covers the behaviour. |
+| Q22 | 4 | **Needs your yes.** `Hellmarch.Spatial.Objects.B50_LargeUnitsNeedRoom` fails because its map is wrong (3 rows cannot let a 2-row unit pass a rock in row 1). | **Fixed** with your yes: `Field(6, 4)` and the second rock at `(3, 3)`. |
 | Q23 | 4 | Two units in one cell at different heights? | One unit per cell per layer; objects may sit above or below. Stacked units use layers (phase 6). |
 | Q24 | 5 | Which sides of the target count against an attacker off axis? | The main side; both only on an exact diagonal. |
 | Q25 | 5 | Does the target's own cell give cover? | Yes, from every side. |
-| Q26 | 5 | Reviewer: one `G25` assert is too weak. | Test left unchanged (needs your yes); `G25_NeighbourGroundIsCover` checks the rule exactly. |
+| Q26 | 5 | Reviewer: one `G25` assert is too weak. | **Fixed:** it now expects full cover. |
 | Q27 | 6 | Build layers as `FLayeredGrid` in Grid.dll (D2)? | Layers live inside `FBattlefield`, one `FGrid` each; `FGrid` is unchanged. |
 | Q28 | 6 | Sight between layers (balconies)? | None for now; no requirement asks for it. |
 | Q29 | 7 | Should reservations expire? | No. Until released or the unit is removed; `ApplyMoves` releases the movers'. |
@@ -48,14 +48,14 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q31 | 7 | Reviewer: every transaction copies the state, under the write lock too. | Kept; an undo log is a later optimisation if it measures slow. |
 | Q32 | 8 | Should edits keep the outside of the selection unchanged by default? | No: `Shared` by default, `Locked` on request. |
 | Q33 | 8 | Where do edit sessions live? | Grid.dll on `FHeightMap`; `FBattlefield` only commits and undoes. |
-| Q34 | 8 | Reviewer: a `C40` assert reads awkwardly. | Test left unchanged (needs your yes); it does check the value. |
+| Q34 | 8 | Reviewer: a `C40` assert reads awkwardly. | **Fixed:** two plain asserts. |
 | Q35 | 9 | Bake landforms into the ground, or keep them as objects? | Kept in `FLandscape` over an unchanged base, so removal is exact. |
 | Q36 | 9 | Default overlap rule? | `Add`. |
-| Q37 | 9 | Reviewer: `C55_C56_C57_ModifyMoveRotate` updates from an old copy, so it moves the hill back. | Test left unchanged (needs your yes); `C55_EditTheCurrentRecord` checks it properly. |
+| Q37 | 9 | Reviewer: `C55_C56_C57_ModifyMoveRotate` updates from an old copy, so it moves the hill back. | **Fixed:** it updates the current record. |
 | Q38 | 9 | Reviewer: composing scans the whole map for every landform. | Kept; bounding boxes are a later optimisation if it measures slow. |
 | Q39 | 10 | Terrain edit under an object that cannot take it: move it, delete it or refuse? | Refuse; the caller removes the object first. |
 | Q40 | 10 | Slope angles need a cell width. | A cell is 1 unit wide, as in the height map default. |
-| Q41 | 10 | **Needs your yes.** `Structures.C69_C89_SlopeLimitsBlockEdits` raises a whole cell, which leaves its slope unchanged, then reads an empty list: the debug build hangs. Change `session.Raise({{2, 1}}, 4)` to `{{3, 1}}`? | Test left unchanged; run the others individually. `C89_SteepeningEditIsRefused` covers the rule. |
+| Q41 | 10 | **Needs your yes.** `Structures.C69_C89_SlopeLimitsBlockEdits` raises a whole cell, which leaves its slope unchanged, then reads an empty list: the debug build hangs. Change `session.Raise({{2, 1}}, 4)` to `{{3, 1}}`? | **Fixed** with your yes: it raises `(3, 1)`. |
 | Q42 | 10 | Reviewer: flat-area search re-checks cells for every origin. | Kept; prefix sums are a later optimisation if it measures slow. |
 | Q43 | 11 | Should removing a foundation restore the old ground? | No, the ground stays. |
 | Q44 | 11 | Demolishing buildings and removing layers? | Not asked for; not built. |
@@ -63,10 +63,10 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q46 | 12 | Save format: extend `FBattleStateCodec` or a new one? | A new one; the battle save format and its hashes are unchanged. |
 | Q47 | 12 | Save the `Reset()` state too? | No: a loaded battlefield resets to what was loaded. |
 | Q48 | 12 | Should loading re-run every setter rule? | Only those a saved state can never break. Terrain edits may flatten a ramp or steepen ground under an object, and a wall may be set through a unit, so those are not refused. |
-| Q49 | 12 | **Needs your yes.** Reviewer: the last assert of `Codec.B59_HostileValuesAreRefused` (`accepted >= 0`) is always true. Replace it with a minimum number of refusals? | Left unchanged; new tests check specific refusals. |
+| Q49 | 12 | **Needs your yes.** Reviewer: the last assert of `Codec.B59_HostileValuesAreRefused` (`accepted >= 0`) is always true. Replace it with a minimum number of refusals? | **Fixed:** it expects at least one refusal. |
 | Q50 | 13 | Optimise the slow cases now (long paths 62 ms, flat-area search 138 ms, landform compose 67 ms)? | No: measured and recorded. Likely fixes: flat arrays in path search, prefix sums, composing only each landform's box. |
 | Q51 | 13 | What does "concurrent modifications" mean for a single-threaded library? | Each thread changes its own copy; one `FBattlefield` must not be shared between threads while it changes. |
-| Q52 | 13 | **Needs your yes.** Reviewer, on the benchmark tests: skip them in normal runs; check that the setup calls (`AddObject`, `AddZone`, landform `Add`, `Undo`, threaded moves) succeeded; do not count the copy in the "build" timing. Change them? | Left unchanged: they are existing tests. Until then, the printed numbers rest on setup calls that are not all checked. |
+| Q52 | 13 | **Needs your yes.** Reviewer, on the benchmark tests: skip them in normal runs; check that the setup calls (`AddObject`, `AddZone`, landform `Add`, `Undo`, threaded moves) succeeded; do not count the copy in the "build" timing. Change them? | **Fixed** the setup checks and the build timing. They still run every time: skipping them would drop their asserts, and the whole suite takes under a minute. |
 
 ## Follow-ups outside this job
 
