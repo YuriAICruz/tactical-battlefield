@@ -93,3 +93,13 @@ cells; `SetSurface` changes the floor, `GetSurfacesAt(x, y)` lists every floor l
 or two) are stairs, ladders or holes used by `CanStep`, `FindPath` and `GetReachable`. A link ignores edges and height
 rules and costs its own price plus the ground weight where the unit arrives. Sight stays inside one layer and passes
 over holes in a floor.
+
+## Reservations, moves, transactions, threads (phase 7)
+
+- `Reserve(unit, cells)`, `Release`, `GetReservation`: held cells stop other units and blocking objects.
+- `CheckMoves(orders)` names every conflict; `ApplyMoves` does all moves or none. Following is allowed, swapping and
+  crossing are not.
+- `Transact(edits)`: changes are undone when `edits` returns false or throws; notices arrive after success.
+- `FSharedBattlefield` (`Spatial/SharedBattlefield.h`): `Read`, `Write` (a transaction), `Snapshot`.
+
+A transaction and `CheckMoves` copy the whole state, so their cost grows with the map.

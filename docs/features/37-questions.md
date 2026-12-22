@@ -43,6 +43,9 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q26 | 5 | Reviewer: one `G25` assert is too weak. | Test left unchanged (needs your yes); `G25_NeighbourGroundIsCover` checks the rule exactly. |
 | Q27 | 6 | Build layers as `FLayeredGrid` in Grid.dll (D2)? | Layers live inside `FBattlefield`, one `FGrid` each; `FGrid` is unchanged. |
 | Q28 | 6 | Sight between layers (balconies)? | None for now; no requirement asks for it. |
+| Q29 | 7 | Should reservations expire? | No. Until released or the unit is removed; `ApplyMoves` releases the movers'. |
+| Q30 | 7 | Roll back with an undo log or a copy? | A state copy: simple and always complete. |
+| Q31 | 7 | Reviewer: every transaction copies the state, under the write lock too. | Kept; an undo log is a later optimisation if it measures slow. |
 
 ## Follow-ups outside this job
 
