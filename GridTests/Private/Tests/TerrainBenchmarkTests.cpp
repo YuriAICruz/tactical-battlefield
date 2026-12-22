@@ -39,6 +39,7 @@ GRID_TEST(Benchmark, G28_LargeElevationGrid)
 	TestTrue(TEXT("Sampled"), sum > 0.0f);
 
 	FTerrainHistory history;
+	const std::vector<int16> original = map.GetCorners();
 	bool committed = true;
 	Measure("edit 16 cells, commit on 1024x1024", 20, [&](int32 i)
 	{
@@ -52,7 +53,10 @@ GRID_TEST(Benchmark, G28_LargeElevationGrid)
 		committed = session.Commit(map, &history) && committed;
 	});
 	TestTrue(TEXT("Committed"), committed);
-	Measure("undo", 20, [&](int32) { history.Undo(map); });
+	bool undone = true;
+	Measure("undo", 20, [&](int32) { undone = history.Undo(map) && undone; });
+	TestTrue(TEXT("Undone"), undone);
+	TestTrue(TEXT("Ground restored"), map.GetCorners() == original);
 
 	FLandscape land{FHeightMap(256, 256)};
 	for (int32 i = 0; i < 50; ++i)
@@ -66,6 +70,7 @@ GRID_TEST(Benchmark, G28_LargeElevationGrid)
 		hill.height = 8;
 		land.Add(hill);
 	}
+	TestEqual(TEXT("All added"), land.GetLandforms().size(), size_t{50});
 	Measure("compose 50 landforms, 256x256", 5, [&](int32) { land.Compose(); });
 
 	std::vector<uint8> bytes;

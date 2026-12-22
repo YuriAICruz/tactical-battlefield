@@ -128,7 +128,7 @@ SPATIAL_TEST(Cover, G25_HeightChangesCover)
 	heights.SetCellSteps(6, 0, 0);
 	heights.SetCellSteps(3, 0, 4);
 	field.SetHeights(0, heights);
-	TestTrue(TEXT("Rising ground is cover"), field.GetCover({0, 1, 0}, {0, 6, 0}) >= ECover::Half);
+	TestTrue(TEXT("Rising ground is full cover"), field.GetCover({0, 1, 0}, {0, 6, 0}) == ECover::Full);
 	return true;
 }
 

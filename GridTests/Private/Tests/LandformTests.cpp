@@ -121,9 +121,10 @@ GRID_TEST(Landform, C55_C56_C57_ModifyMoveRotate)
 	TestTrue(TEXT("Move"), land.MoveTo(1, 4, 4));
 	TestEqual(TEXT("Same top"), At(land, 4, 4), 6);
 	TestEqual(TEXT("Old place flat"), At(land, 9, 9), 0);
-	hill.height = 2.0f;
-	TestTrue(TEXT("Lower it"), land.Update(hill));
-	TestEqual(TEXT("New height"), At(land, 6, 6), 2);
+	FLandform current = *land.Find(1);
+	current.height = 2.0f;
+	TestTrue(TEXT("Lower it"), land.Update(current));
+	TestEqual(TEXT("New height where it was moved to"), At(land, 4, 4), 2);
 	TestFalse(TEXT("Unknown"), land.MoveTo(9, 1, 1));
 	return true;
 }

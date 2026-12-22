@@ -64,7 +64,7 @@ SPATIAL_TEST(Structures, C69_C89_SlopeLimitsBlockEdits)
 	statue.maxSlope = 45.0f;
 	TestTrue(TEXT("Allowed slope"), field.AddObject(statue));
 	FTerrainEditSession session(*field.GetHeights());
-	session.Raise({{2, 1}}, 4);
+	session.Raise({{3, 1}}, 4);
 	FTerrainHistory history;
 	const std::vector<FTerrainIssue> issues = field.CheckTerrain(0, session.GetPreview());
 	TestEqual(TEXT("One problem"), issues.size(), size_t{1});

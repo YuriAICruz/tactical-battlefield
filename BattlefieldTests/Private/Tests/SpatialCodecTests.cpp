@@ -146,7 +146,7 @@ SPATIAL_TEST(Codec, B59_HostileValuesAreRefused)
 {
 	// Change single bytes and repair the checksum: loading must refuse or give a consistent battlefield.
 	const std::vector<uint8> bytes = FBattlefieldCodec::Save(Full());
-	int32 accepted = 0;
+	int32 refused = 0;
 	int32 inconsistent = 0;
 	for (size_t at = 6; at + 8 < bytes.size(); at += 7)
 	{
@@ -157,12 +157,15 @@ SPATIAL_TEST(Codec, B59_HostileValuesAreRefused)
 		FBattlefield out;
 		if (FBattlefieldCodec::Load(bad, out))
 		{
-			++accepted;
 			std::vector<std::string> problems;
 			inconsistent += out.Validate(problems) ? 0 : 1;
 		}
+		else
+		{
+			++refused;
+		}
 	}
 	TestEqual(TEXT("Accepted ones hold together"), inconsistent, 0);
-	TestTrue(TEXT("Something was tried"), accepted >= 0);
+	TestTrue(TEXT("Some changes are refused"), refused > 0);
 	return true;
 }
