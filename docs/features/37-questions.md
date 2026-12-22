@@ -53,6 +53,10 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q36 | 9 | Default overlap rule? | `Add`. |
 | Q37 | 9 | Reviewer: `C55_C56_C57_ModifyMoveRotate` updates from an old copy, so it moves the hill back. | Test left unchanged (needs your yes); `C55_EditTheCurrentRecord` checks it properly. |
 | Q38 | 9 | Reviewer: composing scans the whole map for every landform. | Kept; bounding boxes are a later optimisation if it measures slow. |
+| Q39 | 10 | Terrain edit under an object that cannot take it: move it, delete it or refuse? | Refuse; the caller removes the object first. |
+| Q40 | 10 | Slope angles need a cell width. | A cell is 1 unit wide, as in the height map default. |
+| Q41 | 10 | **Needs your yes.** `Structures.C69_C89_SlopeLimitsBlockEdits` raises a whole cell, which leaves its slope unchanged, then reads an empty list: the debug build hangs. Change `session.Raise({{2, 1}}, 4)` to `{{3, 1}}`? | Test left unchanged; run the others individually. `C89_SteepeningEditIsRefused` covers the rule. |
+| Q42 | 10 | Reviewer: flat-area search re-checks cells for every origin. | Kept; prefix sums are a later optimisation if it measures slow. |
 
 ## Follow-ups outside this job
 
