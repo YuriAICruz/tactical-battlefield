@@ -3,8 +3,8 @@
 Conversations as graphs of lines and choices, run as sessions. No dependency on the other DLLs. The DLL stores no text,
 draws nothing and reads no keys. Plan: [features/40](features/40-dialog-system.md).
 
-Tests: `DialogTests` (`build\bin\<config>\DialogTestRunner.exe`, suite `Hellmarch.Dialog.*`). A test name carries the id
-of the expected test it covers (`T001`...).
+Tests: `DialogTests.dll`, run by `build\bin\<config>\DialogTestRunner.exe` (suite `Hellmarch.Dialog.*`, C API in
+[testing.md](testing.md)). A test name carries the id of the expected test it covers (`T001`...).
 
 ## Build and install
 
