@@ -39,6 +39,7 @@ MOVE_TEST(Snapshot, PositionFacingAndMotion) // 118
 	TestTrue(TEXT("positions"), b.At(1, 1, 0) && b.At(2, 0, 3) && b.Object() == FCell(2, 0));
 	TestTrue(TEXT("old cell free"), !b.grid.IsBlocked(0, 0) && b.grid.IsBlocked(2, 0));
 	TestEqual(TEXT("facing"), b.Facing(2), EDirection::Left);
+	TestEqual(TEXT("facing of the walker"), b.Facing(1), EDirection::Right);
 	TestTrue(TEXT("still walking"), b.moves.IsMoving(1));
 	double x = 0, y = 0;
 	b.moves.GetVisualPosition(1, x, y);
@@ -56,15 +57,19 @@ MOVE_TEST(Snapshot, ScriptsLocksAndPause) // 118, 119
 	a.moves.Lock(1, ELockReason::Dialog);
 	a.moves.SetSpeedScale(1, 2.0);
 	a.moves.SetPaused(true);
+	a.moves.LockAll(ELockReason::Cutscene);
 	const FMovementSnapshot saved = a.moves.Save();
 
 	FScene b;
 	TestTrue(TEXT("load"), b.moves.Load(saved));
 	TestTrue(TEXT("state"), b.moves.IsPaused() && b.moves.IsLocked(1) && b.moves.IsScripted(2));
+	const FMovementSnapshot again = b.moves.Save();
+	TestTrue(TEXT("speed"), !again.actors.empty() && again.actors.front().speed == 2.0);
 	b.moves.SetPaused(false);
 	b.moves.Advance(2.0);
 	TestTrue(TEXT("script goes on"), b.At(2, 2, 3));
 	b.moves.Unlock(1, ELockReason::Dialog);
+	TestTrue(TEXT("the lock on everyone came back"), b.moves.UnlockAll(ELockReason::Cutscene));
 	b.moves.Face(1, EDirection::Down);
 	TestEqual(TEXT("free again"), b.moves.RequestMove(1, EDirection::Down), EMoveResult::Started);
 	return true;
@@ -80,6 +85,7 @@ MOVE_TEST(Snapshot, SceneChangeInOneSystem) // 119
 	TestTrue(TEXT("positions"), w.At(1, 0, 0) && w.At(2, 0, 3));
 	TestFalse(TEXT("nothing left behind"), w.grid.IsBlocked(4, 4));
 	TestTrue(TEXT("twice"), w.moves.Load(w.moves.Save()));
+	TestTrue(TEXT("still there"), w.At(1, 0, 0) && w.At(2, 0, 3) && w.Object() == FCell(1, 0));
 	return true;
 }
 
@@ -95,6 +101,12 @@ MOVE_TEST(Snapshot, BadSnapshotChangesNothing) // 119
 	FMovementSnapshot clash = saved;
 	clash.actors[1].cell = clash.actors[0].cell;
 	TestFalse(TEXT("two on a cell"), w.moves.Load(clash));
+	FMovementSnapshot diagonal = saved;
+	diagonal.actors.front().script = {EDirection::UpRight};
+	TestFalse(TEXT("a step the actor cannot take"), w.moves.Load(diagonal));
+	FMovementSnapshot future = saved;
+	future.version = kSnapshotVersion + 1;
+	TestFalse(TEXT("other version"), w.moves.Load(future));
 	w.grid.SetTileWeight(0, 0, FGrid::kImpassableWeight);
 	TestFalse(TEXT("wall now"), w.moves.Load(saved));
 	w.grid.SetTileWeight(0, 0, 1);
@@ -116,7 +128,9 @@ MOVE_TEST(Snapshot, ManyActorsAreIndependent) // 120
 	w.moves.Advance(0.25);
 	TestTrue(TEXT("fast ones done"), !w.moves.IsMoving(1) && !w.moves.IsMoving(2) && w.moves.IsMoving(3));
 	w.moves.RemoveActor(4);
-	w.moves.Advance(1.0);
+	TestTrue(TEXT("a save and load keeps them apart"), w.moves.Load(w.moves.Save()) && w.moves.IsMoving(3) &&
+		w.moves.IsLocked(3) && !w.moves.IsLocked(5));
+	w.moves.Advance(1.0); // a lock does not stop the step already started
 	TestTrue(TEXT("each arrived"), w.At(1, 1, 0) && w.At(2, 1, 1) && w.At(3, 1, 2) && w.At(5, 1, 4));
 	return true;
 }
