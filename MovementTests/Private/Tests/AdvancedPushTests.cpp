@@ -108,6 +108,12 @@ MOVE_TEST(AdvancedPush, DirectionAndFloor) // 94, 95
 	TestEqual(TEXT("dry floor"), Right(w), EMoveResult::PushFailed);
 	w.grid.SetTileTag(2, 0, 7);
 	TestEqual(TEXT("water"), Right(w), EMoveResult::Started);
+	TestTrue(TEXT("on the water"), ObjectAt(w, 11, 2, 0));
+	cart.cell = FCell(1, 1);
+	w.moves.AddObject(cart);
+	w.moves.Teleport(1, FCell(1, 0));
+	TestEqual(TEXT("allowed side"), w.moves.RequestMove(1, EDirection::Down), EMoveResult::Started);
+	TestTrue(TEXT("cart down"), ObjectAt(w, 10, 1, 2));
 	return true;
 }
 
@@ -127,6 +133,28 @@ MOVE_TEST(AdvancedPush, LockedAndCondition) // 96, 97
 	TestEqual(TEXT("why refused"), Why(w), EMoveResult::NotAllowed);
 	open = true;
 	TestEqual(TEXT("open"), Right(w), EMoveResult::Started);
+	TestTrue(TEXT("pushed"), ObjectAt(w, 10, 2, 0));
+	return true;
+}
+
+MOVE_TEST(AdvancedPush, TwoPushersAndStrength) // 93
+{
+	FWorld w;
+	FActorDef strong;
+	strong.id = 1;
+	strong.cell = FCell(0, 0);
+	strong.strength = 3;
+	w.moves.AddActor(strong);
+	w.Add(2, 0, 2);
+	FObjectDef left = Block(10, 1, 0);
+	left.weight = 3;
+	FObjectDef right = Block(11, 1, 2);
+	right.weight = 3;
+	w.moves.AddObject(left);
+	w.moves.AddObject(right);
+	TestEqual(TEXT("weak one"), w.moves.RequestMove(2, EDirection::Right), EMoveResult::PushFailed);
+	TestEqual(TEXT("strong one"), Right(w), EMoveResult::Started);
+	TestTrue(TEXT("only his"), ObjectAt(w, 10, 2, 0) && ObjectAt(w, 11, 1, 2));
 	return true;
 }
 
