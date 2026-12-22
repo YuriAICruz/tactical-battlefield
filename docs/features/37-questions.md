@@ -46,6 +46,9 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q29 | 7 | Should reservations expire? | No. Until released or the unit is removed; `ApplyMoves` releases the movers'. |
 | Q30 | 7 | Roll back with an undo log or a copy? | A state copy: simple and always complete. |
 | Q31 | 7 | Reviewer: every transaction copies the state, under the write lock too. | Kept; an undo log is a later optimisation if it measures slow. |
+| Q32 | 8 | Should edits keep the outside of the selection unchanged by default? | No: `Shared` by default, `Locked` on request. |
+| Q33 | 8 | Where do edit sessions live? | Grid.dll on `FHeightMap`; `FBattlefield` only commits and undoes. |
+| Q34 | 8 | Reviewer: a `C40` assert reads awkwardly. | Test left unchanged (needs your yes); it does check the value. |
 
 ## Follow-ups outside this job
 
