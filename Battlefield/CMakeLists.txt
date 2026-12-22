@@ -10,6 +10,7 @@ add_library(Battlefield SHARED
   Private/Core/BattlefieldData.cpp
   Private/Spatial/Battlefield.cpp
   Private/Spatial/BattlefieldZones.cpp
+  Private/Spatial/BattlefieldElevation.cpp
   Private/Core/Campaign.cpp
   Private/Core/Conversation.cpp
   Private/Core/TeamSystem.cpp
