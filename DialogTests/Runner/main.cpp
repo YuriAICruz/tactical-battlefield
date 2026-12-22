@@ -1,19 +1,54 @@
-// Console runner of the Dialog tests.
+// Minimal console host for DialogTests.dll.
 //   DialogTestRunner [--filter <text>] [--list] [--quiet]
 // Exit code = number of failed tests (0 = success), 2 = nothing matched the filter.
 
-#include "Framework/AutomationShim.h"
+#include "DialogTests.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <exception>
+
+namespace
+{
+struct FState
+{
+	int passed = 0;
+	int failed = 0;
+	long checks = 0;
+	bool quiet = false;
+};
+
+void OnResult(const char* name, int passed, int checks, const char* errors, void* userData)
+{
+	FState* state = static_cast<FState*>(userData);
+	state->checks += checks;
+	if (passed)
+	{
+		++state->passed;
+		if (!state->quiet)
+		{
+			std::printf("[ PASS ] %s\n", name);
+		}
+		return;
+	}
+
+	++state->failed;
+	std::printf("[ FAIL ] %s\n", name);
+	for (const char* line = errors; *line;)
+	{
+		const char* end = std::strchr(line, '\n');
+		const int length = end ? static_cast<int>(end - line) : static_cast<int>(std::strlen(line));
+		std::printf("         %.*s\n", length, line);
+		line += length + (end ? 1 : 0);
+	}
+}
+}
 
 int main(int argc, char** argv)
 {
-	const char* filter = "";
+	const char* filter = nullptr;
 	bool list = false;
-	bool quiet = false;
+	FState state;
+
 	for (int i = 1; i < argc; ++i)
 	{
 		if (std::strcmp(argv[i], "--filter") == 0 && i + 1 < argc)
@@ -26,7 +61,7 @@ int main(int argc, char** argv)
 		}
 		else if (std::strcmp(argv[i], "--quiet") == 0)
 		{
-			quiet = true;
+			state.quiet = true;
 		}
 		else
 		{
@@ -35,68 +70,23 @@ int main(int argc, char** argv)
 		}
 	}
 
-	// Registration order depends on static-init order across translation units; sort for stable output.
-	std::vector<FTestRegistry::FEntry> entries = FTestRegistry::Entries();
-	std::sort(entries.begin(), entries.end(),
-	          [](const FTestRegistry::FEntry& a, const FTestRegistry::FEntry& b) { return a.name < b.name; });
-
-	int run = 0;
-	int failed = 0;
-	long checks = 0;
-	for (const FTestRegistry::FEntry& entry : entries)
+	if (list)
 	{
-		if (entry.name.find(filter) == std::string::npos)
+		for (int i = 0, n = DT_GetTestCount(); i < n; ++i)
 		{
-			continue;
+			std::printf("%s\n", DT_GetTestName(i));
 		}
-		if (list)
-		{
-			std::printf("%s\n", entry.name.c_str());
-			++run;
-			continue;
-		}
-
-		std::unique_ptr<FAutomationTestBase> test = entry.factory();
-		bool passed = false;
-		try
-		{
-			passed = test->RunTest(FString());
-		}
-		catch (const std::exception& e)
-		{
-			test->AddError(std::string("unhandled exception: ") + e.what());
-		}
-		if (test->GetErrors().empty() && !passed)
-		{
-			test->AddError("RunTest returned false");
-		}
-
-		++run;
-		checks += test->GetCheckCount();
-		if (test->GetErrors().empty())
-		{
-			if (!quiet)
-			{
-				std::printf("[ PASS ] %s\n", entry.name.c_str());
-			}
-			continue;
-		}
-		++failed;
-		std::printf("[ FAIL ] %s\n", entry.name.c_str());
-		for (const std::string& error : test->GetErrors())
-		{
-			std::printf("         %s\n", error.c_str());
-		}
+		return 0;
 	}
 
-	if (run == 0)
+	const int result = DT_RunTests(filter, &OnResult, &state);
+	if (result < 0)
 	{
-		std::printf("No test matches filter '%s'\n", filter);
+		std::printf("No test matches filter '%s'\n", filter ? filter : "");
 		return 2;
 	}
-	if (!list)
-	{
-		std::printf("\n%d tests, %d passed, %d failed (%ld checks)\n", run, run - failed, failed, checks);
-	}
-	return failed;
+
+	std::printf("\n%d tests, %d passed, %d failed (%ld checks)\n", state.passed + state.failed, state.passed,
+	            state.failed, state.checks);
+	return state.failed;
 }
