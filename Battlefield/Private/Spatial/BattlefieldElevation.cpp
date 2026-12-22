@@ -25,7 +25,7 @@ bool FBattlefield::SetHeights(int32 layer, const FHeightMap& heights)
 bool FBattlefield::CommitTerrain(int32 layer, FTerrainEditSession& session, FTerrainHistory* history)
 {
 	const FHeightMap* current = GetHeights(layer);
-	if (current == nullptr)
+	if (current == nullptr || !CheckTerrain(layer, session.GetPreview()).empty())
 	{
 		return false;
 	}
@@ -46,7 +46,16 @@ bool FBattlefield::UndoTerrain(int32 layer, FTerrainHistory& history)
 		return false;
 	}
 	FHeightMap heights = *current;
-	return history.Undo(heights) && SetHeights(layer, heights);
+	if (!history.Undo(heights))
+	{
+		return false;
+	}
+	if (!CheckTerrain(layer, heights).empty())
+	{
+		history.Redo(heights); // put the step back
+		return false;
+	}
+	return SetHeights(layer, heights);
 }
 
 bool FBattlefield::RedoTerrain(int32 layer, FTerrainHistory& history)
@@ -57,7 +66,16 @@ bool FBattlefield::RedoTerrain(int32 layer, FTerrainHistory& history)
 		return false;
 	}
 	FHeightMap heights = *current;
-	return history.Redo(heights) && SetHeights(layer, heights);
+	if (!history.Redo(heights))
+	{
+		return false;
+	}
+	if (!CheckTerrain(layer, heights).empty())
+	{
+		history.Undo(heights);
+		return false;
+	}
+	return SetHeights(layer, heights);
 }
 
 float FBattlefield::GetElevation(const FSpot& spot) const

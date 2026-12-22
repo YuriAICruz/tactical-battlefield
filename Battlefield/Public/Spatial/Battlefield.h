@@ -5,6 +5,7 @@
 #include "Core/HeightMap.h"
 #include "Enums/Teams.h"
 #include "Math/GridShapes.h"
+#include "Math/Vector.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -111,6 +112,59 @@ struct FEnvironmentObject
 	bool blocksSight = false;
 	int8 extraCost = 0; // added to the price of entering a covered cell (>= 0)
 	ECover cover = ECover::None;
+	float maxSlope = 90.0f; // steepest cell it may stand on, degrees (cells are 1 unit wide); 0 = flat only
+	bool alignToSurface = false; // tilts with the ground instead of standing upright
+};
+
+// Where an object sits on its ground.
+struct FObjectPose
+{
+	float elevation = 0.0f; // bottom of the object
+	FVector normal{0.0, 0.0, 1.0}; // its up direction
+};
+
+enum class EWallTop : uint8
+{
+	Follow, // the top runs parallel to the ground
+	Level, // one straight top, above the highest ground of the whole wall
+	Stepped // each segment is straight; neighbours overlap
+};
+
+struct FWallSegmentRef
+{
+	FSpot spot;
+	EDirection side = EDirection::East;
+};
+
+// A wall along cell sides. Each segment must touch an earlier one.
+struct FWallRun
+{
+	int32 id = 0; // > 0
+	std::vector<FWallSegmentRef> segments; // one layer
+	float height = 2.0f;
+	EWallTop top = EWallTop::Follow;
+};
+
+// One segment's shape: it runs between two grid corners.
+struct FWallPiece
+{
+	FGrid::FGridCoordinate from;
+	FGrid::FGridCoordinate to;
+	float baseFrom = 0.0f;
+	float baseTo = 0.0f;
+	float topFrom = 0.0f;
+	float topTo = 0.0f;
+};
+
+enum class ETerrainIssue : uint8
+{
+	ObjectTooSteep // id is the object
+};
+
+struct FTerrainIssue
+{
+	ETerrainIssue kind = ETerrainIssue::ObjectTooSteep;
+	int32 id = 0;
 };
 
 // What stands in a cell and the vertical range it takes, above the cell's ground.
@@ -221,7 +275,8 @@ enum class EBattlefieldChange : uint8
 	Object, // an environment object was added, moved or removed; id is its id
 	Edge,
 	Layer, // a layer, its floor or a link changed
-	Reservation // a unit's reserved cells changed; id is the unit
+	Reservation, // a unit's reserved cells changed; id is the unit
+	Structure // a wall or another built element changed; id is its id
 };
 
 struct FMoveOrder
@@ -357,6 +412,21 @@ public:
 	float GetElevation(const FSpot& spot) const; // 0 outside
 	float GetElevationDelta(const FSpot& from, const FSpot& to) const; // from - to
 	float GetUnitElevationDelta(uint32 a, uint32 b) const; // at their origins; 0 when unknown
+
+	// Objects on uneven ground. Objects stand on the ground and follow it when it changes.
+	bool GetObjectPose(int32 id, FObjectPose& out) const;
+	// Origins (row-major) of free width x height areas of open ground whose heights differ by at most `tolerance`.
+	std::vector<FSpot> FindFlatAreas(int32 layer, int32 width, int32 height, float tolerance = 0.0f) const;
+	// What new heights on a layer would break. CommitTerrain, UndoTerrain and RedoTerrain refuse such heights;
+	// SetHeights does not check.
+	std::vector<FTerrainIssue> CheckTerrain(int32 layer, const FHeightMap& heights) const;
+
+	// Walls. Adding fails for a used or bad id, a bad or taken side, a gap, or a unit standing across a segment.
+	// SetEdge may then turn a segment into a door or window, but not open it: remove the wall for that.
+	bool AddWall(const FWallRun& wall);
+	bool RemoveWall(int32 id);
+	const FWallRun* GetWall(int32 id) const;
+	std::vector<FWallPiece> GetWallGeometry(int32 id) const; // from the current ground
 
 	// Terrain editing (Core/TerrainEdit.h): put an edit session, or an undo step, on a layer's heights. False when
 	// the layer no longer holds what the session or history expects; nothing changes then. After an undo, a redo or
