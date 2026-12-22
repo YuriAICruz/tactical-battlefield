@@ -2,6 +2,7 @@
 #include "Spatial/BattlefieldState.h"
 #include "Core/ByteStream.h"
 #include <algorithm>
+#include <array>
 #include <set>
 
 namespace
@@ -416,6 +417,7 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		}
 	}
 
+	std::set<std::array<int32, 6>> ends; // a set, so a file full of links stays quick to check
 	for (size_t i = in.Count(29); i > 0 && in.Ok(); --i)
 	{
 		FLayerLink link;
@@ -423,12 +425,9 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		link.to = Spot(in);
 		link.cost = in.Float();
 		link.oneWay = in.Bool();
-		const bool twice = std::ranges::any_of(state.links, [&](const FLayerLink& other)
-		{
-			return other.from == link.from && other.to == link.to;
-		});
-		if (!field.HasSurface(link.from) || !field.HasSurface(link.to) || link.from == link.to || twice ||
-			!(link.cost > 0.0f))
+		if (!field.HasSurface(link.from) || !field.HasSurface(link.to) || link.from == link.to ||
+			!(link.cost > 0.0f) ||
+			!ends.insert({link.from.layer, link.from.x, link.from.y, link.to.layer, link.to.x, link.to.y}).second)
 		{
 			return fail("bad link");
 		}
@@ -512,9 +511,10 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		}
 		for (const FWallSegmentRef& segment : wall.segments)
 		{
-			const uint64 key = FBattlefield::EdgeKey(segment.spot, segment.side);
+			// The spot is checked first: a key of far-out coordinates would overflow.
 			if (!field.IsValid(segment.spot) || segment.spot.layer != wall.segments.front().spot.layer ||
-				!state.edges.contains(key) || !state.wallSides.emplace(key, wall.id).second)
+				!state.edges.contains(FBattlefield::EdgeKey(segment.spot, segment.side)) ||
+				!state.wallSides.emplace(FBattlefield::EdgeKey(segment.spot, segment.side), wall.id).second)
 			{
 				return fail("wall " + std::to_string(wall.id) + " does not match the edges");
 			}
@@ -558,6 +558,7 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		}
 	}
 
+	std::set<int32> storeys;
 	for (size_t i = in.Count(24); i > 0 && in.Ok(); --i)
 	{
 		FBattlefield::FState::FBuilt built;
@@ -570,9 +571,9 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		for (int32& layer : built.layers)
 		{
 			layer = in.Get<int32>();
-			if (layer <= 0 || layer >= static_cast<int32>(layerCount))
+			if (layer <= 0 || layer >= static_cast<int32>(layerCount) || !storeys.insert(layer).second)
 			{
-				return fail("building floor without a layer");
+				return fail("building floor without a layer of its own");
 			}
 		}
 		const int32 id = built.record.id;

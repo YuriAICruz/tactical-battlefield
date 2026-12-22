@@ -66,7 +66,8 @@ struct FTerrainType
 	bool blocksSight = false;
 	int32 concealment = 0; // client meaning (percent, level...)
 	uint32 environment = 0; // client bit flags (wet, dark, flammable...)
-	float sightHeight = 0.0f; // height of a sight blocker above its ground; 0 = blocks at any height
+	// Height of a sight blocker above its ground. 0 = blocks sight at any height; cover then treats it as 2 high.
+	float sightHeight = 0.0f;
 	ECover cover = ECover::None; // given to whoever stands in or behind the cell
 };
 
@@ -663,6 +664,7 @@ private:
 	bool IsInUse(const FSpot& spot) const; // a unit, reservation or object is there
 	bool IsFounded(const FSpot& spot) const; // some foundation covers it
 	bool IsOpenGround(const FSpot& spot) const; // inside, with floor and passable terrain
+	bool IsSplitByEdge(const std::vector<FSpot>& body) const; // a wall or door runs through it
 	int32 GroundWeight(const FUnitRecord& unit) const; // the worst terrain and object cost under the unit
 	static uint64 EdgeKey(const FSpot& spot, EDirection side);
 	// True when an edge stops movement (or sight) between two cells that touch by a side or a corner.

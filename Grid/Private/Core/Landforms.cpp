@@ -157,7 +157,9 @@ bool FLandscape::IsValid(const FLandform& form)
 		return form.points.size() >= 2 && isRadius(form.radiusX);
 	case ELandformShape::Stamp:
 		// Fixed values only turn cleanly by quarter turns.
-		return !form.stamp.empty() && IsBounded(form.stampHeight) && std::fmod(form.rotation, 90.0f) == 0.0f &&
+		return !form.stamp.empty() && IsBounded(form.stampHeight) &&
+			// A tiny height would make the scale factor overflow.
+			(form.stampHeight == 0.0f || std::fabs(form.stampHeight) >= 1.0e-3f) &&std::fmod(form.rotation, 90.0f) == 0.0f &&
 			std::ranges::all_of(form.stamp, [](const FStampCorner& c) { return IsBounded(c.steps); });
 	}
 	return false;
@@ -395,8 +397,9 @@ FHeightMap FLandscape::Compose() const
 	{
 		for (int32 x = 0; x <= map.GetWidth(); ++x)
 		{
-			const float steps = std::clamp(std::round(mBase.GetCorner(x, y) + Combined(forms, x, y)), -32768.0f,
-			                               32767.0f);
+			const float sum = std::round(mBase.GetCorner(x, y) + Combined(forms, x, y));
+			// Opposite infinities would give NaN, which has no integer value.
+			const float steps = std::isnan(sum) ? mBase.GetCorner(x, y) : std::clamp(sum, -32768.0f, 32767.0f);
 			map.SetCorner(x, y, static_cast<int16>(steps));
 		}
 	}
