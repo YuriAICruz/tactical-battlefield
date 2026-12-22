@@ -1,6 +1,7 @@
 #include "Spatial/Battlefield.h"
 #include "Spatial/BattlefieldState.h"
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -179,7 +180,8 @@ bool FBattlefield::IsRestricted(const FSpot& spot, bool forDeployment) const
 
 EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 {
-	if (unit.id == 0 || GetUnit(unit.id) != nullptr || unit.footprint.empty())
+	if (unit.id == 0 || GetUnit(unit.id) != nullptr || unit.footprint.empty() || unit.rotation < 0 ||
+		unit.rotation > 3 || !(unit.height > 0.0f) || !std::isfinite(unit.height))
 	{
 		return EDeployResult::InvalidUnit;
 	}
@@ -190,8 +192,9 @@ EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 	{
 		return EDeployResult::OutOfBounds;
 	}
-	for (const FCoord& offset : unit.footprint)
+	for (const FCoord& local : unit.footprint)
 	{
+		const FCoord offset = Rotate(local, unit.rotation);
 		// 64 bit: the record is not trusted yet.
 		const int64 x = static_cast<int64>(unit.origin.x) + offset.x;
 		const int64 y = static_cast<int64>(unit.origin.y) + offset.y;
@@ -205,7 +208,7 @@ EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 		{
 			return EDeployResult::Impassable;
 		}
-		if (GetUnitAt(cell) != 0)
+		if (GetUnitAt(cell) != 0 || Collides(cell, 0.0f, unit.height))
 		{
 			return EDeployResult::Occupied;
 		}

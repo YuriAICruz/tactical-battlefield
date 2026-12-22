@@ -137,6 +137,13 @@ bool FBattlefield::Load(const FBattlefieldConfig& config, FBattlefield& out, std
 			return fail("restricted area " + std::to_string(area.id) + " is invalid");
 		}
 	}
+	for (const FEnvironmentObject& object : config.objects)
+	{
+		if (!field.AddObject(object))
+		{
+			return fail("object " + std::to_string(object.id) + " cannot be placed");
+		}
+	}
 	for (const FUnitRecord& unit : config.units)
 	{
 		if (!field.RegisterUnit(unit))
@@ -206,6 +213,35 @@ bool FBattlefield::Validate(std::vector<std::string>& problems) const
 						problems.push_back(where + " holds a stale unit " + std::to_string(id));
 					}
 				}
+			}
+		}
+	}
+	for (int32 index = 0; index < GetLayerCount(); ++index)
+	{
+		for (const auto& [cellIndex, ids] : mState->layers[index].objectCells)
+		{
+			const FSpot cell{index, static_cast<int32>(cellIndex % GetWidth()),
+			                 static_cast<int32>(cellIndex / GetWidth())};
+			for (const int32 id : ids)
+			{
+				const FEnvironmentObject* object = GetObject(id);
+				const std::vector<FSpot> held = object ? CellsOf(*object) : std::vector<FSpot>{};
+				if (std::ranges::find(held, cell) == held.end())
+				{
+					problems.push_back("a cell holds a stale object " + std::to_string(id));
+				}
+			}
+		}
+	}
+	for (const auto& [id, object] : mState->objects)
+	{
+		for (const FSpot& cell : CellsOf(object))
+		{
+			const std::vector<int32> here = GetObjectsAt(cell);
+			if (std::ranges::find(here, id) == here.end())
+			{
+				problems.push_back("object " + std::to_string(id) + " is not where it says");
+				break;
 			}
 		}
 	}
@@ -294,7 +330,8 @@ std::vector<FSpot> FBattlefield::CellsOf(const FUnitRecord& unit)
 	cells.reserve(unit.footprint.size());
 	for (const FCoord& offset : unit.footprint)
 	{
-		cells.push_back({unit.origin.layer, unit.origin.x + offset.x, unit.origin.y + offset.y});
+		const FCoord turned = Rotate(offset, unit.rotation);
+		cells.push_back({unit.origin.layer, unit.origin.x + turned.x, unit.origin.y + turned.y});
 	}
 	return cells;
 }
@@ -303,7 +340,9 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 {
 	// Far-out values are refused before CellsOf adds them up, so the sums cannot overflow.
 	const auto tooFar = [](int32 value) { return value < -0xFFFF || value > 0xFFFF; };
-	if (unit.footprint.empty() || tooFar(unit.origin.x) || tooFar(unit.origin.y) ||
+	if (unit.footprint.empty() || unit.rotation < 0 || unit.rotation > 3 || !(unit.height > 0.0f) ||
+		!std::isfinite(unit.height) ||
+		tooFar(unit.origin.x) || tooFar(unit.origin.y) ||
 		std::ranges::any_of(unit.footprint, [&](const FCoord& offset) { return tooFar(offset.x) || tooFar(offset.y); }))
 	{
 		return false;
@@ -315,8 +354,9 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 		{
 			return false;
 		}
+		// One unit per cell, whatever the heights; blocking objects only when they share vertical space.
 		const uint32 occupant = GetUnitAt(cell);
-		if (occupant != 0 && occupant != unit.id)
+		if ((occupant != 0 && occupant != unit.id) || Collides(cell, 0.0f, unit.height, unit.id))
 		{
 			return false;
 		}
@@ -354,6 +394,7 @@ bool FBattlefield::RemoveUnit(uint32 id)
 		layer.occupant[layer.Index(cell.x, cell.y)] = 0;
 	}
 	mState->units.erase(found);
+	mState->moveRules.erase(id);
 	Publish(EBattlefieldChange::UnitRemoved, id, origin);
 	return true;
 }
@@ -439,6 +480,7 @@ void FBattlefield::GetArea(int32 layer, const std::vector<FCoord>& cells, FRegio
 	out = {};
 	std::set<uint32> units;
 	std::set<int32> terrain;
+	std::set<int32> objects;
 	for (const FCoord& coord : cells)
 	{
 		const FSpot spot{layer, coord.x, coord.y};
@@ -452,7 +494,12 @@ void FBattlefield::GetArea(int32 layer, const std::vector<FCoord>& cells, FRegio
 		{
 			units.insert(id);
 		}
+		for (const int32 id : GetObjectsAt(spot))
+		{
+			objects.insert(id);
+		}
 	}
+	out.objects.assign(objects.begin(), objects.end());
 	out.units.assign(units.begin(), units.end());
 	out.terrainIds.assign(terrain.begin(), terrain.end());
 }
