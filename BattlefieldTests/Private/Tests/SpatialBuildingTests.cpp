@@ -54,7 +54,8 @@ SPATIAL_TEST(Buildings, C76_C79_PlacementLevelsTheGround)
 	TestFalse(TEXT("Would break the neighbour"), field.AddFoundation(Slab(4, 2, 2, 3.0f)));
 	TestEqual(TEXT("Nothing changed by the refusal"), field.GetElevation({0, 2, 2}) < 1.0f, true);
 	TestTrue(TEXT("Removed"), field.RemoveFoundation(1));
-	TestEqual(TEXT("Ground stays"), field.GetElevation({0, 4, 2}), 1.0f);
+	TestEqual(TEXT("Low corner is back"), static_cast<int32>(field.GetHeights()->GetCorner(4, 2)), 0);
+	TestEqual(TEXT("High corner is back"), static_cast<int32>(field.GetHeights()->GetCorner(5, 2)), 2);
 	return true;
 }
 
