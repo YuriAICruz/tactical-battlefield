@@ -549,7 +549,7 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		foundation.elevation = in.Float();
 		foundation.terrain = in.Enum(EFoundationTerrain::LevelAndBlend);
 		foundation.blend = in.Get<int32>();
-		if (foundation.id <= 0 || foundation.cells.empty() || foundation.blend < 1 || foundation.blend > 16 ||
+		if (foundation.id <= 0 || foundation.cells.empty() || foundation.blend < 1 || foundation.blend > kMaxBlend ||
 			!areCells(foundation.layer, foundation.cells) ||
 			!state.foundations.emplace(foundation.id, foundation).second)
 		{
@@ -597,7 +597,7 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 		}
 		const int32 id = built.record.id;
 		if (!state.foundations.contains(id) || built.record.floors != static_cast<int32>(built.layers.size()) + 1 ||
-			built.record.floors > 16 || !(built.record.floorHeight > 0.0f) ||
+			built.record.floors > kMaxFloors || !(built.record.floorHeight > 0.0f) ||
 			!(built.record.maxGroundDifference >= 0.0f) || built.record.cells.empty() ||
 			!areCells(0, built.record.cells) || !state.buildings.emplace(id, built).second)
 		{

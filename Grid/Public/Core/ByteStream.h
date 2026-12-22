@@ -1,6 +1,9 @@
 #pragma once
 #include "Platform/GridTypes.h"
+#include <bit>
+#include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <type_traits>
@@ -8,6 +11,7 @@
 
 // Little helpers for the binary save formats. Numbers are written as they sit in memory (little endian on every
 // platform the game targets).
+static_assert(std::endian::native == std::endian::little);
 
 inline uint64 HashBytes(const uint8* bytes, size_t count) // FNV-1a
 {
@@ -31,7 +35,11 @@ public:
 		std::memcpy(mBytes.data() + at, &value, sizeof(T));
 	}
 
-	void PutCount(size_t count) { Put(static_cast<uint32>(count)); }
+	void PutCount(size_t count)
+	{
+		assert(count <= UINT32_MAX); // the format stores counts in 32 bits
+		Put(static_cast<uint32>(count));
+	}
 
 	void PutString(const std::string& text)
 	{

@@ -86,11 +86,10 @@ bool FBattlefield::Collides(const FSpot& spot, float bottom, float top, uint32 i
 
 bool FBattlefield::CanPlace(const FEnvironmentObject& object) const
 {
-	const auto tooFar = [](int32 value) { return value < -0xFFFF || value > 0xFFFF; };
 	if (object.id <= 0 || object.footprint.empty() || object.rotation < 0 || object.rotation > 3 ||
 		object.extraCost < 0 || !(object.height > 0.0f) || !std::isfinite(object.height) ||
-		!std::isfinite(object.zOffset) || !(object.maxSlope >= 0.0f) || tooFar(object.origin.x) || tooFar(object.origin.y) ||
-		std::ranges::any_of(object.footprint, [&](const FCoord& c) { return tooFar(c.x) || tooFar(c.y); }))
+		!std::isfinite(object.zOffset) || !(object.maxSlope >= 0.0f) || IsTooFar(object.origin.x) || IsTooFar(object.origin.y) ||
+		std::ranges::any_of(object.footprint, [](const FCoord& c) { return IsTooFar(c.x) || IsTooFar(c.y); }))
 	{
 		return false;
 	}

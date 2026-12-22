@@ -27,14 +27,6 @@ namespace
 			return {{{x, y}, {x + 1, y}}};
 		}
 	}
-
-	FSpot Across(const FSpot& spot, EDirection side)
-	{
-		constexpr int32 kX[] = {1, 0, -1, 0};
-		constexpr int32 kY[] = {0, 1, 0, -1};
-		const int32 i = static_cast<int32>(side) & 3;
-		return {spot.layer, spot.x + kX[i], spot.y + kY[i]};
-	}
 }
 
 bool FBattlefield::GetObjectPose(int32 id, FObjectPose& out) const
@@ -179,7 +171,7 @@ bool FBattlefield::AddWall(const FWallRun& wall)
 			return false;
 		}
 		const uint32 unit = GetUnitAt(segment.spot);
-		const FSpot other = Across(segment.spot, segment.side);
+		const FSpot other = Beside(segment.spot, segment.side);
 		if (unit != 0 && IsValid(other) && GetUnitAt(other) == unit)
 		{
 			return false;
