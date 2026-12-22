@@ -10,6 +10,7 @@ add_library(MovementTests SHARED
   Private/Tests/LifecycleTests.cpp
   Private/Tests/InputTests.cpp
   Private/Tests/LockTests.cpp
+  Private/Tests/InteractionTests.cpp
 )
 
 target_include_directories(MovementTests
