@@ -61,6 +61,14 @@ bool FBattlefield::SetSurface(const FSpot& spot, bool present)
 	{
 		return false;
 	}
+	// Floor under a foundation or at the end of a ramp stays until that is removed.
+	if (!present && (IsFounded(spot) || std::ranges::any_of(mState->ramps, [&](const auto& entry)
+	{
+		return entry.second.from == spot || entry.second.to == spot;
+	})))
+	{
+		return false;
+	}
 	FState::FLayer& layer = mState->layers[spot.layer];
 	layer.surface[layer.Index(spot.x, spot.y)] = present;
 	if (!present)
