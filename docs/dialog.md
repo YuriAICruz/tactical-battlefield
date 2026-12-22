@@ -77,6 +77,13 @@ from a listener is swallowed; one from an action raises `Error`, and cancels the
 Actions other than the variable ones go to `IDialogActions::Execute`, in order. Each runs once per session unless
 `everyVisit` is set. With `wait`, the session is `Waiting` (no window, no input) until `Complete(token)`.
 
+## UI
+
+A UI polls `GetView`, or implements `IDialogPresenter`: `Present(session, view)` after any call that changes what is
+shown, `Hide(session)` when the window closes. The view carries the definition's `FDialogWindow` (layout id, anchor,
+offset, alignment, size), `moreIndicator` and `choiceIndicator`. `SetWindow` changes it for one session (a new size
+wraps again); `SetPortraitVisible` hides the portrait only.
+
 ## Validation
 
 | Issue | Level |
