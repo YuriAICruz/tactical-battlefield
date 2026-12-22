@@ -1,0 +1,24 @@
+#pragma once
+#include "Spatial/Battlefield.h"
+
+struct FBattlefield::FState
+{
+	struct FLayer
+	{
+		FGrid grid;
+		std::vector<uint32> occupant; // unit id per cell, 0 = free
+
+		// The terrain id of a cell is its grid tag.
+		FLayer(uint16 width, uint16 height) :
+			grid(width, height),
+			occupant(static_cast<size_t>(width) * height, 0)
+		{
+		}
+
+		size_t Index(int32 x, int32 y) const { return static_cast<size_t>(y) * grid.GetWidth() + x; }
+	};
+
+	std::vector<FLayer> layers;
+	std::map<int32, FTerrainType> terrainTypes{{0, FTerrainType{}}};
+	std::map<uint32, FUnitRecord> units;
+};
