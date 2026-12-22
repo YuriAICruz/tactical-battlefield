@@ -91,6 +91,37 @@ DIALOG_TEST(OwnLockTest, "Lifecycle.T095_OthersKeepTheirLock")
 	return true;
 }
 
+DIALOG_TEST(LockEdgeTest, "Lifecycle.T095_T091_PortChangeAndQueuedInteract")
+{
+	FLocks first;
+	FLocks second;
+	const uint64 cutscene = second.Acquire(0, "movement");
+	FDialogManager manager;
+	manager.SetLocks(&first);
+	const FDialogSessionId session = Run(manager, Locking());
+	manager.SetLocks(&second);
+	manager.Cancel(session);
+	TestTrue(TEXT("released where taken"), first.held.empty());
+	TestTrue(TEXT("the other lock stays"), second.held.count(cutscene) == 1);
+
+	manager.SetExclusive(true);
+	manager.Register(Dialog("greet", {Line("hello")}));
+	manager.BindInteraction("aldo", "greet");
+	std::vector<FDialogSessionId> asked;
+	manager.Subscribe([&](const FDialogEvent& event) {
+		if (event.dialogId == "a" && event.type == EDialogEvent::LineShown)
+		{
+			asked.push_back(manager.Interact("aldo", "hero"));
+			asked.push_back(manager.Interact("aldo", "hero"));
+		}
+	});
+	Run(manager, Dialog("a", {Line("one")}));
+	TestTrue(TEXT("first accepted"), asked[0] != 0);
+	TestEqual(TEXT("second refused"), asked[1], FDialogSessionId{0});
+	TestEqual(TEXT("first runs"), manager.GetState(asked[0]), EDialogState::Showing);
+	return true;
+}
+
 DIALOG_TEST(InteractionTest, "Lifecycle.T098_T099_T100_Interaction")
 {
 	FWorld world;
