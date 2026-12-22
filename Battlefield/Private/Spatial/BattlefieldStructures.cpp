@@ -127,6 +127,8 @@ std::vector<FTerrainIssue> FBattlefield::CheckTerrain(int32 layer, const FHeight
 	{
 		return issues;
 	}
+	const std::vector<FTerrainIssue> built = CheckStructures(layer, heights);
+	issues.insert(issues.end(), built.begin(), built.end());
 	for (const auto& [id, object] : mState->objects)
 	{
 		if (object.origin.layer == layer && std::ranges::any_of(CellsOf(object), [&](const FSpot& cell)

@@ -69,6 +69,15 @@ struct FBattlefield::FState
 		return heights.GetCellSlope(cell.x, cell.y, 1.0f) > maxSlope + 1.0e-3f;
 	}
 
+	struct FBuilt
+	{
+		FBuilding record;
+		std::vector<int32> layers; // storeys above the ground floor
+	};
+
+	std::map<int32, FFoundation> foundations;
+	std::map<int32, FRamp> ramps;
+	std::map<int32, FBuilt> buildings;
 	std::map<int32, FWallRun> walls;
 	std::map<uint64, int32> wallSides; // edge key -> the wall that owns it
 	std::map<std::tuple<int32, int32, int32>, uint32> reserved; // layer, x, y -> unit id

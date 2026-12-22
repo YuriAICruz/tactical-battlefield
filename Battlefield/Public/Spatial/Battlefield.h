@@ -158,7 +158,95 @@ struct FWallPiece
 
 enum class ETerrainIssue : uint8
 {
-	ObjectTooSteep // id is the object
+	ObjectTooSteep, // id is the object
+	FoundationBroken, // a levelled foundation's ground would no longer be at its top
+	FoundationBuried, // ground would rise through the top of a foundation
+	RampTooSteep // id is the ramp
+};
+
+enum class EFoundationTerrain : uint8
+{
+	Keep, // the ground stays; the foundation is a level slab over it
+	Level, // the ground under it is levelled to its top
+	LevelAndBlend // also eases the ground around it
+};
+
+enum class EFoundationFit : uint8
+{
+	Lowest,
+	Mean,
+	Highest
+};
+
+struct FFoundation
+{
+	int32 id = 0; // > 0
+	int32 layer = 0;
+	std::vector<FGrid::FGridCoordinate> cells;
+	float elevation = 0.0f; // height of its top; levelling rounds it to a height step
+	EFoundationTerrain terrain = EFoundationTerrain::Level;
+	int32 blend = 1; // LevelAndBlend: rings of corners eased, 1..16
+};
+
+struct FFoundationInfo
+{
+	float top = 0.0f;
+	float lowestGround = 0.0f; // top - lowestGround is the deepest skirt to draw
+	float highestGround = 0.0f;
+};
+
+enum class ERampKind : uint8
+{
+	Ramp,
+	Stairs
+};
+
+// A ramp or a staircase joins two surfaces; it adds a two-way link.
+struct FRamp
+{
+	int32 id = 0; // > 0
+	ERampKind kind = ERampKind::Ramp;
+	FSpot from;
+	FSpot to;
+	float maxSlope = 35.0f; // degrees; cells are 1 unit wide
+	float maxStepHeight = 0.25f; // stairs: how high one step may be
+	float cost = 1.0f;
+};
+
+enum class ERampResult : uint8
+{
+	Ok,
+	BadRecord,
+	NoFloor,
+	NoRise, // both ends at the same height
+	TooSteep
+};
+
+struct FRampInfo
+{
+	float rise = 0.0f;
+	float run = 0.0f; // horizontal distance between the cell centres
+	float slope = 0.0f; // degrees
+	int32 steps = 0; // stairs only
+};
+
+// A levelled ground floor plus storeys above it (one layer each). Its foundation has the same id.
+struct FBuilding
+{
+	int32 id = 0; // > 0
+	std::vector<FGrid::FGridCoordinate> cells; // on the ground layer
+	int32 floors = 1; // 1..16, ground floor included
+	float floorHeight = 3.0f;
+	float maxGroundDifference = 1.0f; // rougher ground than this is refused
+};
+
+enum class EBuildingResult : uint8
+{
+	Ok,
+	BadRecord,
+	NoFloor, // outside or impassable
+	Taken, // another foundation, a unit, a reservation or an object is there
+	TooUneven
 };
 
 struct FTerrainIssue
@@ -428,6 +516,30 @@ public:
 	const FWallRun* GetWall(int32 id) const;
 	std::vector<FWallPiece> GetWallGeometry(int32 id) const; // from the current ground
 
+	// Foundations. Adding, moving or removing is all or nothing. Adding fails when cells are not open ground, are
+	// founded already or hold a unit, reservation or object. Adding and moving fail when the new ground would break
+	// something (CheckTerrain) that was fine before. Removing leaves the ground as it is.
+	bool AddFoundation(const FFoundation& foundation);
+	bool SetFoundationElevation(int32 id, float elevation); // floors of its building move with it
+	bool RemoveFoundation(int32 id); // false while a building stands on it
+	const FFoundation* GetFoundation(int32 id) const;
+	bool GetFoundationInfo(int32 id, FFoundationInfo& out) const;
+	// The height a foundation on these cells would take from the ground under it; 0 for no valid cell.
+	float SuggestFoundationElevation(int32 layer, const std::vector<FCoord>& cells, EFoundationFit fit) const;
+
+	// Ramps and stairs
+	ERampResult CheckRamp(const FRamp& ramp, FRampInfo* info = nullptr) const;
+	bool AddRamp(const FRamp& ramp); // needs CheckRamp == Ok and a free id
+	bool RemoveRamp(int32 id);
+
+	// Buildings. Upper floors are new layers; join them with ramps or stairs.
+	EBuildingResult CheckBuilding(const FBuilding& building) const;
+	bool AddBuilding(const FBuilding& building);
+	// Layer of a storey (0 = ground floor); -1 when unknown.
+	int32 GetBuildingLayer(int32 id, int32 floor) const;
+	// Cells reachable from `spot` by side steps without crossing any edge (wall, door, window): its room.
+	std::vector<FSpot> GetRoom(const FSpot& spot) const;
+
 	// Terrain editing (Core/TerrainEdit.h): put an edit session, or an undo step, on a layer's heights. False when
 	// the layer no longer holds what the session or history expects; nothing changes then. After an undo, a redo or
 	// any other height change, start a new session: an open one is out of date and its commit is refused.
@@ -541,6 +653,13 @@ private:
 		bool done = false;
 	};
 
+	// Foundation and ramp parts of CheckTerrain; `heights` must fit the layer.
+	std::vector<FTerrainIssue> CheckStructures(int32 layer, const FHeightMap& heights) const;
+	void LevelGround(const FFoundation& foundation);
+	std::vector<FTerrainIssue> CurrentIssues() const; // CheckTerrain of every layer as it is
+	bool BreaksNothing(const std::vector<FTerrainIssue>& before) const; // no issue that was not there
+	bool IsInUse(const FSpot& spot) const; // a unit, reservation or object is there
+	bool IsFounded(const FSpot& spot) const; // some foundation covers it
 	bool IsOpenGround(const FSpot& spot) const; // inside, with floor and passable terrain
 	int32 GroundWeight(const FUnitRecord& unit) const; // the worst terrain and object cost under the unit
 	static uint64 EdgeKey(const FSpot& spot, EDirection side);
