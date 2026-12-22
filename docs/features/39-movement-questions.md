@@ -49,4 +49,6 @@ recommended"** and asked for recommended answers to be used and written here.
 | Q25 | 7 | Events on special cells | Push events carry the floor tag in `kind`; no extra registry |
 | Q26 | 7 | May a helper push from the side? | Yes: only the pusher's cell is behind the object, so helpers stand beside it |
 | Q27 | 7 | Where do helpers count? | Around the first object of a chain only |
+| Q28 | 8 | What is saved? | State only (cells, facing, step in progress, locks, scripts, pause); the client re-adds definitions, then loads |
+| Q29 | 8 | Keys and interactions after a load | Dropped |
 | Q19 | 5 | Order of targets | Facing cells nearest first, then own cell; on a cell: priority, then lowest id |
