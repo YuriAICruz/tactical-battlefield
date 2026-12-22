@@ -230,6 +230,7 @@ void FDialogManager::NotifyUnavailable(const FName& speakerId)
 				const int32 jump = impl->SpeakerLeft(session);
 				if (jump >= 0)
 				{
+					impl->Emit(EDialogEvent::LineFinished, session);
 					impl->Enter(session, jump);
 				}
 			}

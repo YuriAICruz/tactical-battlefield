@@ -40,11 +40,28 @@ void FDialogManager::FImpl::Emit(EDialogEvent type, const FDialogSession& sessio
 	event.nodeId = session.node >= 0 ? session.Node().id : FName();
 	event.choiceId = choiceId;
 	event.message = message;
-	// A copy: a listener may subscribe or unsubscribe.
-	const std::map<uint32, FDialogListener> current = listeners;
-	for (const auto& [handle, listener] : current)
+	// By handle: a listener may subscribe or unsubscribe, and one that was removed must not be called.
+	std::vector<uint32> handles;
+	for (const auto& [handle, listener] : listeners)
 	{
-		listener(event);
+		handles.push_back(handle);
+	}
+	for (const uint32 handle : handles)
+	{
+		const auto found = listeners.find(handle);
+		if (found == listeners.end())
+		{
+			continue;
+		}
+		const FDialogListener listener = found->second; // it may remove itself
+		try
+		{
+			listener(event);
+		}
+		catch (...)
+		{
+			// A failing listener may not leave the session half way through a step.
+		}
 	}
 }
 

@@ -58,7 +58,21 @@ bool FDialogManager::FImpl::RunActions(FDialogSession& session, const std::vecto
 			session.token = token;
 			session.resume = i + 1;
 		}
-		actions->Execute(session.id, action, token);
+		try
+		{
+			actions->Execute(session.id, action, token);
+		}
+		catch (...)
+		{
+			// A failed action that was to be waited for would never be completed.
+			const std::string message = "action '" + action.type + "' failed";
+			if (token != 0)
+			{
+				Fail(session, message);
+				return false;
+			}
+			Emit(EDialogEvent::Error, session, {}, message);
+		}
 		if (token != 0)
 		{
 			return false;
