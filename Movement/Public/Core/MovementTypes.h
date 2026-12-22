@@ -46,8 +46,8 @@ enum class EMoveResult : uint8
 
 enum class EInputMode : uint8
 {
-	Tap, // one step per press; Release does nothing
-	Hold // a held direction keeps walking
+	Tap, // one step per press; a press during a step is dropped (Busy); Release does nothing
+	Hold // a held direction keeps walking; a press that cannot step yet (Busy, Throttled, Paused) still holds
 };
 
 // Which held direction walks.
@@ -64,7 +64,7 @@ struct FInputConfig
 	EInputMode mode = EInputMode::Hold;
 	EInputPriority priority = EInputPriority::Newest;
 	double initialDelay = 0.25; // from a press to the first repeated step
-	double repeatDelay = 0.0; // from one repeated step to the next (never shorter than the step itself)
+	double repeatDelay = 0.0; // from the start of one repeated step to the next; a step is never cut short
 	double minInterval = 0.05; // no two steps from input are closer than this
 };
 

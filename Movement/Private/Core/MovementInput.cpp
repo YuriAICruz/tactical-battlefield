@@ -69,12 +69,18 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 	{
 		return EMoveResult::Unsupported;
 	}
+	const bool hold = mInput.mode == EInputMode::Hold;
 	if (mPaused)
 	{
+		// The key is down: remember it, so it walks once time runs again (unless released first).
+		if (hold && std::find(actor->held.begin(), actor->held.end(), direction) == actor->held.end())
+		{
+			actor->held.push_back(direction);
+			actor->nextStep = mClock;
+		}
 		return EMoveResult::Paused;
 	}
 
-	const bool hold = mInput.mode == EInputMode::Hold;
 	if (hold)
 	{
 		if (std::find(actor->held.begin(), actor->held.end(), direction) != actor->held.end())
