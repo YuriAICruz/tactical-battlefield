@@ -98,8 +98,8 @@ GRID_TEST(TerrainEdit, G9_C40_SmoothingMethods)
 	}
 	FTerrainEditSession median(spike);
 	median.Smooth(Block(0, 0, 3, 3), ESmoothing::Median);
-	TestEqual(TEXT("Median removes it"), median.IsDirty() ? static_cast<int32>(median.GetPreview().GetCorner(2, 2)) : -1,
-	          0);
+	TestTrue(TEXT("Median changes the ground"), median.IsDirty());
+	TestEqual(TEXT("Median removes it"), static_cast<int32>(median.GetPreview().GetCorner(2, 2)), 0);
 	FTerrainEditSession none(spike);
 	none.Smooth(Block(0, 0, 3, 3), ESmoothing::Average, 0.0f);
 	TestFalse(TEXT("No strength, no change"), none.IsDirty());

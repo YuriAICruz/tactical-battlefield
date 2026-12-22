@@ -55,9 +55,18 @@ namespace
 
 SPATIAL_TEST(Benchmark, B60_LargeBattlefield)
 {
-	FBattlefield field = Field(1, 1);
-	Measure("build 200x200, 4000 obj, 400 units", 1, [&](int32) { field = Large(); });
+	std::unique_ptr<FBattlefield> built;
+	Measure("build 200x200, 4000 obj, 400 units", 1,
+	        [&](int32) { built = std::unique_ptr<FBattlefield>(new FBattlefield(Large())); }); // no copy
+	FBattlefield& field = *built;
 	TestEqual(TEXT("Units"), field.GetUnitIds().size(), size_t{400});
+	int32 objects = 0;
+	for (int32 i = 1; i <= 4000; ++i)
+	{
+		objects += field.GetObject(i) != nullptr ? 1 : 0;
+	}
+	TestEqual(TEXT("Objects"), objects, 4000);
+	TestEqual(TEXT("Zones"), field.GetZonesOfTeam(ETeams::Player).size(), size_t{200});
 
 	std::vector<uint32> found;
 	Measure("units in radius 10", 2000, [&](int32 i)
@@ -111,26 +120,33 @@ SPATIAL_TEST(Benchmark, B60_ConcurrentModifications)
 	const FBattlefield source = Large();
 	const std::vector<uint8> before = FBattlefieldCodec::Save(source);
 	std::vector<FBattlefield> copies(4, source);
+	const auto shuffle = [](FBattlefield& field, int32& moved)
+	{
+		for (int32 i = 0; i < 1000; ++i)
+		{
+			const uint32 id = i % 400 + 1;
+			const FSpot at = field.GetUnit(id)->origin;
+			moved += field.MoveUnit(id, {0, at.x + (i / 400 % 2 == 0 ? 1 : -1), at.y}) ? 1 : 0;
+		}
+	};
+	std::vector<int32> moved(copies.size(), 0);
 	Measure("4 threads x 1000 moves", 1, [&](int32)
 	{
 		std::vector<std::jthread> threads;
-		for (FBattlefield& copy : copies)
+		for (size_t i = 0; i < copies.size(); ++i)
 		{
-			threads.emplace_back([&copy]
-			{
-				for (int32 i = 0; i < 1000; ++i)
-				{
-					const uint32 id = i % 400 + 1;
-					const FSpot at = copy.GetUnit(id)->origin;
-					copy.MoveUnit(id, {0, at.x + (i / 400 % 2 == 0 ? 1 : -1), at.y});
-				}
-			});
+			threads.emplace_back([&, i] { shuffle(copies[i], moved[i]); });
 		}
 	});
+	TestTrue(TEXT("Every move worked"), moved == std::vector<int32>(copies.size(), 1000));
+	FBattlefield alone = source;
+	int32 movedAlone = 0;
+	shuffle(alone, movedAlone);
+	const std::vector<uint8> expected = FBattlefieldCodec::Save(alone);
 	TestTrue(TEXT("Source untouched"), FBattlefieldCodec::Save(source) == before);
 	for (const FBattlefield& copy : copies)
 	{
-		TestTrue(TEXT("Same result"), FBattlefieldCodec::Save(copy) == FBattlefieldCodec::Save(copies.front()));
+		TestTrue(TEXT("Same result as one thread"), FBattlefieldCodec::Save(copy) == expected);
 		TestTrue(TEXT("Consistent"), Consistent(copy));
 	}
 	return true;

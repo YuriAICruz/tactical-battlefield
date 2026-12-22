@@ -128,14 +128,14 @@ SPATIAL_TEST(Objects, B50_UnitNavigationRules)
 
 SPATIAL_TEST(Objects, B50_LargeUnitsNeedRoom)
 {
-	FBattlefield field = Field(6, 3);
+	FBattlefield field = Field(6, 4);
 	FUnitRecord tank = Unit(1, 0, 0);
 	tank.footprint = {{0, 0}, {0, 1}};
 	field.RegisterUnit(tank);
 	field.AddObject(Object(1, 3, 1));
 	FPathResult path;
 	TestTrue(TEXT("Below the rock"), field.FindPath(1, {0, 5, 0}, FMoveRules{}, path));
-	field.AddObject(Object(2, 3, 2));
+	field.AddObject(Object(2, 3, 3));
 	TestTrue(TEXT("Row 0 cannot hold both halves"), !field.FindPath(1, {0, 5, 0}, FMoveRules{}, path));
 	return true;
 }
