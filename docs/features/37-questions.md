@@ -68,6 +68,23 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q51 | 13 | What does "concurrent modifications" mean for a single-threaded library? | Each thread changes its own copy; one `FBattlefield` must not be shared between threads while it changes. |
 | Q52 | 13 | Reviewer, on the benchmark tests: skip them in normal runs; check that the setup calls (`AddObject`, `AddZone`, landform `Add`, `Undo`, threaded moves) succeeded; do not count the copy in the "build" timing. Change them? | **Fixed** the setup checks and the build timing. They still run every time: skipping them would drop their asserts, and the whole suite takes under a minute. |
 
+## Your review of the answers
+
+All other answers were kept.
+
+| # | Your answer |
+|---|---|
+| Q8 | Review the whole branch again with 7 reviewers. Done. |
+| Q9 | Plan the controller wiring. |
+| Q11 | Move the shape tests to `GridTests`. |
+| Q12 | Keep `concealment` and `environment`: data storage for users of the DLL only. |
+| Q16 | Add a restricted-cell map. |
+| Q21, Q38, Q42, Q50 | Optimise path search, landform composing and the flat-area search. |
+| Q27 | Keep the layers, but warn clearly in the docs. |
+| Q28 | Add sight between floors next (plan first). |
+| Q43 | Remember the ground under foundations. |
+| Q44 | Add building demolish. |
+
 ## Follow-ups outside this job
 
 * Lua bindings and the game manual for `FBattlefield` (nothing here reaches the game yet).
