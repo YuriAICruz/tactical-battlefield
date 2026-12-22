@@ -3,8 +3,10 @@
 
 add_library(Dialog SHARED
   Private/Core/DialogFlow.cpp
+  Private/Core/DialogInput.cpp
   Private/Core/DialogLine.cpp
   Private/Core/DialogManager.cpp
+  Private/Core/DialogState.cpp
   Private/Core/DialogText.cpp
   Private/Core/DialogValidator.cpp
 )
