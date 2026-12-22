@@ -44,6 +44,40 @@ inline std::string NodeId(const FDialogManager& manager, FDialogSessionId sessio
 	return node ? node->id : std::string();
 }
 
+// Texts by id; language "fr" reads the ids prefixed "fr:".
+struct FTexts : IDialogText
+{
+	std::map<std::string, std::string> entries;
+
+	bool Resolve(const FName& textId, const FName& language, std::string& out) const override
+	{
+		const auto found = entries.find(language == "fr" ? "fr:" + textId : textId);
+		if (found == entries.end())
+		{
+			return false;
+		}
+		out = found->second;
+		return true;
+	}
+};
+
+struct FWorld : IDialogWorld
+{
+	std::vector<std::string> gone;
+
+	bool IsAvailable(const FName& id) const override
+	{
+		for (const std::string& name : gone)
+		{
+			if (name == id)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+};
+
 inline FDialogSessionId Run(FDialogManager& manager, const FDialogDefinition& definition)
 {
 	manager.Register(definition);
