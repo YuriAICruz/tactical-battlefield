@@ -2,6 +2,7 @@
 #include "Core/DialogDefinition.h"
 #include "Core/DialogEvents.h"
 #include "Core/DialogPorts.h"
+#include "Core/DialogSave.h"
 #include "Core/DialogValidator.h"
 #include "Core/DialogView.h"
 
@@ -65,6 +66,13 @@ public:
 	bool Suspend(FDialogSessionId session); // hides it and releases its locks
 	bool Resume(FDialogSessionId session);
 	void SetAutoDelay(float seconds); // for scripted lines without autoSeconds (default 2)
+
+	// Save games. Register the dialogues before restoring.
+	void SetSavingEnabled(bool enabled); // default true
+	bool Save(FDialogSessionId session, FDialogSnapshot& out) const; // false: disabled or nothing to save
+	FDialogSessionId Restore(const FDialogSnapshot& snapshot); // 0: unknown dialogue or node, or a busy actor
+	FDialogShared SaveShared() const; // globals and remembered choices
+	void RestoreShared(const FDialogShared& shared);
 	bool Next(FDialogSessionId session); // next page or next line
 	bool Confirm(FDialogSessionId session); // shows the rest of the text, else like Next
 	bool Choose(FDialogSessionId session, int32 index); // once the text is read, an enabled choice

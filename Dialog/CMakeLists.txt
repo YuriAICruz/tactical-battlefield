@@ -11,6 +11,7 @@ add_library(Dialog SHARED
   Private/Core/DialogManager.cpp
   Private/Core/DialogPresent.cpp
   Private/Core/DialogState.cpp
+  Private/Core/DialogStorage.cpp
   Private/Core/DialogText.cpp
   Private/Core/DialogValidator.cpp
 )

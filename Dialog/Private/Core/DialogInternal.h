@@ -110,6 +110,7 @@ struct FDialogManager::FImpl
 	float autoDelay = 2.0f; // for scripted lines without their own delay
 	std::map<FName, FName> interactions; // target -> dialogue
 	uint32 textStamp = 0; // bumped when lines have to be wrapped again
+	bool saving = true;
 
 	void Lock(FDialogSession& session);
 	void Unlock(FDialogSession& session);
@@ -118,6 +119,7 @@ struct FDialogManager::FImpl
 	bool Skip(FDialogSession& session);
 	void AutoAdvance(FDialogSession& session, float seconds);
 	void CheckSpeaker(FDialogSession& session); // handles a speaker who is gone
+	void RescueChoices(FDialogSession& session); // handles a question with nothing to pick
 
 	FDialogShown Signature(const FDialogSession& session) const;
 	void Present();

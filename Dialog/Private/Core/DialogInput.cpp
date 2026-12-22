@@ -164,6 +164,7 @@ bool FDialogManager::FImpl::Choose(FDialogSession& session, int32 index)
 		chosen[session.graph->definition.id + "/" + session.Node().id] = choice.id;
 	}
 	session.choice = index;
+	session.resume = 0;
 	// Waiting while the choice is handled: nothing else can be picked meanwhile.
 	session.state = EDialogState::Waiting;
 	Emit(EDialogEvent::LineFinished, session);
