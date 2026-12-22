@@ -100,6 +100,52 @@ inline FDialogCondition When(const std::string& source, const std::string& key, 
 	return {source, key, compare, FDialogValue::Number(value)};
 }
 
+// Events as "type:node" (":choice" added for a choice).
+struct FLog
+{
+	std::vector<std::string> events;
+
+	void Watch(FDialogManager& manager)
+	{
+		manager.Subscribe([this](const FDialogEvent& event) {
+			const char* names[] = {"start", "line", "done", "choice", "finish", "cancel", "error"};
+			std::string text = names[static_cast<int>(event.type)] + (":" + event.nodeId);
+			events.push_back(event.choiceId.empty() ? text : text + ":" + event.choiceId);
+		});
+	}
+
+	std::string All() const
+	{
+		std::string all;
+		for (const std::string& event : events)
+		{
+			all += (all.empty() ? "" : " ") + event;
+		}
+		return all;
+	}
+};
+
+// Game actions as "type:key:number"; remembers the tokens to complete.
+struct FActions : IDialogActions
+{
+	std::vector<std::string> calls;
+	std::vector<uint64> tokens;
+
+	void Execute(uint32, const FDialogAction& action, uint64 token) override
+	{
+		calls.push_back(action.type + ":" + action.key + ":" + std::to_string(action.value.number));
+		if (token != 0)
+		{
+			tokens.push_back(token);
+		}
+	}
+};
+
+inline FDialogAction Act(const std::string& type, const std::string& key, int64 value = 0)
+{
+	return {type, key, FDialogValue::Number(value)};
+}
+
 inline FDialogSessionId Run(FDialogManager& manager, const FDialogDefinition& definition)
 {
 	manager.Register(definition);

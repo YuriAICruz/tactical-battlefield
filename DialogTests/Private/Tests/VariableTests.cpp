@@ -12,11 +12,6 @@ std::string Shown(const std::string& text, FDialogManager& manager, FTexts& text
 	const FDialogView view = manager.GetView(session);
 	return view.lines.empty() ? std::string() : view.lines.front();
 }
-
-FDialogAction Act(const std::string& type, const std::string& key, int64 value)
-{
-	return {type, key, FDialogValue::Number(value)};
-}
 }
 
 DIALOG_TEST(PlaceholderTest, "Variable.T061_T066_Placeholders")
