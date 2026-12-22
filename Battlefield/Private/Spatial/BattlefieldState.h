@@ -7,11 +7,13 @@ struct FBattlefield::FState
 	{
 		FGrid grid;
 		std::vector<uint32> occupant; // unit id per cell, 0 = free
+		FHeightMap heights;
 
 		// The terrain id of a cell is its grid tag.
 		FLayer(uint16 width, uint16 height) :
 			grid(width, height),
-			occupant(static_cast<size_t>(width) * height, 0)
+			occupant(static_cast<size_t>(width) * height, 0),
+			heights(width, height)
 		{
 		}
 

@@ -1,6 +1,7 @@
 #pragma once
 #include "Platform/CoreTypes.h"
 #include "Core/Grid.h"
+#include "Core/HeightMap.h"
 #include "Enums/Teams.h"
 #include "Math/GridShapes.h"
 #include <functional>
@@ -31,6 +32,24 @@ struct FTerrainType
 	bool blocksSight = false;
 	int32 concealment = 0; // client meaning (percent, level...)
 	uint32 environment = 0; // client bit flags (wet, dark, flammable...)
+	float sightHeight = 0.0f; // height of a sight blocker above its ground; 0 = blocks at any height
+};
+
+// How something moves. The defaults ignore heights.
+struct FMoveRules
+{
+	EAdjacency adjacency = EAdjacency::Four;
+	float maxStepUp = 1.0e9f; // highest rise between two cell heights
+	float maxDrop = 1.0e9f; // highest fall
+	float maxSlope = 90.0f; // steepest cell that may be entered, in degrees
+	float climbCost = 0.0f; // extra cost per world unit climbed
+	float tileSize = 1.0f;
+};
+
+struct FPathResult
+{
+	std::vector<FSpot> spots; // origin positions, start included
+	float cost = 0.0f;
 };
 
 struct FUnitRecord
@@ -87,6 +106,8 @@ struct FBattlefieldConfig
 	std::vector<FTerrainType> terrainTypes; // id 0 is the plain default and need not be listed
 	std::vector<int32> terrain; // row-major terrain ids; empty means all 0
 	std::vector<FUnitRecord> units;
+	std::vector<int16> corners; // (width + 1) x (height + 1) height steps; empty means flat
+	float heightStep = 1.0f;
 };
 
 enum class EBattlefieldChange : uint8
@@ -97,7 +118,8 @@ enum class EBattlefieldChange : uint8
 	UnitMoved,
 	Reset,
 	Zone, // a deployment zone or restricted area was added or removed; id is its id
-	Restriction
+	Restriction,
+	Height
 };
 
 struct FBattlefieldChange
@@ -201,6 +223,28 @@ public:
 	EDeployResult CheckDeployment(const FUnitRecord& unit) const;
 	bool Deploy(const FUnitRecord& unit); // CheckDeployment + RegisterUnit
 
+	// Heights
+	const FHeightMap* GetHeights(int32 layer = 0) const; // null for a bad layer
+	bool SetHeights(int32 layer, const FHeightMap& heights); // same size as the battlefield
+	float GetElevation(const FSpot& spot) const; // 0 outside
+	float GetElevationDelta(const FSpot& from, const FSpot& to) const; // from - to
+	float GetUnitElevationDelta(uint32 a, uint32 b) const; // at their origins; 0 when unknown
+
+	// Movement. A unit cannot pass through units, impassable terrain or restricted cells, and a diagonal step needs
+	// both side cells open. A step costs 1 + terrain weight + climbCost * rise (diagonals cost the same).
+	bool CanStep(uint32 unitId, const FSpot& destination, const FMoveRules& rules) const; // destination adjacent
+	bool FindPath(uint32 unitId, const FSpot& goal, const FMoveRules& rules, FPathResult& out,
+	              float maxCost = 1.0e9f) const;
+	void GetReachable(uint32 unitId, float budget, const FMoveRules& rules, std::vector<FSpot>& out) const;
+
+	// Sight from eyeHeight above the ground of `from` to targetHeight above `to`, on one layer. Ground and sight
+	// blockers that reach above the line stop it; two blockers squeezing a corner stop it. Symmetric when the two
+	// heights are swapped with the ends.
+	bool HasLineOfSight(const FSpot& from, const FSpot& to, float eyeHeight = 1.0f, float targetHeight = 1.0f) const;
+	// The cells that stop that line.
+	std::vector<FSpot> GetSightBlockers(const FSpot& from, const FSpot& to, float eyeHeight = 1.0f,
+	                                    float targetHeight = 1.0f) const;
+
 	// Change notices. Listeners run after the change; they must not change the battlefield.
 	using FListener = std::function<void(const FBattlefieldChange&)>;
 	int32 Subscribe(FListener listener);
@@ -208,6 +252,25 @@ public:
 
 private:
 	struct FState;
+
+	struct FSearchNode
+	{
+		FSpot spot;
+		FSpot parent;
+		float cost = 0.0f;
+		bool done = false;
+	};
+
+	// Cost of moving `unit` to the adjacent `destination`; negative when it may not.
+	float StepCost(const FUnitRecord& unit, const FSpot& destination, const FMoveRules& rules) const;
+	uint64 SearchKey(const FSpot& spot) const
+	{
+		return (static_cast<uint64>(spot.layer) << 32) |
+			(static_cast<uint64>(spot.y) * GetWidth() + static_cast<uint64>(spot.x));
+	}
+	// Dijkstra over unit origins; stops early at `goal`.
+	void Search(const FUnitRecord& unit, const FMoveRules& rules, float maxCost, const FSpot* goal,
+	            std::map<uint64, FSearchNode>& nodes) const;
 
 	void Publish(EBattlefieldChange type, uint32 id, const FSpot& spot) const;
 	void ApplyTerrain(const FSpot& spot, const FTerrainType& type);
