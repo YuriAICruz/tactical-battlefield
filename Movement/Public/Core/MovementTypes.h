@@ -52,7 +52,7 @@ enum class EMoveResult : uint8
 	Scripted, // a script that the player may not interrupt is running
 	Cancelled, // ScriptFinished only: ended before its last step
 	// An object is in the way and cannot be pushed. The PushFailed event's result says why: Immovable (stuck for
-	// now), Busy (still sliding), Blocked or OutOfBounds (no room behind it).
+	// now), Locked, Busy (still sliding), Blocked or OutOfBounds (no room behind it), TooHeavy or NotAllowed.
 	PushFailed,
 	TooHeavy, // PushFailed events only: not enough strength behind it
 	NotAllowed // PushFailed events only: not that way, not onto that floor, or the object's condition said no

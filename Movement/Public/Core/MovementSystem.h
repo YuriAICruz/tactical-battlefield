@@ -39,7 +39,8 @@ public:
 	// together, and the object's cell must be free. Refusals are reported with PushFailed.
 	// An object also refuses by its own rules (FObjectDef): locked, direction, floor tag, weight, condition. Heavy
 	// objects need helpers: actors standing still beside the object, facing it. With SetMaxPushChain above 1, a row
-	// of up to that many pushable objects moves together; if one cannot, none does.
+	// of up to that many pushable objects moves together; if one cannot, none does. A row needs the strength of its
+	// heaviest object only, not the sum: the chain limit is what bounds how much one push moves.
 	bool SetObjectMovable(FThingId id, bool movable);
 	bool SetObjectLocked(FThingId id, bool locked);
 	void SetMaxPushChain(int32 objects);

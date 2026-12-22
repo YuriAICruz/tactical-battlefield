@@ -99,10 +99,11 @@ EMoveResult FMovementSystem::CanShift(const FActor& actor, const FObject& object
 }
 
 // The actor steps into `to`, which the grid says is taken. Started: the objects there were pushed and `to` is free.
-// Blocked: there is nothing to push. PushFailed: there is, but it cannot move (reported by an event).
+// Blocked: there is nothing this actor can push (a wall, an actor, a fixed object); no event.
+// PushFailed: there is a pushable object, but it cannot move (reported by an event).
 EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration)
 {
-	// A wall under an object (the map changed) still stops the actor, so the object must stay too.
+	// A floor that became impassable under an object still stops the actor, so the object must stay too.
 	FObject* first = BlockingObjectOn(to);
 	if (first == nullptr || !first->def.pushable || !actor.def.canPush || mGrid.TryGetTile(to)->IsWeightBlocked())
 	{
