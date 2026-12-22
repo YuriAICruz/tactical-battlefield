@@ -24,12 +24,27 @@ public:
 	// False for id 0 or a used id, a cell that is outside or blocked, or an unsupported facing.
 	bool AddActor(const FActorDef& def);
 
-	// One step. Turns the actor first, so a blocked step still changes the facing.
+	// One step. Turns the actor first, so a step refused by the map (Blocked, OutOfBounds) still changes the facing;
+	// Busy, Paused, Detached and Unsupported change nothing. A refused step is not queued.
 	EMoveResult RequestMove(FThingId id, EDirection direction);
 	// Turns without moving. False for an unknown actor or a direction the actor does not support.
 	bool Face(FThingId id, EDirection direction);
 
-	// Moves time forward. Negative values are ignored.
+	// Frees the actor's cell and drops it, also in the middle of a step.
+	bool RemoveActor(FThingId id);
+	// Puts the actor on a free cell at once, without walking. A step in progress is cancelled.
+	bool Teleport(FThingId id, FCell cell);
+
+	// Speed. Changes apply from the next step. The scale multiplies the speed (2 = twice as fast); it must be positive.
+	bool SetDurations(FThingId id, double walk, double run);
+	bool SetSpeedScale(FThingId id, double scale);
+	bool SetRunning(FThingId id, bool running);
+
+	// While paused no time passes and no step starts.
+	void SetPaused(bool paused);
+	bool IsPaused() const;
+
+	// Moves time forward. Values that are not positive are ignored; one call counts at most an hour.
 	void Advance(double seconds);
 
 	bool GetCell(FThingId id, FCell& cell) const;
@@ -48,6 +63,9 @@ private:
 	FActor* Find(FThingId id);
 	const FActor* Find(FThingId id) const;
 	bool Turn(FActor& actor, EDirection direction);
+	// Ends the step where the grid already has the actor.
+	void StopStep(FActor& actor, EMovementEvent event);
+	bool OnGrid(const FActor& actor) const;
 	void Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to,
 	          EMoveResult result = EMoveResult::Started);
 	void Dispatch();
@@ -58,6 +76,7 @@ private:
 	std::deque<FMovementEvent> mEvents;
 	uint32 mNextListener = 1;
 	bool mDispatching = false;
+	bool mPaused = false;
 	double mSeconds = 0.0; // total time given to Advance
 	int64 mClock = 0; // microseconds already simulated
 };

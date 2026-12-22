@@ -740,6 +740,21 @@ void FGrid::RemoveUnitFromTile(const FGridEntity* target)
 	}
 }
 
+void FGrid::ForgetUnit(const FGridEntity* target)
+{
+	const auto it = mActorPositions.find(const_cast<FGridEntity*>(target));
+	if (it == mActorPositions.end())
+	{
+		return;
+	}
+	FTileData* tile = GetTile(it->second);
+	if (tile != nullptr && tile->unit == target)
+	{
+		tile->unit = nullptr;
+	}
+	mActorPositions.erase(it);
+}
+
 void FGrid::ClearUnits()
 {
 	for (FTileData& tile : mTiles)

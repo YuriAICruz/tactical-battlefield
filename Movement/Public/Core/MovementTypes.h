@@ -38,7 +38,8 @@ enum class EMoveResult : uint8
 	Busy, // already moving
 	OutOfBounds,
 	Blocked,
-	Detached // the client moved or removed the actor's unit on the grid itself
+	Detached, // the client moved or removed the actor's unit on the grid itself
+	Paused
 };
 
 enum class EMovementEvent : uint8
@@ -46,7 +47,9 @@ enum class EMovementEvent : uint8
 	MoveStarted,
 	MoveFinished,
 	MoveBlocked,
-	FacingChanged
+	FacingChanged,
+	MoveCancelled, // a step was cut by a teleport or a removal (an interrupted step reports MoveFinished)
+	Teleported
 };
 
 struct FMovementEvent
@@ -64,6 +67,8 @@ struct FActorDef
 	FThingId id = 0;
 	FCell cell;
 	EDirection facing = EDirection::Down;
-	bool eightWayFacing = false;
+	bool eightWayFacing = false; // facing only: steps are always 4-way
 	double walkDuration = 0.15; // seconds per step; 0 = instant
+	double runDuration = 0.08;
+	bool interruptible = false; // a new step may cut the current one short
 };
