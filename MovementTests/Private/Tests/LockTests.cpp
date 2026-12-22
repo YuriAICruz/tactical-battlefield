@@ -111,6 +111,57 @@ MOVE_TEST(Lock, ScriptsWalkInCutscenesAndWaitWhenDisabled) // 54, 57
 	return true;
 }
 
+MOVE_TEST(Lock, LocksOnARunningScript) // 52, 54, 56
+{
+	FWorld w;
+	w.Add(1, 0, 0, 0.2);
+	w.moves.RunScript(1, {EDirection::Right, EDirection::Right, EDirection::Right});
+	w.moves.LockAll(ELockReason::Dialog);
+	w.moves.Advance(0.2);
+	TestTrue(TEXT("a dialog does not stop it"), w.At(1, 2, 0));
+	w.moves.Lock(1, ELockReason::Interaction);
+	w.moves.Advance(2.0);
+	TestTrue(TEXT("an interaction does, between steps"), w.At(1, 2, 0) && w.moves.IsScripted(1));
+	TestFalse(TEXT("Unlock does not release a LockAll"), w.moves.Unlock(1, ELockReason::Dialog));
+	w.moves.Unlock(1, ELockReason::Interaction);
+	w.moves.Advance(0.2);
+	TestTrue(TEXT("goes on"), w.At(1, 3, 0));
+	TestTrue(TEXT("teleport cancels"), w.moves.Teleport(1, {0, 1}) && !w.moves.IsScripted(1));
+	return true;
+}
+
+MOVE_TEST(Lock, PressDetails) // 52, 58
+{
+	FWorld w;
+	w.Add(1, 0, 0, 0.2);
+	w.moves.SetPaused(true);
+	w.moves.Lock(1, ELockReason::Dialog);
+	TestEqual(TEXT("locked wins over paused"), w.moves.Press(1, EDirection::Right), EMoveResult::Locked);
+	w.moves.Unlock(1, ELockReason::Dialog);
+	w.moves.SetPaused(false);
+	w.moves.Advance(1.0);
+	TestTrue(TEXT("no key was kept"), w.At(1, 0, 0));
+
+	FInputConfig config;
+	config.mode = EInputMode::Tap;
+	w.moves.SetInputConfig(config);
+	w.moves.RunScript(1, {EDirection::Right, EDirection::Right}, true);
+	TestEqual(TEXT("tap mid-step"), w.moves.Press(1, EDirection::Down), EMoveResult::Busy);
+	TestTrue(TEXT("a dropped tap leaves the script"), w.moves.IsScripted(1));
+
+	config.mode = EInputMode::Hold;
+	w.moves.SetInputConfig(config);
+	w.moves.Subscribe([&](const FMovementEvent& e)
+	{
+		if (e.type == EMovementEvent::ScriptFinished)
+		{
+			w.moves.Lock(1, ELockReason::Dialog);
+		}
+	});
+	TestEqual(TEXT("a lock from the listener counts"), w.moves.Press(1, EDirection::Down), EMoveResult::Locked);
+	return true;
+}
+
 MOVE_TEST(Lock, BlockedScriptEnds) // 57
 {
 	FWorld w;
