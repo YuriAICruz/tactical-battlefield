@@ -362,6 +362,10 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 	FEconomyResult result;
 	if (!transaction.postings.empty())
 	{
+		if (const EEconomyError error = AddFeesLocked(transaction, request.storage); error != EEconomyError::None)
+		{
+			return {error};
+		}
 		result = PostLocked(std::move(transaction));
 	}
 	if (result)
@@ -419,12 +423,21 @@ std::vector<FTransaction> FEconomy::GetHistory(const FHistoryFilter& filter) con
 
 void FEconomy::IndexHistoryLocked(size_t index)
 {
-	for (const FPosting& posting : mState.ledger[index].postings)
+	const auto add = [this, index](const std::string& account)
 	{
-		std::vector<size_t>& entries = mHistory[posting.account];
+		std::vector<size_t>& entries = mHistory[account];
 		if (entries.empty() || entries.back() != index)
 		{
 			entries.push_back(index);
 		}
+	};
+	const FTransaction& transaction = mState.ledger[index];
+	if (!transaction.account.empty())
+	{
+		add(transaction.account);
+	}
+	for (const FPosting& posting : transaction.postings)
+	{
+		add(posting.account);
 	}
 }

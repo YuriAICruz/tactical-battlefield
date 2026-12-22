@@ -36,6 +36,7 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E1 | merged, 369 tests pass |
 | E1b | merged, 375 tests pass |
 | E2 | merged, 395 tests pass |
+| E3 | merged, 407 tests pass |
 
 ## Review findings
 
@@ -45,4 +46,5 @@ Findings the Haiku reviewers raised, checked in the code.
 |---|---|---|
 | E1 | import with bad ids; `Notify` out of bounds; `UpdateResource` re-enabled a resource; request keys untested; checked net values applied; warning pragma scoped; `ECONOMY_STATIC` removed; small cleanups | full import validation (E7); ledger archiving (out of scope); `Export` copies the ledger (change notices come in E7); fields unused until later phases |
 | E1b | `GetBalances` and `GetStorages` visit only the account's own data; shared-room test added | "move into itself loses goods": already refused (test added); migrating E1 saves: none exist |
+| E3 | limits netted an exchange's two sides; period limits re-read the whole period each time; comments | each type has its own fee (an exchange is not a transfer); `Adjust` trusts its caller (documented); rates and fees are validated on import in E7; a refused correction or conversion may still create its empty system account |
 | E2 | "keep" met by already spent goods; source cap doubled by two lines; hash counts; history paging; `Earn` under one lock; includes; hashing moved out of `ExchangeLocked` | exchange ignores the overflow policy (`partial` governs it); an empty exchange succeeds without a record; `Greater` is used by E3; more splitting of `ExchangeLocked`; caching account totals |

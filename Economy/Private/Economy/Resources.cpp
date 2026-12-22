@@ -72,6 +72,20 @@ EEconomyError FEconomy::UpdateResource(const FResourceDef& definition)
 			}
 		}
 	}
+	// A new value or precision must not turn an existing rate into a source of value.
+	for (const auto& [pair, conversion] : mState.conversions)
+	{
+		if (pair.first != definition.id && pair.second != definition.id)
+		{
+			continue;
+		}
+		const FResourceDef& from = pair.first == definition.id ? definition : mState.resources.at(pair.first);
+		const FResourceDef& to = pair.second == definition.id ? definition : mState.resources.at(pair.second);
+		if (!IsFairRate(from, to, conversion.num, conversion.den))
+		{
+			return EEconomyError::NotAllowed;
+		}
+	}
 	const bool enabled = found->second.enabled;
 	found->second = WithDefaults(definition);
 	found->second.enabled = enabled;
@@ -84,6 +98,20 @@ bool FEconomy::IsUsedLocked(const std::string& resource) const
 	for (const auto& [key, amount] : mState.balances)
 	{
 		if (key.second == resource && amount != 0 && !EconomyUtil::IsSystemId(key.first))
+		{
+			return true;
+		}
+	}
+	for (const auto& [pair, conversion] : mState.conversions)
+	{
+		if (pair.first == resource || pair.second == resource)
+		{
+			return true;
+		}
+	}
+	for (const auto& [key, rule] : mState.fees)
+	{
+		if (key.second == resource)
 		{
 			return true;
 		}

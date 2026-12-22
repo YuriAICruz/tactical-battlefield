@@ -2,6 +2,7 @@
 # on it: a client links it next to Battlefield.
 
 add_library(Economy SHARED
+  Private/Economy/Controls.cpp
   Private/Economy/Economy.cpp
   Private/Economy/Post.cpp
   Private/Economy/Resources.cpp
