@@ -60,3 +60,13 @@ sloped cell between them.
 | Sight | `HasLineOfSight` and `GetSightBlockers` with eye and target heights; `FTerrainType::sightHeight` |
 
 On a flat map `HasLineOfSight` gives the same answer as `FGrid::HasLineOfFire`.
+
+## Objects, footprints and rotation (phase 4)
+
+| Topic | Calls |
+|---|---|
+| Objects | `AddObject`, `MoveObject`, `RemoveObject`, `GetObjectsAt`; `FEnvironmentObject` has a free `kind` |
+| Heights | every thing takes `[bottom, top)` above the ground; `GetOccupants`, `Collides` |
+| Effects | `blocksMove` stops solid things, `extraCost` slows, `blocksSight` hides |
+| Units | footprint of any shape, `height`, `RotateUnit` in quarter turns; one unit per cell per layer |
+| Navigation | `SetMoveRules`, then `FindPath(id, goal, out)` |

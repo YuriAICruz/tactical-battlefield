@@ -36,6 +36,8 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q19 | 3 | Fix three new assertions that did not compile? | Fixed before the test ever ran, with the same expected values and tolerance. |
 | Q20 | 3 | Reviewer: a large unit is checked for height changes on cells it already covers. | Kept: every part of the body really moves from one cell to the next, so the limits apply to it. |
 | Q21 | 3 | Reviewer: use flat arrays and fewer copies in the path search. | Lookups fixed now; the rest waits for the phase 13 benchmarks. |
+| Q22 | 4 | **Needs your yes.** `Hellmarch.Spatial.Objects.B50_LargeUnitsNeedRoom` fails because its map is wrong (3 rows cannot let a 2-row unit pass a rock in row 1). | Left unchanged and failing. Proposed: in `SpatialObjectTests.cpp`, `Field(6, 3)` becomes `Field(6, 4)` and the second rock moves from `(3, 2)` to `(3, 3)`. `B50_LargeUnitsGoAroundWhereTheyFit` already covers the behaviour. |
+| Q23 | 4 | Two units in one cell at different heights? | One unit per cell per layer; objects may sit above or below. Stacked units use layers (phase 6). |
 
 ## Follow-ups outside this job
 
