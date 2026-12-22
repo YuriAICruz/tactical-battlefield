@@ -372,6 +372,33 @@ bool MinimumQuantitiesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(KeptResourcesAreNotSpentTest) // T107, review
+bool KeptResourcesAreNotSpentTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Stocked(economy);
+	const FNeed pay{{{{"coins", 60}}}};
+	const FNeed hold{{{{"coins", 60, 0, true}}}};
+	TestTrue(TEXT("Spent coins do not count as held"),
+		economy.Exchange(ForPlayer({pay, hold})).error == EEconomyError::BelowMinimum);
+	TestTrue(TEXT("In either order"),
+		economy.Exchange(ForPlayer({hold, pay})).error == EEconomyError::BelowMinimum);
+	FExchange partial = ForPlayer({FNeed{{{{"wood", 1}, {"food", 1, 0, true}}}}});
+	partial.partial = true;
+	TestTrue(TEXT("A missing condition refuses a partial exchange"),
+		economy.Exchange(partial).error == EEconomyError::BelowMinimum);
+	TestTrue(TEXT("Nothing taken"), Held(economy, "coins") == 100 && Held(economy, "wood") == 10);
+	economy.RegisterSource({"mine", {}, 10});
+	TestTrue(TEXT("Two lines share one limit"), economy.Earn("player", "mine", {{"wood", 10}, {"wood", 10}}).error ==
+		EEconomyError::NotAllowed);
+	FHistoryFilter page;
+	page.limit = 1;
+	page.afterId = 1;
+	const std::vector<FTransaction> found = economy.GetHistory(page);
+	TestTrue(TEXT("One page"), found.size() == 1 && found[0].id == 2);
+	return true;
+}
+
 ECONOMY_TEST(AlternativeResourcesTest) // T108, T109
 bool AlternativeResourcesTest::RunTest(const FString& Parameters)
 {
