@@ -13,6 +13,7 @@ add_library(BattlefieldTests SHARED
   Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp
   Private/Tests/TextSequenceTests.cpp
+  Private/Tests/SpatialCoreTests.cpp
 )
 
 target_include_directories(BattlefieldTests
