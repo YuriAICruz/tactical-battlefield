@@ -14,7 +14,7 @@ FDialogSession* FDialogManager::FImpl::Find(FDialogSessionId id)
 
 // Goes to `target` and on through the nodes that need nobody, until a line waits or the dialogue ends. A loop, not
 // recursion: a chain of action-only nodes can be long.
-void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target)
+void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target, size_t from)
 {
 	const int32 limit = static_cast<int32>(session.graph->definition.nodes.size()) * 2 + 16;
 	int32 jumps = 0;
@@ -22,19 +22,24 @@ void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target)
 	{
 		session.node = target;
 		session.speakerGone = false;
+		session.choice = -1;
 		if (target < 0)
 		{
 			session.state = EDialogState::Finished;
+			Emit(EDialogEvent::Finished, session);
 			return;
 		}
 		if (steps > limit)
 		{
-			Cancel(session);
+			Fail(session, "the dialogue goes round without stopping");
 			return;
 		}
 
 		const FDialogNode& node = session.Node();
-		RunActions(session, node.actions);
+		if (!RunActions(session, node.actions, node.id, steps == 0 ? from : 0))
+		{
+			return; // waiting
+		}
 		if (node.actionOnly && node.choices.empty())
 		{
 			target = Following(session);
@@ -51,7 +56,7 @@ void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target)
 			{
 				if (++jumps > kMaxJumps)
 				{
-					Cancel(session);
+					Fail(session, "no speaker is left to go on");
 					return;
 				}
 				target = jump;
@@ -67,14 +72,37 @@ void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target)
 		{
 			if (node.fallback.empty() || ++jumps > kMaxJumps)
 			{
-				Cancel(session);
+				Fail(session, "no choice can be picked");
 				return;
 			}
 			target = session.graph->ids.at(node.fallback);
 			continue;
 		}
+		if (session.missingText)
+		{
+			Emit(EDialogEvent::Error, session, {}, "missing text '" + node.textId + "'");
+		}
+		Emit(EDialogEvent::LineShown, session);
 		return;
 	}
+}
+
+void FDialogManager::FImpl::Fail(FDialogSession& session, const std::string& message)
+{
+	Emit(EDialogEvent::Error, session, {}, message);
+	Cancel(session);
+}
+
+// Runs the rest of the picked choice's actions, then follows it.
+void FDialogManager::FImpl::FinishChoice(FDialogSession& session, size_t from)
+{
+	const FDialogNode& node = session.Node();
+	const FDialogChoice& choice = node.choices[static_cast<size_t>(session.choice)];
+	if (!RunActions(session, choice.actions, node.id + "/" + std::to_string(session.choice), from))
+	{
+		return; // waiting
+	}
+	Enter(session, choice.next.empty() ? -1 : session.graph->ids.at(choice.next));
 }
 
 // Decides which choices can be picked. False: none.
@@ -128,6 +156,8 @@ void FDialogManager::FImpl::Cancel(FDialogSession& session)
 {
 	session.state = EDialogState::Cancelled;
 	session.node = -1;
+	session.token = 0;
+	Emit(EDialogEvent::Cancelled, session);
 }
 
 // Where the current node leads when no choice is involved.
@@ -169,6 +199,7 @@ bool FDialogManager::FImpl::Advance(FDialogSession& session)
 	{
 		return false;
 	}
+	Emit(EDialogEvent::LineFinished, session);
 	Enter(session, Following(session));
 	return true;
 }

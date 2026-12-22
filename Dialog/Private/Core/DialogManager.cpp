@@ -78,7 +78,7 @@ void FDialogManager::SetPageSize(int32 columns, int32 rows)
 	}
 	mImpl->columns = columns;
 	mImpl->rows = rows;
-	Rewrap();
+	Rewrap(); // not queued: it moves no session
 }
 
 // Lines on screen follow a new language or window size. They go back to their first page, fully shown.
@@ -102,44 +102,75 @@ FDialogSessionId FDialogManager::Create(const FName& dialogId)
 		return 0;
 	}
 	const FDialogSessionId id = ++mImpl->lastSession;
-	mImpl->sessions[id].graph = found->second;
+	FDialogSession& session = mImpl->sessions[id];
+	session.id = id;
+	session.graph = found->second;
 	return id;
 }
 
 bool FDialogManager::Start(FDialogSessionId session)
 {
-	FDialogSession* found = mImpl->Find(session);
-	if (!found || found->state != EDialogState::Created)
-	{
-		return false;
-	}
-	mImpl->Enter(*found, 0);
-	return true;
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session] {
+		FDialogSession* found = impl->Find(session);
+		if (!found || found->state != EDialogState::Created)
+		{
+			return false;
+		}
+		found->state = EDialogState::Waiting; // no second start from a listener
+		impl->Emit(EDialogEvent::Started, *found);
+		impl->Enter(*found, 0);
+		return true;
+	});
 }
 
 bool FDialogManager::Next(FDialogSessionId session)
 {
-	FDialogSession* found = mImpl->Find(session);
-	return found && mImpl->Advance(*found);
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session] {
+		FDialogSession* found = impl->Find(session);
+		return found && impl->Advance(*found);
+	});
 }
 
 bool FDialogManager::Confirm(FDialogSessionId session)
 {
-	FDialogSession* found = mImpl->Find(session);
-	return found && mImpl->Confirm(*found);
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session] {
+		FDialogSession* found = impl->Find(session);
+		return found && impl->Confirm(*found);
+	});
 }
 
 bool FDialogManager::Choose(FDialogSessionId session, int32 index)
 {
-	FDialogSession* found = mImpl->Find(session);
-	return found && mImpl->Choose(*found, index);
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session, index] {
+		FDialogSession* found = impl->Find(session);
+		return found && impl->Choose(*found, index);
+	});
 }
 
 void FDialogManager::SetState(const IDialogState* state) { mImpl->state = state; }
 
 bool FDialogManager::Remove(FDialogSessionId session)
 {
-	return mImpl->sessions.erase(session) > 0;
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session] { return impl->sessions.erase(session) > 0; });
+}
+
+bool FDialogManager::Cancel(FDialogSessionId session)
+{
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session] {
+		FDialogSession* found = impl->Find(session);
+		if (!found || (!found->IsActive() && found->state != EDialogState::Waiting))
+		{
+			return false;
+		}
+		impl->Cancel(*found);
+		return true;
+	});
 }
 
 void FDialogManager::Tick(float seconds)
@@ -148,19 +179,23 @@ void FDialogManager::Tick(float seconds)
 	{
 		return;
 	}
-	for (auto& [id, session] : mImpl->sessions)
-	{
-		if (!session.IsActive())
+	FImpl* impl = mImpl.get();
+	impl->Do([impl, seconds] {
+		for (auto& [id, session] : impl->sessions)
 		{
-			continue;
+			if (!session.IsActive())
+			{
+				continue;
+			}
+			if (impl->IsRevealing(session))
+			{
+				session.revealed = std::min<double>(session.pageLength,
+				                                    session.revealed + seconds * impl->SpeedOf(session));
+			}
+			impl->RepeatHeld(session, seconds);
 		}
-		if (mImpl->IsRevealing(session))
-		{
-			session.revealed = std::min<double>(session.pageLength,
-			                                    session.revealed + seconds * mImpl->SpeedOf(session));
-		}
-		mImpl->RepeatHeld(session, seconds);
-	}
+		return true;
+	});
 }
 
 bool FDialogManager::SetSessionTextSpeed(FDialogSessionId session, float charactersPerSecond)
@@ -185,18 +220,22 @@ void FDialogManager::NotifyAvailable(const FName& speakerId)
 
 void FDialogManager::NotifyUnavailable(const FName& speakerId)
 {
-	mImpl->gone.insert(speakerId);
-	for (auto& [id, session] : mImpl->sessions)
-	{
-		if (session.IsActive() && session.Node().speakerId == speakerId)
+	FImpl* impl = mImpl.get();
+	impl->Do([impl, speakerId] {
+		impl->gone.insert(speakerId);
+		for (auto& [id, session] : impl->sessions)
 		{
-			const int32 jump = mImpl->SpeakerLeft(session);
-			if (jump >= 0)
+			if (session.IsActive() && session.Node().speakerId == speakerId)
 			{
-				mImpl->Enter(session, jump);
+				const int32 jump = impl->SpeakerLeft(session);
+				if (jump >= 0)
+				{
+					impl->Enter(session, jump);
+				}
 			}
 		}
-	}
+		return true;
+	});
 }
 
 EDialogState FDialogManager::GetState(FDialogSessionId session) const

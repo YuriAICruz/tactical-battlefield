@@ -1,5 +1,6 @@
 #pragma once
 #include "Core/DialogDefinition.h"
+#include "Core/DialogEvents.h"
 #include "Core/DialogPorts.h"
 #include "Core/DialogValidator.h"
 #include "Core/DialogView.h"
@@ -14,6 +15,7 @@ enum class EDialogState : uint8
 	Created,
 	Showing, // a line waits to be advanced
 	Choosing, // a line waits for a choice
+	Waiting, // an action has to be completed first
 	Finished,
 	Cancelled
 };
@@ -27,6 +29,8 @@ enum class EDialogCommand : uint8
 	Down
 };
 
+// Calls made from inside a listener or a port are queued: they run, in order, when the current call ends, and return
+// true at once.
 class DIALOG_API FDialogManager
 {
 public:
@@ -70,6 +74,12 @@ public:
 	FDialogValue GetGlobal(const FName& name) const; // 0 when never set
 	FDialogValue GetLocal(FDialogSessionId session, const FName& name) const;
 	bool Remove(FDialogSessionId session);
+	bool Cancel(FDialogSessionId session); // ends an active or waiting session
+	bool Complete(uint64 token); // the action a session waits for is done
+
+	uint32 Subscribe(FDialogListener listener); // returns a handle for Unsubscribe
+	bool Unsubscribe(uint32 handle);
+	void SetActions(IDialogActions* actions);
 	void Tick(float seconds); // reveals text
 	bool SetSessionTextSpeed(FDialogSessionId session, float charactersPerSecond); // < 0 = the manager's
 	void NotifyUnavailable(const FName& speakerId); // remembered until NotifyAvailable

@@ -41,23 +41,29 @@ bool FDialogManager::ReleaseAction(FDialogSessionId session, const FName& action
 
 bool FDialogManager::Press(FDialogSessionId session, EDialogCommand command)
 {
-	FDialogSession* found = mImpl->Find(session);
-	if (!found || !found->IsActive() || !found->inputEnabled)
-	{
-		return false;
-	}
-	// A key that is still down was already handled: one press, one step.
-	if (!found->held.emplace(command, mImpl->repeatDelay).second)
-	{
-		return false;
-	}
-	return mImpl->Handle(*found, command);
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session, command] {
+		FDialogSession* found = impl->Find(session);
+		if (!found || !found->IsActive() || !found->inputEnabled)
+		{
+			return false;
+		}
+		// A key that is still down was already handled: one press, one step.
+		if (!found->held.emplace(command, impl->repeatDelay).second)
+		{
+			return false;
+		}
+		return impl->Handle(*found, command);
+	});
 }
 
 bool FDialogManager::Release(FDialogSessionId session, EDialogCommand command)
 {
-	FDialogSession* found = mImpl->Find(session);
-	return found && found->held.erase(command) > 0;
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session, command] {
+		FDialogSession* found = impl->Find(session);
+		return found && found->held.erase(command) > 0;
+	});
 }
 
 bool FDialogManager::SetInputEnabled(FDialogSessionId session, bool enabled)
@@ -160,8 +166,12 @@ bool FDialogManager::FImpl::Choose(FDialogSession& session, int32 index)
 		session.history.emplace_back(session.Node().id, choice.id);
 		chosen[session.graph->definition.id + "/" + session.Node().id] = choice.id;
 	}
-	RunActions(session, choice.actions);
-	Enter(session, choice.next.empty() ? -1 : session.graph->ids.at(choice.next));
+	session.choice = index;
+	// Waiting while the choice is handled: nothing else can be picked meanwhile.
+	session.state = EDialogState::Waiting;
+	Emit(EDialogEvent::LineFinished, session);
+	Emit(EDialogEvent::ChoiceMade, session, choice.id);
+	FinishChoice(session, 0);
 	return true;
 }
 

@@ -20,6 +20,15 @@ public:
 	virtual bool Query(const FName& source, const FName& key, FDialogValue& out) const = 0;
 };
 
+// The game's side of actions: quests, inventory, animations... When `token` is not 0 the session waits until
+// FDialogManager::Complete(token) is called (from here or later).
+class IDialogActions
+{
+public:
+	virtual ~IDialogActions() = default;
+	virtual void Execute(uint32 session, const FDialogAction& action, uint64 token) = 0;
+};
+
 // Who is still there (actors, speakers).
 class IDialogWorld
 {
