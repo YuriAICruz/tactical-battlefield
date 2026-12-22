@@ -6,6 +6,7 @@ add_library(Economy SHARED
   Private/Economy/Post.cpp
   Private/Economy/Resources.cpp
   Private/Economy/Storage.cpp
+  Private/Economy/Trade.cpp
 )
 add_library(Economy::Economy ALIAS Economy)
 
