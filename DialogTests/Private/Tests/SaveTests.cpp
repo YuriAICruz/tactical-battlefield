@@ -119,6 +119,41 @@ DIALOG_TEST(RestoreWaitTest, "Save.T118_RestoreWaitingAndSuspended")
 	return true;
 }
 
+DIALOG_TEST(RestoreEdgeTest, "Save.T118_ChangedGameAndBadValues")
+{
+	FDialogNode ask = Line("ask");
+	ask.choices = {Choice("go", "")};
+	ask.choices[0].conditions = {When("global", "open", EDialogCompare::Equal, 1)};
+	FDialogNode closed = Line("closed");
+	FDialogNode stuck = ask;
+	ask.fallback = "closed";
+
+	FDialogManager manager;
+	manager.SetGlobal("open", FDialogValue::Number(1));
+	FDialogSessionId session = Run(manager, Dialog("a", {ask, closed}));
+	manager.SetInputEnabled(session, false);
+	FDialogSnapshot snapshot;
+	manager.Save(session, snapshot);
+	FDialogSessionId restored = manager.Restore(snapshot);
+	TestFalse(TEXT("input stays off"), manager.Press(restored, EDialogCommand::Confirm));
+	manager.SetGlobal("open", FDialogValue::Number(0));
+	restored = manager.Restore(snapshot);
+	TestEqual(TEXT("fallback"), NodeId(manager, restored), std::string("closed"));
+
+	manager.Suspend(session);
+	TestTrue(TEXT("resume"), manager.Resume(session));
+	TestEqual(TEXT("fallback on resume"), NodeId(manager, session), std::string("ask"));
+
+	snapshot.choice = -2;
+	TestEqual(TEXT("bad choice value"), manager.Restore(snapshot), FDialogSessionId{0});
+
+	manager.Register(Dialog("a", {stuck, closed}));
+	snapshot.choice = -1;
+	restored = manager.Restore(snapshot);
+	TestEqual(TEXT("nothing to pick"), manager.GetState(restored), EDialogState::Cancelled);
+	return true;
+}
+
 DIALOG_TEST(IsolationTest, "Save.T120_SessionsDoNotInterfere")
 {
 	FDialogNode ask = Line("ask");
