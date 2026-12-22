@@ -151,7 +151,7 @@ MOVE_TEST(Input, NewestDirectionWins) // 29, 9
 
 MOVE_TEST(Input, PriorityCanChange) // 30
 {
-	const auto WalkTwoKeys = [](EInputPriority priority, EDirection first, EDirection second)
+	const auto WalkTwoKeys = [](EInputPriority priority, EDirection first, EDirection second, double wait = 0.3)
 	{
 		FRow w;
 		FInputConfig config = Config();
@@ -159,7 +159,7 @@ MOVE_TEST(Input, PriorityCanChange) // 30
 		w.moves.SetInputConfig(config);
 		w.moves.Press(1, first);
 		w.moves.Press(1, second);
-		w.moves.Advance(0.3); // the first repeat
+		w.moves.Advance(wait); // 0.3: the first repeat of the first key
 		FCell cell;
 		w.moves.GetCell(1, cell);
 		return cell;
@@ -169,6 +169,35 @@ MOVE_TEST(Input, PriorityCanChange) // 30
 	         WalkTwoKeys(EInputPriority::Vertical, EDirection::Down, EDirection::Right) == FCell(0, 2));
 	TestTrue(TEXT("horizontal"),
 	         WalkTwoKeys(EInputPriority::Horizontal, EDirection::Right, EDirection::Down) == FCell(2, 0));
+	// The preferred axis wins also when it is the newer key, and Newest takes the newer one: it walks as soon as
+	// the first key's step ends.
+	TestTrue(TEXT("vertical, pressed second"),
+	         WalkTwoKeys(EInputPriority::Vertical, EDirection::Right, EDirection::Down, 0.1) == FCell(1, 1));
+	TestTrue(TEXT("horizontal, pressed second"),
+	         WalkTwoKeys(EInputPriority::Horizontal, EDirection::Down, EDirection::Right, 0.1) == FCell(1, 1));
+	TestTrue(TEXT("newest"),
+	         WalkTwoKeys(EInputPriority::Newest, EDirection::Right, EDirection::Down, 0.1) == FCell(1, 1));
+	return true;
+}
+
+MOVE_TEST(Input, InitialDelayIsConfigurable) // 27, 23
+{
+	FRow w;
+	FInputConfig config = Config();
+	config.initialDelay = 0.8;
+	w.moves.SetInputConfig(config);
+	w.moves.Press(1, EDirection::Right);
+	w.moves.Advance(0.79);
+	TestEqual(TEXT("still waiting"), w.X(), 1);
+	w.moves.Advance(0.02);
+	TestEqual(TEXT("repeats"), w.X(), 2);
+
+	FRow early;
+	early.moves.Press(1, EDirection::Right);
+	early.moves.Advance(0.2);
+	early.moves.Release(1, EDirection::Right);
+	early.moves.Advance(2.0);
+	TestEqual(TEXT("released before the delay"), early.X(), 1);
 	return true;
 }
 
@@ -177,9 +206,17 @@ MOVE_TEST(Input, PauseAndListeners) // 23, 40
 	FRow w;
 	w.moves.SetPaused(true);
 	TestEqual(TEXT("paused"), w.moves.Press(1, EDirection::Right), EMoveResult::Paused);
+	w.moves.Release(1, EDirection::Right);
 	w.moves.SetPaused(false);
 	w.moves.Advance(1.0);
-	TestEqual(TEXT("the press was not kept"), w.X(), 0);
+	TestEqual(TEXT("released during the pause"), w.X(), 0);
+
+	FRow kept;
+	kept.moves.SetPaused(true);
+	kept.moves.Press(1, EDirection::Right);
+	kept.moves.SetPaused(false);
+	kept.moves.Advance(0.05);
+	TestEqual(TEXT("still held: walks"), kept.X(), 1);
 
 	w.moves.Subscribe([&](const FMovementEvent& e)
 	{
