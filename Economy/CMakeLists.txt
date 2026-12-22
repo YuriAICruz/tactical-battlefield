@@ -4,6 +4,8 @@
 add_library(Economy SHARED
   Private/Economy/Controls.cpp
   Private/Economy/Economy.cpp
+  Private/Economy/Integrity.cpp
+  Private/Economy/Loans.cpp
   Private/Economy/Market.cpp
   Private/Economy/Post.cpp
   Private/Economy/Resources.cpp
