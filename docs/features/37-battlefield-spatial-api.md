@@ -43,3 +43,20 @@ FBattlefield ..> FGridShapes
 | Overlap | `SetZoneOverlapRule`: `Allow` (default), `RejectDifferentTeams`, `Reject`; `GetZoneOverlap` |
 | Restricted | `AddRestriction`: `blocksDeployment` or `blocksPosition` (nothing may stand there) |
 | Deploy | `CheckDeployment` says why not; `Deploy` registers; `GetZoneOccupancy` lists free and occupied cells |
+
+## Heights (phase 3)
+
+`FHeightMap` (Grid.dll) stores whole steps on the cell **corners**, so neighbours always agree on their border. A cell
+is flat when its corners are equal; its height is their mean. Two touching flat cells of different height need a
+sloped cell between them.
+
+| Topic | Calls |
+|---|---|
+| Edit | `SetCorner`, `SetCellSteps`, `SetRegion`, `RaiseRegion`, `StitchEast` / `StitchSouth` |
+| Read | `GetCellHeight`, `Sample` (bilinear), `ToElevationMap`, `CellToWorld`, `FindCellsBetween` |
+| Slopes | `GetSlopeBetween`, `GetCellSlope`, `GetGradient`, `FindSteepCells` |
+| Battlefield | `SetHeights`, `GetElevation`, `GetElevationDelta`, `GetUnitElevationDelta` |
+| Movement | `FMoveRules` (adjacency, step up, drop, slope, climb cost): `CanStep`, `FindPath`, `GetReachable` |
+| Sight | `HasLineOfSight` and `GetSightBlockers` with eye and target heights; `FTerrainType::sightHeight` |
+
+On a flat map `HasLineOfSight` gives the same answer as `FGrid::HasLineOfFire`.

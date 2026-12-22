@@ -5,6 +5,7 @@ add_library(Grid SHARED
   Private/Platform/GridLog.cpp
   Private/Core/Grid.cpp
   Private/Core/GridEntity.cpp
+  Private/Core/HeightMap.cpp
   Private/Math/GridMath.cpp
   Private/Math/GridShapes.cpp
 )

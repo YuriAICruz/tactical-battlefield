@@ -112,6 +112,16 @@ bool FBattlefield::Load(const FBattlefieldConfig& config, FBattlefield& out, std
 			return fail("unknown terrain id " + std::to_string(config.terrain[i]));
 		}
 	}
+	FHeightMap heights(config.width, config.height);
+	if (!heights.SetStepSize(config.heightStep) ||
+		(!config.corners.empty() && !heights.SetCorners(config.corners)))
+	{
+		return fail("height data does not match the dimensions");
+	}
+	if (!field.SetHeights(0, heights))
+	{
+		return fail("height data does not match the dimensions");
+	}
 	field.SetZoneOverlapRule(config.zoneOverlap);
 	for (const FDeploymentZone& zone : config.zones)
 	{

@@ -31,6 +31,11 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q14 | 1 | Early in the job, `CMakeLists.txt` and docs were edited with `sed` and heredocs, which `CLAUDE.md` forbids. | Changes checked in the diff; edit tools only since. |
 | Q15 | 2 | Reviewer: rename the second `B26` test. | Not done (renaming an existing test). Ids name the requirement, so several tests may share one. |
 | Q16 | 2 | Reviewer: zone and restriction lookups are linear. | Left; the phase 13 benchmarks will show whether it matters. |
+| Q17 | 3 | With corner heights, two touching cells cannot both be flat at different heights. | Accepted (D5). A vertical step needs a sloped cell, a wall (phase 5) or a layer (phase 6). |
+| Q18 | 3 | Price of a diagonal step? | Same as a straight one; no cutting past a blocked corner. |
+| Q19 | 3 | Fix three new assertions that did not compile? | Fixed before the test ever ran, with the same expected values and tolerance. |
+| Q20 | 3 | Reviewer: a large unit is checked for height changes on cells it already covers. | Kept: every part of the body really moves from one cell to the next, so the limits apply to it. |
+| Q21 | 3 | Reviewer: use flat arrays and fewer copies in the path search. | Lookups fixed now; the rest waits for the phase 13 benchmarks. |
 
 ## Follow-ups outside this job
 
