@@ -28,7 +28,7 @@ struct FReader
 	{
 		const size_t colon = in.find(':', at);
 		size_t size = 0;
-		if (!ok || colon == std::string::npos ||
+		if (!ok || colon == std::string::npos || colon == at || // a length needs digits
 			std::from_chars(in.data() + at, in.data() + colon, size).ptr != in.data() + colon ||
 			size > in.size() - colon - 1)
 		{
