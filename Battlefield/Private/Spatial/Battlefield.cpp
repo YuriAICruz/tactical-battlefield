@@ -137,6 +137,13 @@ bool FBattlefield::Load(const FBattlefieldConfig& config, FBattlefield& out, std
 			return fail("restricted area " + std::to_string(area.id) + " is invalid");
 		}
 	}
+	for (const FEdgeRecord& edge : config.edges)
+	{
+		if (!field.SetEdge(edge.spot, edge.side, edge.kind))
+		{
+			return fail("an edge is outside the battlefield");
+		}
+	}
 	for (const FEnvironmentObject& object : config.objects)
 	{
 		if (!field.AddObject(object))
@@ -347,8 +354,18 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 	{
 		return false;
 	}
-	for (const FSpot& cell : CellsOf(unit))
+	const std::vector<FSpot> cells = CellsOf(unit);
+	for (const FSpot& cell : cells)
 	{
+		// A body cannot straddle a wall: check the sides it shares with its other cells.
+		for (const FSpot& other : cells)
+		{
+			if (std::abs(other.x - cell.x) + std::abs(other.y - cell.y) == 1 && IsValid(cell) && IsValid(other) &&
+				EdgesBlock(cell, other, false))
+			{
+				return false;
+			}
+		}
 		if (!IsValid(cell) || mState->layers[cell.layer].grid.TryGetTile(cell.x, cell.y)->IsWeightBlocked() ||
 			IsRestricted(cell, false))
 		{
