@@ -124,13 +124,16 @@ bool FMovementSystem::RemoveActor(FThingId id)
 bool FMovementSystem::Teleport(FThingId id, FCell cell)
 {
 	FActor* actor = Find(id);
-	if (actor == nullptr || !mGrid.IsValid(cell) || (cell != actor->cell && mGrid.IsBlocked(cell)) ||
-		!mGrid.MoveUnitToTile(cell, &actor->entity))
+	if (actor == nullptr || !mGrid.IsValid(cell) || (cell != actor->cell && mGrid.IsBlocked(cell)))
 	{
 		return false;
 	}
 	const FCell from = actor->cell;
-	StopStep(*actor, EMovementEvent::MoveCancelled);
+	if (!mGrid.MoveUnitToTile(cell, &actor->entity))
+	{
+		return false;
+	}
+	StopStep(*actor, EMovementEvent::MoveCancelled); // reports the step it cuts, before the new cell is set
 	actor->cell = actor->from = cell;
 	Emit(EMovementEvent::Teleported, *actor, from, cell);
 	Dispatch();
@@ -140,12 +143,13 @@ bool FMovementSystem::Teleport(FThingId id, FCell cell)
 bool FMovementSystem::SetDurations(FThingId id, double walk, double run)
 {
 	FActor* actor = Find(id);
-	if (actor != nullptr)
+	const bool valid = actor != nullptr && walk >= 0.0 && run >= 0.0; // also refuses NaN
+	if (valid)
 	{
 		actor->def.walkDuration = walk;
 		actor->def.runDuration = run;
 	}
-	return actor != nullptr;
+	return valid;
 }
 
 bool FMovementSystem::SetSpeedScale(FThingId id, double scale)
@@ -232,7 +236,7 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 	{
 		return EMoveResult::Detached;
 	}
-	StopStep(*actor, EMovementEvent::MoveCancelled);
+	StopStep(*actor, EMovementEvent::MoveFinished); // interrupted: the actor did arrive on that cell
 
 	Turn(*actor, direction);
 	const FCell from = actor->cell;

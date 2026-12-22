@@ -48,7 +48,7 @@ enum class EMovementEvent : uint8
 	MoveFinished,
 	MoveBlocked,
 	FacingChanged,
-	MoveCancelled, // a step ended early: teleport, removal or interruption
+	MoveCancelled, // a step was cut by a teleport or a removal (an interrupted step reports MoveFinished)
 	Teleported
 };
 
@@ -67,7 +67,7 @@ struct FActorDef
 	FThingId id = 0;
 	FCell cell;
 	EDirection facing = EDirection::Down;
-	bool eightWayFacing = false;
+	bool eightWayFacing = false; // facing only: steps are always 4-way
 	double walkDuration = 0.15; // seconds per step; 0 = instant
 	double runDuration = 0.08;
 	bool interruptible = false; // a new step may cut the current one short
