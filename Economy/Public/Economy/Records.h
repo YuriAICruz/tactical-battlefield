@@ -113,6 +113,33 @@ enum class ETransactionType : uint8_t
 	Sale,     // goods to a merchant
 	Refund,   // part or all of a purchase undone
 	Scheduled, // a recurring or delayed movement: income, expense, wage, regeneration
+	LoanIssue, // a loan's principal going out
+	LoanRepayment,
+};
+
+/** Money lent. `principal`, `rateBp` and the terms are set by the client; the rest is kept by the economy. */
+struct FLoan
+{
+	std::string id;
+	std::string lender; // storage
+	std::string borrower; // storage
+	std::string resource;
+	int64_t principal = 0;
+	int32_t rateBp = 0; // interest per period, rounded up
+	int64_t period = 1; // ticks
+	int32_t payments = 1; // the principal is due in this many equal parts
+	bool compound = false; // interest also on unpaid interest
+	int64_t penaltyFlat = 0; // once per period that ends with an installment short
+	int32_t penaltyBp = 0; // of the shortfall
+
+	int64_t outstanding = 0; // principal still owed
+	int64_t interest = 0; // interest still owed
+	int64_t penalty = 0; // penalties still owed
+	int64_t repaid = 0; // principal and interest paid so far
+	int64_t accrued = 0; // interest charged so far
+	int64_t periods = 0; // periods that have ended
+	int64_t next = 0; // the tick the current period ends
+	uint64_t order = 0;
 };
 
 /** What happens to periods that AdvanceTo jumps over. */
@@ -318,6 +345,7 @@ struct FTransaction
 	std::string item;
 	int64_t quantity = 0; // of the item
 	int64_t reference = 0; // Refund: the purchase it undoes
+	uint64_t hash = 0; // of this record and the one before it, to detect damage
 };
 
 /** One line of a cost: a quantity, or a share of what the storage holds. Set exactly one of the two. */
@@ -361,7 +389,10 @@ struct FHistoryFilter
 /** The whole state of an economy. */
 struct FEconomyState
 {
+	static constexpr int32_t kVersion = 1;
+	int32_t version = kVersion;
 	int64_t tick = 0;
+	std::map<std::string, FLoan> loans;
 	std::map<std::string, FResourceDef> resources;
 	std::map<std::string, FAccount> accounts;
 	std::map<std::string, FStorage> storages;

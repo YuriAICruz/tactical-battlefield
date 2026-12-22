@@ -35,6 +35,9 @@ the second half and checks that each sale there succeeds. The merchant held too 
 Also approved for the rest of this run: fixing mistakes in tests Claude writes itself that are not merged yet. Each one
 is listed here.
 
+* `EconomyRecordTests.cpp`, `CorruptDataDetectedTest` (E7): a helper's parameter was `const TCHAR*`, which does not
+  compile with this test shim; now `const char*`.
+
 ## Progress
 
 Worktrees: `.claude/worktrees/economy` in both repos. Branch per phase `feature/economy-<phase>`, merged `--no-ff` into
@@ -49,6 +52,7 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E3 | merged, 407 tests pass |
 | E4 | merged, 419 tests pass |
 | E5, E5b | merged, 432 tests pass |
+| E6, E7 | merged, 442 tests pass |
 
 ## Review findings
 
@@ -61,4 +65,5 @@ Findings the Haiku reviewers raised, checked in the code.
 | E3 | limits netted an exchange's two sides; period limits re-read the whole period each time; comments | each type has its own fee (an exchange is not a transfer); `Adjust` trusts its caller (documented); rates and fees are validated on import in E7; a refused correction or conversion may still create its empty system account |
 | E4 | buy then sell-back made money with demand pricing; refunds re-read the customer's history; unchecked customer storage | indexing discounts and prices; fixed discounts count once per trade; overflow saturates before the final check |
 | E5 | none needed | a movement with no region is not in a regional ban (callers pass the context); at most 1000 catch-up runs per schedule; debt is not capped; "catch-up records get the wrong tick" is not the case |
+| E6, E7 | repaying a full lender took money without paying the debt off; loan terms unchecked on load; signed overflow in one test of debt; includes | saves without a record hash (none exist); a penalty repeats each period the shortfall lasts (that is the rule) |
 | E2 | "keep" met by already spent goods; source cap doubled by two lines; hash counts; history paging; `Earn` under one lock; includes; hashing moved out of `ExchangeLocked` | exchange ignores the overflow policy (`partial` governs it); an empty exchange succeeds without a record; `Greater` is used by E3; more splitting of `ExchangeLocked`; caching account totals |

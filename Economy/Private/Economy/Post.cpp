@@ -188,6 +188,8 @@ FEconomyResult FEconomy::AppendLocked(FTransaction transaction)
 {
 	transaction.id = static_cast<int64_t>(mState.ledger.size()) + 1;
 	transaction.tick = mState.tick;
+	transaction.hash = RecordHash(transaction, mState.ledger.empty() ? EconomyUtil::kHashStart
+																	 : mState.ledger.back().hash);
 	if (!transaction.requestKey.empty())
 	{
 		mRequests[transaction.requestKey] = transaction.id;
