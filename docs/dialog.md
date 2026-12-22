@@ -27,6 +27,21 @@ the phases in the plan).
 
 Not thread safe: use a manager from one thread.
 
+## Speakers and text
+
+The client plugs in `IDialogText` (text id and language to text) and `IDialogWorld` (who is still there), registers
+`FDialogSpeaker` entries, and draws the `FDialogView` returned by `GetView`.
+
+| Call | Meaning |
+|---|---|
+| `SetTextSpeed`, `SetSessionTextSpeed` | characters (UTF-8 code points) per second, 0 = at once |
+| `Tick(seconds)` | reveals text |
+| `Confirm` | shows the rest of the page, else like `Next` |
+| `SetPageSize(columns, rows)` | wraps and pages long lines; lines on screen return to page 1 |
+| `NotifyUnavailable(speaker)` | per speaker: hide the portrait (default), jump to a node, or cancel |
+
+A missing text shows as `[textId]` with `FDialogView::missingText` set. `Choose` works once the last page is shown.
+
 ## Validation
 
 | Issue | Level |
