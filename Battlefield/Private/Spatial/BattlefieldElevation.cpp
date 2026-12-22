@@ -84,7 +84,12 @@ float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, 
 			return -1.0f;
 		}
 		rise = std::max(rise, change);
-		weight = std::max<int32>(weight, layer.grid.TryGetTile(cell.x, cell.y)->weight);
+		int32 extra = 0;
+		for (const int32 id : GetObjectsAt(cell))
+		{
+			extra = std::max<int32>(extra, GetObject(id)->extraCost);
+		}
+		weight = std::max<int32>(weight, layer.grid.TryGetTile(cell.x, cell.y)->weight + extra);
 	}
 	return 1.0f + static_cast<float>(weight) + std::max(0.0f, rules.climbCost) * rise;
 }
@@ -218,6 +223,16 @@ std::vector<FSpot> FBattlefield::GetSightBlockers(const FSpot& from, const FSpot
 		if (ground > line + kEpsilon)
 		{
 			return true;
+		}
+		for (const int32 id : GetObjectsAt({from.layer, cell.x, cell.y}))
+		{
+			const FEnvironmentObject& object = *GetObject(id);
+			const float bottom = ground + object.zOffset;
+			// Endpoint cells are never asked about, so an object does not hide whoever stands with it.
+			if (object.blocksSight && bottom <= line + kEpsilon && bottom + object.height > line + kEpsilon)
+			{
+				return true;
+			}
 		}
 		if (!layer.grid.BlocksSight(cell.x, cell.y))
 		{

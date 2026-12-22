@@ -59,6 +59,32 @@ struct FUnitRecord
 	FSpot origin;
 	// Tiles the unit covers, as offsets from origin at rotation 0.
 	std::vector<FGrid::FGridCoordinate> footprint{{0, 0}};
+	int32 rotation = 0; // quarter turns clockwise (x right, y down), 0..3
+	float height = 1.0f; // vertical size above its ground
+};
+
+// A thing on the map: vegetation, rock, debris, trench, building. The DLL never interprets `kind`.
+struct FEnvironmentObject
+{
+	int32 id = 0; // 0 is invalid
+	std::string kind;
+	FSpot origin;
+	std::vector<FGrid::FGridCoordinate> footprint{{0, 0}};
+	int32 rotation = 0;
+	float zOffset = 0.0f; // bottom above the ground of each cell
+	float height = 1.0f;
+	bool blocksMove = false; // nothing solid may share its space
+	bool blocksSight = false;
+	int8 extraCost = 0; // added to the price of entering a covered cell (>= 0)
+};
+
+// What stands in a cell and the vertical range it takes, above the cell's ground.
+struct FOccupant
+{
+	bool isUnit = false;
+	uint32 id = 0;
+	float bottom = 0.0f;
+	float top = 0.0f;
 };
 
 struct FDeploymentZone
@@ -108,6 +134,7 @@ struct FBattlefieldConfig
 	std::vector<FUnitRecord> units;
 	std::vector<int16> corners; // (width + 1) x (height + 1) height steps; empty means flat
 	float heightStep = 1.0f;
+	std::vector<FEnvironmentObject> objects;
 };
 
 enum class EBattlefieldChange : uint8
@@ -119,7 +146,8 @@ enum class EBattlefieldChange : uint8
 	Reset,
 	Zone, // a deployment zone or restricted area was added or removed; id is its id
 	Restriction,
-	Height
+	Height,
+	Object // an environment object was added, moved or removed; id is its id
 };
 
 struct FBattlefieldChange
@@ -134,6 +162,7 @@ struct FRegionReport
 	std::vector<FSpot> spots;
 	std::vector<uint32> units; // ascending ids, each once
 	std::vector<int32> terrainIds; // ascending, each once
+	std::vector<int32> objects; // ascending ids, each once
 };
 
 class BATTLEFIELD_API FBattlefield
@@ -245,6 +274,29 @@ public:
 	std::vector<FSpot> GetSightBlockers(const FSpot& from, const FSpot& to, float eyeHeight = 1.0f,
 	                                    float targetHeight = 1.0f) const;
 
+	// Orientation. Offsets turn around the origin; a turn that does not fit is refused. A turn is announced as
+	// UnitMoved with the same origin.
+	static FCoord Rotate(const FCoord& offset, int32 rotation);
+	bool RotateUnit(uint32 id, int32 rotation);
+
+	// Environment objects. Adding or moving fails for a bad record, a cell outside, or a blocking object that would
+	// share space with a unit or another blocking object.
+	bool AddObject(const FEnvironmentObject& object);
+	bool MoveObject(int32 id, const FSpot& origin, int32 rotation);
+	bool RemoveObject(int32 id);
+	const FEnvironmentObject* GetObject(int32 id) const;
+	const std::vector<int32>& GetObjectsAt(const FSpot& spot) const; // valid until the next change
+	static std::vector<FSpot> CellsOf(const FEnvironmentObject& object);
+	// Units and objects of a cell, lowest first.
+	std::vector<FOccupant> GetOccupants(const FSpot& spot) const;
+	// True when something solid takes part of [bottom, top) above the ground of the cell.
+	bool Collides(const FSpot& spot, float bottom, float top, uint32 ignoreUnit = 0, int32 ignoreObject = 0) const;
+
+	// Movement limits kept with a unit; FindPath without rules uses them.
+	bool SetMoveRules(uint32 unitId, const FMoveRules& rules);
+	FMoveRules GetMoveRules(uint32 unitId) const;
+	bool FindPath(uint32 unitId, const FSpot& goal, FPathResult& out, float maxCost = 1.0e9f) const;
+
 	// Change notices. Listeners run after the change; they must not change the battlefield.
 	using FListener = std::function<void(const FBattlefieldChange&)>;
 	int32 Subscribe(FListener listener);
@@ -261,6 +313,8 @@ private:
 		bool done = false;
 	};
 
+	bool CanPlace(const FEnvironmentObject& object) const;
+	void IndexObject(const FEnvironmentObject& object, bool add);
 	// Cost of moving `unit` to the adjacent `destination`; negative when it may not.
 	float StepCost(const FUnitRecord& unit, const FSpot& destination, const FMoveRules& rules) const;
 	uint64 SearchKey(const FSpot& spot) const
