@@ -96,7 +96,7 @@ bool FBattlefield::CanPlace(const FEnvironmentObject& object) const
 	}
 	for (const FSpot& cell : CellsOf(object))
 	{
-		if (!IsValid(cell) ||
+		if (!HasSurface(cell) ||
 			(object.blocksMove && Collides(cell, object.zOffset, object.zOffset + object.height, 0, object.id)))
 		{
 			return false;

@@ -1,5 +1,6 @@
 #pragma once
 #include "Spatial/Battlefield.h"
+#include <tuple>
 
 struct FBattlefield::FState
 {
@@ -8,13 +9,18 @@ struct FBattlefield::FState
 		FGrid grid;
 		std::vector<uint32> occupant; // unit id per cell, 0 = free
 		FHeightMap heights;
+		std::string name = "ground";
+		ELayerKind kind = ELayerKind::Ground;
+		float baseHeight = 0.0f;
+		std::vector<bool> surface; // floor per cell
 		std::map<size_t, std::vector<int32>> objectCells; // cell index -> object ids
 
 		// The terrain id of a cell is its grid tag.
 		FLayer(uint16 width, uint16 height) :
 			grid(width, height),
 			occupant(static_cast<size_t>(width) * height, 0),
-			heights(width, height)
+			heights(width, height),
+			surface(static_cast<size_t>(width) * height, true)
 		{
 		}
 
@@ -26,6 +32,36 @@ struct FBattlefield::FState
 	std::map<uint32, FUnitRecord> units;
 	std::map<int32, FEnvironmentObject> objects;
 	std::map<uint64, EEdgeKind> edges; // only the ones that are not Open
+	std::vector<FLayerLink> links;
+
+	// Where the links lead from each spot, so a search does not scan them all. Rebuilt when the links change.
+	struct FExit
+	{
+		FSpot to;
+		float cost;
+	};
+
+	std::map<std::tuple<int32, int32, int32>, std::vector<FExit>> exits;
+
+	const std::vector<FExit>& ExitsFrom(const FSpot& spot) const
+	{
+		static const std::vector<FExit> kNone;
+		const auto found = exits.find({spot.layer, spot.x, spot.y});
+		return found == exits.end() ? kNone : found->second;
+	}
+
+	void IndexLinks()
+	{
+		exits.clear();
+		for (const FLayerLink& link : links)
+		{
+			exits[{link.from.layer, link.from.x, link.from.y}].push_back({link.to, link.cost});
+			if (!link.oneWay)
+			{
+				exits[{link.to.layer, link.to.x, link.to.y}].push_back({link.from, link.cost});
+			}
+		}
+	}
 
 	std::map<uint32, FMoveRules> moveRules;
 	std::map<int32, FDeploymentZone> zones;

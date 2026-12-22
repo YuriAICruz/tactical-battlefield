@@ -24,7 +24,12 @@ bool FBattlefield::SetHeights(int32 layer, const FHeightMap& heights)
 
 float FBattlefield::GetElevation(const FSpot& spot) const
 {
-	return IsValid(spot) ? mState->layers[spot.layer].heights.GetCellHeight(spot.x, spot.y) : 0.0f;
+	if (!IsValid(spot))
+	{
+		return 0.0f;
+	}
+	const FState::FLayer& layer = mState->layers[spot.layer];
+	return layer.baseHeight + layer.heights.GetCellHeight(spot.x, spot.y);
 }
 
 float FBattlefield::GetElevationDelta(const FSpot& from, const FSpot& to) const
@@ -44,6 +49,22 @@ float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, 
 	const FSpot& origin = unit.origin;
 	const int32 dx = destination.x - origin.x;
 	const int32 dy = destination.y - origin.y;
+	float linkCost = -1.0f;
+	for (const FState::FExit& exit : mState->ExitsFrom(origin))
+	{
+		if (exit.to == destination && (linkCost < 0.0f || exit.cost < linkCost))
+		{
+			linkCost = exit.cost;
+		}
+	}
+	if (linkCost >= 0.0f)
+	{
+		// A link replaces the walking rules (height, edges): the stairs take care of them. Difficult ground where
+		// the unit arrives is still paid.
+		FUnitRecord arrived = unit;
+		arrived.origin = destination;
+		return CanOccupy(arrived) ? linkCost + static_cast<float>(GroundWeight(arrived)) : -1.0f;
+	}
 	if (destination.layer != origin.layer ||
 		!FGridShapes::AreNeighbours(origin.Coord(), destination.Coord(), rules.adjacency))
 	{
@@ -73,29 +94,36 @@ float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, 
 	// Every cell of the footprint obeys the height rules; the worst one sets the price.
 	const FState::FLayer& layer = mState->layers[origin.layer];
 	float rise = 0.0f;
-	int32 weight = 0;
 	for (const FSpot& cell : CellsOf(moved))
 	{
 		if (EdgesBlock({cell.layer, cell.x - dx, cell.y - dy}, cell, false))
 		{
 			return -1.0f;
 		}
-		const float change = layer.heights.GetCellHeight(cell.x, cell.y) -
-			GetElevation({cell.layer, cell.x - dx, cell.y - dy});
+		const float change = GetElevation(cell) - GetElevation({cell.layer, cell.x - dx, cell.y - dy});
 		if (change > rules.maxStepUp || -change > rules.maxDrop ||
 			layer.heights.GetCellSlope(cell.x, cell.y, rules.tileSize) > rules.maxSlope)
 		{
 			return -1.0f;
 		}
 		rise = std::max(rise, change);
+	}
+	return 1.0f + static_cast<float>(GroundWeight(moved)) + std::max(0.0f, rules.climbCost) * rise;
+}
+
+int32 FBattlefield::GroundWeight(const FUnitRecord& unit) const
+{
+	int32 weight = 0;
+	for (const FSpot& cell : CellsOf(unit))
+	{
 		int32 extra = 0;
 		for (const int32 id : GetObjectsAt(cell))
 		{
 			extra = std::max<int32>(extra, GetObject(id)->extraCost);
 		}
-		weight = std::max<int32>(weight, layer.grid.TryGetTile(cell.x, cell.y)->weight + extra);
+		weight = std::max<int32>(weight, mState->layers[cell.layer].grid.TryGetTile(cell.x, cell.y)->weight + extra);
 	}
-	return 1.0f + static_cast<float>(weight) + std::max(0.0f, rules.climbCost) * rise;
+	return weight;
 }
 
 bool FBattlefield::CanStep(uint32 unitId, const FSpot& destination, const FMoveRules& rules) const
@@ -131,6 +159,10 @@ void FBattlefield::Search(const FUnitRecord& unit, const FMoveRules& rules, floa
 			return;
 		}
 		GetNeighbours(at.origin, rules.adjacency, next);
+		for (const FState::FExit& exit : mState->ExitsFrom(at.origin))
+		{
+			next.push_back(exit.to);
+		}
 		for (const FSpot& spot : next)
 		{
 			const float step = StepCost(at, spot, rules);
@@ -218,11 +250,16 @@ std::vector<FSpot> FBattlefield::GetSightBlockers(const FSpot& from, const FSpot
 	// Does this cell reach above the line where the line passes it?
 	const auto blocks = [&](const FCoord& cell)
 	{
+		// A hole in a raised floor is open air.
+		if (!HasSurface({from.layer, cell.x, cell.y}))
+		{
+			return false;
+		}
 		const float t = lengthSquared > 0.0f
 			                ? ((cell.x - from.x) * dx + (cell.y - from.y) * dy) / lengthSquared
 			                : 0.0f;
 		const float line = start + (end - start) * std::clamp(t, 0.0f, 1.0f);
-		const float ground = layer.heights.GetCellHeight(cell.x, cell.y);
+		const float ground = layer.baseHeight + layer.heights.GetCellHeight(cell.x, cell.y);
 		constexpr float kEpsilon = 1.0e-4f;
 		if (ground > line + kEpsilon)
 		{
