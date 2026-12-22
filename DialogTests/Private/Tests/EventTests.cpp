@@ -59,6 +59,49 @@ DIALOG_TEST(ErrorEventTest, "Event.T050_ErrorEvents")
 	return true;
 }
 
+DIALOG_TEST(FailingCallbacksTest, "Event.T071_FailingAndRemovedListeners")
+{
+	FDialogNode node = Line("one");
+	node.actions = {Act("boom", "x"), Act("after", "y")};
+	FDialogNode second = Line("two");
+	second.actions = {Act("boom", "wait")};
+	second.actions[0].wait = true;
+
+	struct FThrows : IDialogActions
+	{
+		int32 after = 0;
+		void Execute(uint32, const FDialogAction& action, uint64) override
+		{
+			if (action.type == "boom")
+			{
+				throw 1;
+			}
+			++after;
+		}
+	};
+	FThrows actions;
+	FDialogManager manager;
+	manager.SetActions(&actions);
+	int32 removedCalls = 0;
+	uint32 removed = 0;
+	manager.Subscribe([&](const FDialogEvent&) {
+		manager.Unsubscribe(removed);
+		throw 1;
+	});
+	removed = manager.Subscribe([&](const FDialogEvent&) { ++removedCalls; });
+	FLog log;
+	log.Watch(manager);
+
+	const FDialogSessionId session = Run(manager, Dialog("a", {node, second}));
+	TestEqual(TEXT("removed listener is not called"), removedCalls, 0);
+	TestEqual(TEXT("the line shows"), NodeId(manager, session), std::string("one"));
+	TestEqual(TEXT("later actions run"), actions.after, 1);
+	manager.Next(session);
+	TestEqual(TEXT("a failed wait cancels"), manager.GetState(session), EDialogState::Cancelled);
+	TestEqual(TEXT("events"), log.All(), std::string("start: error:one line:one done:one error:two cancel:"));
+	return true;
+}
+
 DIALOG_TEST(ListenerCallsTest, "Event.T075_CallsFromListenersAreQueued")
 {
 	FDialogManager manager;
