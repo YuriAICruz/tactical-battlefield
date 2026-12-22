@@ -257,17 +257,81 @@ float FLandscape::Combined(const std::vector<const FLandform*>& forms, int32 x, 
 	float total = 0.0f;
 	for (const FLandform* form : forms)
 	{
-		const float value = Evaluate(*form, x, y);
-		if (mCombine == ELandformCombine::Add)
-		{
-			total += value;
-		}
-		else if (mCombine == ELandformCombine::Strongest ? std::fabs(value) > std::fabs(total) : value != 0.0f)
-		{
-			total = value;
-		}
+		Apply(total, Evaluate(*form, x, y));
 	}
 	return total;
+}
+
+void FLandscape::Apply(float& total, float value) const
+{
+	if (mCombine == ELandformCombine::Add)
+	{
+		total += value;
+	}
+	else if (mCombine == ELandformCombine::Strongest ? std::fabs(value) > std::fabs(total) : value != 0.0f)
+	{
+		total = value;
+	}
+}
+
+void FLandscape::Bounds(const FLandform& form, int32& x0, int32& y0, int32& x1, int32& y1)
+{
+	// The box in the landform's own frame, outside of which it gives 0.
+	double left = -form.radiusX;
+	double right = form.radiusX;
+	double top = -form.radiusY;
+	double bottom = form.radiusY;
+	const auto cover = [&](double x, double y)
+	{
+		left = std::min(left, x);
+		right = std::max(right, x);
+		top = std::min(top, y);
+		bottom = std::max(bottom, y);
+	};
+	if (form.shape == ELandformShape::Polygon || form.shape == ELandformShape::Ridge ||
+		form.shape == ELandformShape::Stamp)
+	{
+		left = top = 1.0e30;
+		right = bottom = -1.0e30;
+		const double pad = form.shape == ELandformShape::Ridge ? form.radiusX : 0.0;
+		for (const FLandformPoint& point : form.points)
+		{
+			cover(point.x - pad, point.y - pad);
+			cover(point.x + pad, point.y + pad);
+		}
+		if (form.shape == ELandformShape::Stamp)
+		{
+			for (const FStampCorner& corner : form.stamp)
+			{
+				cover(corner.x, corner.y);
+			}
+		}
+	}
+	// Turned into the map, with one corner of slack for rounding.
+	const double radians = form.rotation * 3.14159265358979323846 / 180.0;
+	const double cosine = std::cos(radians);
+	const double sine = std::sin(radians);
+	double lowX = 1.0e30;
+	double lowY = 1.0e30;
+	double highX = -1.0e30;
+	double highY = -1.0e30;
+	for (const double x : {left, right})
+	{
+		for (const double y : {top, bottom})
+		{
+			const double mapX = form.x + x * cosine - y * sine;
+			const double mapY = form.y + x * sine + y * cosine;
+			lowX = std::min(lowX, mapX);
+			highX = std::max(highX, mapX);
+			lowY = std::min(lowY, mapY);
+			highY = std::max(highY, mapY);
+		}
+	}
+	const auto clamped = [](double value) { return static_cast<int32>(std::clamp(value, -1.0e9, 1.0e9)); };
+	x0 = clamped(std::floor(lowX) - 1.0);
+	y0 = clamped(std::floor(lowY) - 1.0);
+	x1 = clamped(std::ceil(highX) + 1.0);
+	y1 = clamped(std::ceil(highY) + 1.0);
 }
 
 std::vector<FStampCorner> FLandscape::Stamp(const std::vector<const FLandform*>& forms, int32 originX,
@@ -387,17 +451,30 @@ bool FLandscape::Split(int32 id, const std::vector<FCoord>& cells, int32 newId)
 
 FHeightMap FLandscape::Compose() const
 {
-	std::vector<const FLandform*> forms;
+	const int32 columns = mBase.GetWidth() + 1;
+	std::vector<float> totals(static_cast<size_t>(columns) * (mBase.GetHeight() + 1), 0.0f);
+	// Each landform only visits the corners it can reach, in the order added.
 	for (const FLandform& form : mForms)
 	{
-		forms.push_back(&form);
+		int32 x0 = 0;
+		int32 y0 = 0;
+		int32 x1 = -1;
+		int32 y1 = -1;
+		Bounds(form, x0, y0, x1, y1);
+		for (int32 y = std::max(y0, 0); y <= std::min<int32>(y1, mBase.GetHeight()); ++y)
+		{
+			for (int32 x = std::max(x0, 0); x <= std::min<int32>(x1, mBase.GetWidth()); ++x)
+			{
+				Apply(totals[static_cast<size_t>(y) * columns + x], Evaluate(form, x, y));
+			}
+		}
 	}
 	FHeightMap map = mBase;
 	for (int32 y = 0; y <= map.GetHeight(); ++y)
 	{
 		for (int32 x = 0; x <= map.GetWidth(); ++x)
 		{
-			const float sum = std::round(mBase.GetCorner(x, y) + Combined(forms, x, y));
+			const float sum = std::round(mBase.GetCorner(x, y) + totals[static_cast<size_t>(y) * columns + x]);
 			// Opposite infinities would give NaN, which has no integer value.
 			const float steps = std::isnan(sum) ? mBase.GetCorner(x, y) : std::clamp(sum, -32768.0f, 32767.0f);
 			map.SetCorner(x, y, static_cast<int16>(steps));

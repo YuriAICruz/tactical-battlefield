@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // The spatial state of a battlefield: terrain, units and queries. It holds no combat rules and no pointers to
@@ -672,7 +673,7 @@ private:
 	bool IsFounded(const FSpot& spot) const; // some foundation covers it
 	bool IsOpenGround(const FSpot& spot) const; // inside, with floor and passable terrain
 	bool IsSplitByEdge(const std::vector<FSpot>& body) const; // a wall or door runs through it
-	int32 GroundWeight(const FUnitRecord& unit) const; // the worst terrain and object cost under the unit
+	int32 GroundWeight(const std::vector<FSpot>& cells) const; // the worst terrain and object cost under them
 	static uint64 EdgeKey(const FSpot& spot, EDirection side);
 	// True when an edge stops movement (or sight) between two cells that touch by a side or a corner.
 	bool EdgesBlock(const FSpot& a, const FSpot& b, bool forSight) const;
@@ -680,7 +681,8 @@ private:
 	bool CanPlace(const FEnvironmentObject& object) const;
 	void IndexObject(const FEnvironmentObject& object, bool add);
 	// Cost of moving `unit` to the adjacent `destination`; negative when it may not.
-	float StepCost(const FUnitRecord& unit, const FSpot& destination, const FMoveRules& rules) const;
+	float StepCost(const FUnitRecord& unit, const FSpot& destination, const FMoveRules& rules,
+	               std::vector<FSpot>& cells) const; // `cells` is scratch space
 	uint64 SearchKey(const FSpot& spot) const
 	{
 		return (static_cast<uint64>(spot.layer) << 32) |
@@ -688,7 +690,12 @@ private:
 	}
 	// Dijkstra over unit origins; stops early at `goal`.
 	void Search(const FUnitRecord& unit, const FMoveRules& rules, float maxCost, const FSpot* goal,
-	            std::map<uint64, FSearchNode>& nodes) const;
+	            std::unordered_map<uint64, FSearchNode>& nodes) const;
+	// The path search asks these millions of times, so they work on a caller's buffer instead of copying records.
+	static void CellsAt(const FUnitRecord& unit, const FSpot& origin, std::vector<FSpot>& out);
+	bool FitsCells(uint32 unitId, float height, const std::vector<FSpot>& cells) const;
+	std::vector<FSpot> SightBlockers(const FSpot& from, const FSpot& to, float eyeHeight, float targetHeight,
+	                                 bool firstOnly) const;
 
 	// Takes the movers off the map and puts them on their destinations; reports what does not fit.
 	std::vector<FMoveConflict> PlaceMoves(const std::vector<FMoveOrder>& orders);

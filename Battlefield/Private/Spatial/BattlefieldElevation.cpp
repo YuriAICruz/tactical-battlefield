@@ -100,7 +100,8 @@ float FBattlefield::GetUnitElevationDelta(uint32 a, uint32 b) const
 	return first && second ? GetElevationDelta(first->origin, second->origin) : 0.0f;
 }
 
-float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, const FMoveRules& rules) const
+float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, const FMoveRules& rules,
+                             std::vector<FSpot>& cells) const
 {
 	const FSpot& origin = unit.origin;
 	const int32 dx = destination.x - origin.x;
@@ -117,40 +118,35 @@ float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, 
 	{
 		// A link replaces the walking rules (height, edges): the stairs take care of them. Difficult ground where
 		// the unit arrives is still paid.
-		FUnitRecord arrived = unit;
-		arrived.origin = destination;
-		return CanOccupy(arrived) ? linkCost + static_cast<float>(GroundWeight(arrived)) : -1.0f;
+		CellsAt(unit, destination, cells);
+		return FitsCells(unit.id, unit.height, cells) ? linkCost + static_cast<float>(GroundWeight(cells)) : -1.0f;
 	}
 	if (destination.layer != origin.layer ||
 		!FGridShapes::AreNeighbours(origin.Coord(), destination.Coord(), rules.adjacency))
 	{
 		return -1.0f;
 	}
-	FUnitRecord moved = unit;
-	moved.origin = destination;
-	if (!CanOccupy(moved))
-	{
-		return -1.0f;
-	}
 	if (dx != 0 && dy != 0)
 	{
-		FUnitRecord side = unit;
-		side.origin.x += dx;
-		if (!CanOccupy(side))
+		for (const FSpot& side : {FSpot{origin.layer, origin.x + dx, origin.y},
+		                          FSpot{origin.layer, origin.x, origin.y + dy}})
 		{
-			return -1.0f;
+			CellsAt(unit, side, cells);
+			if (!FitsCells(unit.id, unit.height, cells))
+			{
+				return -1.0f;
+			}
 		}
-		side.origin = origin;
-		side.origin.y += dy;
-		if (!CanOccupy(side))
-		{
-			return -1.0f;
-		}
+	}
+	CellsAt(unit, destination, cells);
+	if (!FitsCells(unit.id, unit.height, cells))
+	{
+		return -1.0f;
 	}
 	// Every cell of the footprint obeys the height rules; the worst one sets the price.
 	const FState::FLayer& layer = mState->layers[origin.layer];
 	float rise = 0.0f;
-	for (const FSpot& cell : CellsOf(moved))
+	for (const FSpot& cell : cells)
 	{
 		if (EdgesBlock({cell.layer, cell.x - dx, cell.y - dy}, cell, false))
 		{
@@ -164,13 +160,13 @@ float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, 
 		}
 		rise = std::max(rise, change);
 	}
-	return 1.0f + static_cast<float>(GroundWeight(moved)) + std::max(0.0f, rules.climbCost) * rise;
+	return 1.0f + static_cast<float>(GroundWeight(cells)) + std::max(0.0f, rules.climbCost) * rise;
 }
 
-int32 FBattlefield::GroundWeight(const FUnitRecord& unit) const
+int32 FBattlefield::GroundWeight(const std::vector<FSpot>& cells) const
 {
 	int32 weight = 0;
-	for (const FSpot& cell : CellsOf(unit))
+	for (const FSpot& cell : cells)
 	{
 		int32 extra = 0;
 		for (const int32 id : GetObjectsAt(cell))
@@ -185,13 +181,17 @@ int32 FBattlefield::GroundWeight(const FUnitRecord& unit) const
 bool FBattlefield::CanStep(uint32 unitId, const FSpot& destination, const FMoveRules& rules) const
 {
 	const FUnitRecord* unit = GetUnit(unitId);
-	return unit && IsValid(destination) && StepCost(*unit, destination, rules) >= 0.0f;
+	std::vector<FSpot> cells;
+	return unit && IsValid(destination) && StepCost(*unit, destination, rules, cells) >= 0.0f;
 }
 
 void FBattlefield::Search(const FUnitRecord& unit, const FMoveRules& rules, float maxCost, const FSpot* goal,
-                          std::map<uint64, FSearchNode>& nodes) const
+                          std::unordered_map<uint64, FSearchNode>& nodes) const
 {
 	const auto key = [this](const FSpot& spot) { return SearchKey(spot); };
+	const size_t cellCount = static_cast<size_t>(GetWidth()) * GetHeight();
+	nodes.reserve(std::min<size_t>(cellCount, goal ? cellCount : 1024));
+	std::vector<FSpot> cells;
 	using FOpen = std::pair<float, uint64>;
 	std::priority_queue<FOpen, std::vector<FOpen>, std::greater<>> open;
 	nodes[key(unit.origin)] = {unit.origin, unit.origin, 0.0f, false};
@@ -221,16 +221,22 @@ void FBattlefield::Search(const FUnitRecord& unit, const FMoveRules& rules, floa
 		}
 		for (const FSpot& spot : next)
 		{
-			const float step = StepCost(at, spot, rules);
+			// A settled spot cannot get cheaper, so skip the costly checks for it.
+			const uint64 id = key(spot);
+			const auto found = IsValid(spot) ? nodes.find(id) : nodes.end();
+			if (found != nodes.end() && found->second.done)
+			{
+				continue;
+			}
+			const float step = StepCost(at, spot, rules, cells);
 			if (step < 0.0f || cost + step > maxCost)
 			{
 				continue;
 			}
-			const auto found = nodes.find(key(spot));
-			if (found == nodes.end() || (!found->second.done && cost + step < found->second.cost))
+			if (found == nodes.end() || cost + step < found->second.cost)
 			{
-				nodes[key(spot)] = {spot, at.origin, cost + step, false};
-				open.emplace(cost + step, key(spot));
+				nodes[id] = {spot, at.origin, cost + step, false};
+				open.emplace(cost + step, id);
 			}
 		}
 	}
@@ -245,7 +251,7 @@ bool FBattlefield::FindPath(uint32 unitId, const FSpot& goal, const FMoveRules& 
 	{
 		return false;
 	}
-	std::map<uint64, FSearchNode> nodes;
+	std::unordered_map<uint64, FSearchNode> nodes;
 	Search(*unit, rules, maxCost, &goal, nodes);
 	const auto found = nodes.find(SearchKey(goal));
 	if (found == nodes.end() || !found->second.done)
@@ -272,16 +278,30 @@ void FBattlefield::GetReachable(uint32 unitId, float budget, const FMoveRules& r
 	{
 		return;
 	}
-	std::map<uint64, FSearchNode> nodes;
+	std::unordered_map<uint64, FSearchNode> nodes;
 	Search(*unit, rules, budget, nullptr, nodes);
+	std::vector<std::pair<uint64, FSpot>> found;
+	found.reserve(nodes.size());
 	for (const auto& entry : nodes)
 	{
-		out.push_back(entry.second.spot);
+		found.emplace_back(entry.first, entry.second.spot);
+	}
+	// Layer, then row, then column.
+	std::ranges::sort(found, {}, &std::pair<uint64, FSpot>::first);
+	for (const auto& entry : found)
+	{
+		out.push_back(entry.second);
 	}
 }
 
 std::vector<FSpot> FBattlefield::GetSightBlockers(const FSpot& from, const FSpot& to, float eyeHeight,
                                                   float targetHeight) const
+{
+	return SightBlockers(from, to, eyeHeight, targetHeight, false);
+}
+
+std::vector<FSpot> FBattlefield::SightBlockers(const FSpot& from, const FSpot& to, float eyeHeight,
+                                               float targetHeight, bool firstOnly) const
 {
 	std::vector<FSpot> blockers;
 	if (!IsValid(from) || !IsValid(to) || from.layer != to.layer || !std::isfinite(eyeHeight) ||
@@ -346,6 +366,10 @@ std::vector<FSpot> FBattlefield::GetSightBlockers(const FSpot& from, const FSpot
 		if (blocks(cell))
 		{
 			report(cell);
+			if (firstOnly)
+			{
+				return blockers;
+			}
 		}
 	}
 	// Where the line leaves a tile through a corner, the two side tiles squeeze it.
@@ -371,5 +395,5 @@ std::vector<FSpot> FBattlefield::GetSightBlockers(const FSpot& from, const FSpot
 bool FBattlefield::HasLineOfSight(const FSpot& from, const FSpot& to, float eyeHeight, float targetHeight) const
 {
 	return IsValid(from) && IsValid(to) && from.layer == to.layer && std::isfinite(eyeHeight) &&
-		std::isfinite(targetHeight) && GetSightBlockers(from, to, eyeHeight, targetHeight).empty();
+		std::isfinite(targetHeight) && SightBlockers(from, to, eyeHeight, targetHeight, true).empty();
 }

@@ -398,8 +398,22 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 	{
 		return false;
 	}
-	const std::vector<FSpot> cells = CellsOf(unit);
-	if (IsSplitByEdge(cells))
+	return FitsCells(unit.id, unit.height, CellsOf(unit));
+}
+
+void FBattlefield::CellsAt(const FUnitRecord& unit, const FSpot& origin, std::vector<FSpot>& out)
+{
+	out.clear();
+	for (const FCoord& offset : unit.footprint)
+	{
+		const FCoord turned = Rotate(offset, unit.rotation);
+		out.push_back({origin.layer, origin.x + turned.x, origin.y + turned.y});
+	}
+}
+
+bool FBattlefield::FitsCells(uint32 unitId, float height, const std::vector<FSpot>& cells) const
+{
+	if (!mState->edges.empty() && IsSplitByEdge(cells))
 	{
 		return false;
 	}
@@ -410,13 +424,13 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 			return false;
 		}
 		const uint32 holder = GetReservation(cell);
-		if (holder != 0 && holder != unit.id)
+		if (holder != 0 && holder != unitId)
 		{
 			return false;
 		}
 		// One unit per cell, whatever the heights; blocking objects only when they share vertical space.
 		const uint32 occupant = GetUnitAt(cell);
-		if ((occupant != 0 && occupant != unit.id) || Collides(cell, 0.0f, unit.height, unit.id))
+		if ((occupant != 0 && occupant != unitId) || Collides(cell, 0.0f, height, unitId))
 		{
 			return false;
 		}
@@ -528,7 +542,8 @@ void FBattlefield::GetNeighbours(const FSpot& spot, EAdjacency adjacency, std::v
 	{
 		return;
 	}
-	std::vector<FCoord> coords;
+	static thread_local std::vector<FCoord> coords; // reused: this runs for every step of a path search
+	coords.clear();
 	FGridShapes::Neighbours(mState->layers[spot.layer].grid, spot.Coord(), adjacency, coords);
 	for (const FCoord& coord : coords)
 	{

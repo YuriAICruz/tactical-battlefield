@@ -510,6 +510,7 @@ bool FBattlefieldCodec::Load(const std::vector<uint8>& bytes, FBattlefield& out,
 			return fail("bad restricted area");
 		}
 	}
+	state.IndexRestrictions();
 
 	for (size_t i = in.Count(13); i > 0 && in.Ok(); --i)
 	{
