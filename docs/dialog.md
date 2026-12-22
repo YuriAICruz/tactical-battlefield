@@ -95,6 +95,13 @@ wraps again); `SetPortraitVisible` hides the portrait only.
 | Skip | `Skip`: to the next choice, waiting action or the end, running actions; not if `skippable` is false |
 | Interrupt and resume | `Suspend` / `Resume`, or `Cancel` |
 
+## Save games
+
+`Save(session, snapshot)` and `SaveShared()` give plain data for the game to write; `Restore` and `RestoreShared` build
+it again after the dialogues are registered. Restoring raises no events and repeats no action; an action that was being
+waited for counts as done; choice conditions are checked again; a removed dialogue or node gives 0. Window, text speed
+and input settings are not saved. Sessions share only globals and remembered choices.
+
 ## Validation
 
 | Issue | Level |
