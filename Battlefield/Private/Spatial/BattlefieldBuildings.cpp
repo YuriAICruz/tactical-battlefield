@@ -7,8 +7,6 @@
 
 namespace
 {
-	constexpr int32 kMaxBlend = 16;
-	constexpr int32 kMaxFloors = 16;
 	constexpr double kDegrees = 180.0 / 3.14159265358979323846;
 
 	int16 StepsFor(const FHeightMap& heights, float baseHeight, float elevation)
@@ -584,9 +582,7 @@ std::vector<FSpot> FBattlefield::GetRoom(const FSpot& spot) const
 		const FSpot at = room[i];
 		for (int32 side = 0; side < 4; ++side)
 		{
-			constexpr int32 kX[] = {1, 0, -1, 0};
-			constexpr int32 kY[] = {0, 1, 0, -1};
-			const FSpot next{at.layer, at.x + kX[side], at.y + kY[side]};
+			const FSpot next = Beside(at, static_cast<EDirection>(side));
 			if (HasSurface(next) && GetEdge(at, static_cast<EDirection>(side)) == EEdgeKind::Open &&
 				seen.insert(SearchKey(next)).second)
 			{

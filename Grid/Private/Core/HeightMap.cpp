@@ -1,15 +1,11 @@
 #include "Core/HeightMap.h"
+#include "HeightSteps.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
 namespace
 {
-	int16 Saturate(int64 value)
-	{
-		return static_cast<int16>(std::clamp<int64>(value, INT16_MIN, INT16_MAX));
-	}
-
 	float ToDegrees(float rise, float run)
 	{
 		return std::atan2(rise, run) * 180.0f / std::numbers::pi_v<float>;
@@ -118,7 +114,7 @@ void FHeightMap::RaiseRegion(const std::vector<FCoord>& cells, int32 delta)
 	for (const FCoord& corner : CornersOf(cells))
 	{
 		int16& value = mCorners[CornerIndex(corner.x, corner.y)];
-		value = Saturate(static_cast<int64>(value) + delta);
+		value = SaturateSteps(static_cast<double>(value) + delta);
 	}
 }
 

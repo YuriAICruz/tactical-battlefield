@@ -6,14 +6,6 @@
 
 namespace
 {
-	FSpot Beside(const FSpot& spot, EDirection side)
-	{
-		constexpr int32 kX[] = {1, 0, -1, 0};
-		constexpr int32 kY[] = {0, 1, 0, -1};
-		const int32 i = static_cast<int32>(side) & 3;
-		return {spot.layer, spot.x + kX[i], spot.y + kY[i]};
-	}
-
 	ECover Lower(ECover level)
 	{
 		return level == ECover::Full ? ECover::Half : ECover::None;

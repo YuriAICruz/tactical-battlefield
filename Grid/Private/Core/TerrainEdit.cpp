@@ -1,4 +1,5 @@
 #include "Core/TerrainEdit.h"
+#include "HeightSteps.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -7,11 +8,6 @@
 namespace
 {
 	constexpr int32 kMaxPasses = 64;
-
-	int16 Saturate(double steps)
-	{
-		return static_cast<int16>(std::clamp(std::round(steps), -32768.0, 32767.0));
-	}
 
 	bool IsStrength(float strength)
 	{
@@ -201,7 +197,7 @@ bool FTerrainEditSession::Raise(const std::vector<FCoord>& cells, int32 delta)
 	for (const FCoord& corner : Corners(cells))
 	{
 		mPreview.SetCorner(corner.x, corner.y,
-		                   Saturate(static_cast<double>(mPreview.GetCorner(corner.x, corner.y)) + delta));
+		                   SaturateSteps(static_cast<double>(mPreview.GetCorner(corner.x, corner.y)) + delta));
 	}
 	return true;
 }
@@ -215,7 +211,7 @@ bool FTerrainEditSession::Flatten(const std::vector<FCoord>& cells, int16 steps,
 	for (const FCoord& corner : Corners(cells))
 	{
 		mPreview.SetCorner(corner.x, corner.y,
-		                   Saturate(Blend(mPreview.GetCorner(corner.x, corner.y), steps, strength)));
+		                   SaturateSteps(Blend(mPreview.GetCorner(corner.x, corner.y), steps, strength)));
 	}
 	return true;
 }
@@ -230,13 +226,17 @@ bool FTerrainEditSession::Smooth(const std::vector<FCoord>& cells, ESmoothing me
 	FHeightMap from = mPreview;
 	for (int32 pass = 0; pass < passes; ++pass)
 	{
-		// Each pass reads the previous one, so the order of the cells does not matter. The buffer is reused.
-		from = mPreview;
+		// Each pass reads the previous one, so the order of the cells does not matter.
 		for (const FCoord& corner : corners)
 		{
 			const double target = Smoothed(from, corner.x, corner.y, method);
 			mPreview.SetCorner(corner.x, corner.y,
-			                   Saturate(Blend(from.GetCorner(corner.x, corner.y), target, strength)));
+			                   SaturateSteps(Blend(from.GetCorner(corner.x, corner.y), target, strength)));
+		}
+		// Only these corners changed, so only they are carried over.
+		for (const FCoord& corner : corners)
+		{
+			from.SetCorner(corner.x, corner.y, mPreview.GetCorner(corner.x, corner.y));
 		}
 	}
 	return true;
@@ -278,7 +278,7 @@ bool FTerrainEditSession::Level(const std::vector<FCoord>& cells, const std::vec
 			}
 			height = points[i - 1].steps + (points[i].steps - points[i - 1].steps) * t;
 		}
-		mPreview.SetCorner(corner.x, corner.y, Saturate(height));
+		mPreview.SetCorner(corner.x, corner.y, SaturateSteps(height));
 	}
 	return true;
 }
@@ -325,7 +325,7 @@ bool FTerrainEditSession::Brush(const FCoord& center, const FTerrainBrush& brush
 			weight *= std::max(0.0, 1.0 - std::sqrt(dx * dx + dy * dy) / (brush.radius + 1.5));
 		}
 		mPreview.SetCorner(corner.x, corner.y,
-		                   Saturate(mPreview.GetCorner(corner.x, corner.y) + brush.steps * weight));
+		                   SaturateSteps(mPreview.GetCorner(corner.x, corner.y) + brush.steps * weight));
 	}
 	return true;
 }

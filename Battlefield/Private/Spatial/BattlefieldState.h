@@ -4,6 +4,25 @@
 #include <set>
 #include <tuple>
 
+// Limits and small helpers shared by the Spatial sources.
+inline constexpr int32 kMaxBlend = 16;  // widest blend ring of a foundation
+inline constexpr int32 kMaxFloors = 16; // tallest building
+
+// Far-out coordinates are refused before they are added up, so the sums cannot overflow.
+inline bool IsTooFar(int32 value)
+{
+	return value < -0xFFFF || value > 0xFFFF;
+}
+
+// The cell across a side.
+inline FSpot Beside(const FSpot& spot, EDirection side)
+{
+	constexpr int32 kX[] = {1, 0, -1, 0};
+	constexpr int32 kY[] = {0, 1, 0, -1};
+	const int32 i = static_cast<int32>(side) & 3;
+	return {spot.layer, spot.x + kX[i], spot.y + kY[i]};
+}
+
 struct FBattlefield::FState
 {
 	struct FLayer

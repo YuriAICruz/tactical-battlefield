@@ -389,12 +389,10 @@ bool FBattlefield::IsSplitByEdge(const std::vector<FSpot>& body) const
 
 bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 {
-	// Far-out values are refused before CellsOf adds them up, so the sums cannot overflow.
-	const auto tooFar = [](int32 value) { return value < -0xFFFF || value > 0xFFFF; };
 	if (unit.footprint.empty() || unit.rotation < 0 || unit.rotation > 3 || !(unit.height > 0.0f) ||
 		!std::isfinite(unit.height) ||
-		tooFar(unit.origin.x) || tooFar(unit.origin.y) ||
-		std::ranges::any_of(unit.footprint, [&](const FCoord& offset) { return tooFar(offset.x) || tooFar(offset.y); }))
+		IsTooFar(unit.origin.x) || IsTooFar(unit.origin.y) ||
+		std::ranges::any_of(unit.footprint, [](const FCoord& offset) { return IsTooFar(offset.x) || IsTooFar(offset.y); }))
 	{
 		return false;
 	}

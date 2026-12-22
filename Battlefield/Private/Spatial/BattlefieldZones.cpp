@@ -184,9 +184,8 @@ EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 		return EDeployResult::InvalidUnit;
 	}
 	// The same limit as CanOccupy, so a record is never accepted here and refused by RegisterUnit.
-	const auto tooFar = [](int32 value) { return value < -0xFFFF || value > 0xFFFF; };
-	if (tooFar(unit.origin.x) || tooFar(unit.origin.y) ||
-		std::ranges::any_of(unit.footprint, [&](const FCoord& offset) { return tooFar(offset.x) || tooFar(offset.y); }))
+	if (IsTooFar(unit.origin.x) || IsTooFar(unit.origin.y) ||
+		std::ranges::any_of(unit.footprint, [](const FCoord& offset) { return IsTooFar(offset.x) || IsTooFar(offset.y); }))
 	{
 		return EDeployResult::OutOfBounds;
 	}
