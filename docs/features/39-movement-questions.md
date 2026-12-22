@@ -1,0 +1,31 @@
+# 39 Movement system: questions and answers
+
+Questions that came up while planning and building [39](39-movement-system.md). The user approved **"go, all
+recommended"** and asked for recommended answers to be used and written here.
+
+## Answered by the user
+
+| # | Question | Answer |
+|---|---|---|
+| U1 | Home of the code | a separate `Movement.dll` |
+| U2 | Camp movement | free walking like an old JRPG |
+| U3 | Pushing | the DLL supports it; the game uses it later |
+| U4 | POSIX terminal | one step per key press |
+| U5 | Merge target | `feature/rpg` (not `feature/economy`); one branch per phase |
+| U6 | Base branches | `master` (DLL), `develop` (game), `feature/rpg` in both |
+| U7 | Commits and merges | approved in advance on the `feature/rpg` branches; no push, PR or rebase |
+| U8 | Tests | tests written in this work may change; older tests are not changed |
+| U9 | Camp content | the smallest version of `camp.md` with placeholder text |
+| U10 | Dialog system | use the existing conversation system; do not wait for `Dialog.dll` |
+| U11 | Haiku review | 3 reviewers per phase |
+
+## Answered with the recommendation (change any of them later)
+
+| # | Phase | Question | Answer used |
+|---|---|---|---|
+| Q1 | 1 | Are calls made inside an event listener queued? | Calls run at once. **Events** are queued and delivered in order, after the state is updated |
+| Q2 | 1 | Which way is up? | `Up` is `y - 1`, like the map files |
+| Q3 | 1 | What if the client clears or moves an actor on the grid itself? | The step is refused with `Detached`; the destructor skips that actor |
+| Q4 | 1 | Huge or infinite times? | A step or one `Advance` is capped at one hour |
+| Q5 | 1 | "Movement" also names Battlefield's movement points. Rename? | No. `Movement.dll` is walking in free mode; battle movement points stay in `Battlefield` |
+| Q6 | 1 | Move the shared test shim out of `GridTests`? | Not now; `MovementTests` includes it from there |
