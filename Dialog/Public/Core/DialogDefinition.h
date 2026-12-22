@@ -95,6 +95,24 @@ struct FDialogNode
 	std::map<FName, int32> params; // opaque, client-defined
 };
 
+// What happens to a line whose speaker is gone.
+enum class EDialogUnavailable : uint8
+{
+	HidePortrait, // keep the name, go on
+	Jump, // go to `unavailableNode` of the running dialogue
+	Cancel
+};
+
+struct FDialogSpeaker
+{
+	FName id;
+	FName nameId; // text id of the shown name, empty = the id itself
+	std::map<FName, FName> portraits; // expression -> portrait id; the "" key is the default
+	EDialogSlot slot = EDialogSlot::Left;
+	EDialogUnavailable onUnavailable = EDialogUnavailable::HidePortrait;
+	FName unavailableNode;
+};
+
 enum class EDialogCancelPolicy : uint8
 {
 	Ignore,
