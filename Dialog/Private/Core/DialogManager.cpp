@@ -150,7 +150,11 @@ void FDialogManager::Tick(float seconds)
 	}
 	for (auto& [id, session] : mImpl->sessions)
 	{
-		if (session.IsActive() && mImpl->IsRevealing(session))
+		if (!session.IsActive())
+		{
+			continue;
+		}
+		if (mImpl->IsRevealing(session))
 		{
 			session.revealed = std::min<double>(session.pageLength,
 			                                    session.revealed + seconds * mImpl->SpeedOf(session));

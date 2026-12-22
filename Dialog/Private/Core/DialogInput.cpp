@@ -8,12 +8,23 @@ bool FDialogManager::Bind(const FName& action, EDialogCommand command)
 		return false;
 	}
 	mImpl->bindings[action] = command;
+	mImpl->ForgetHeld();
 	return true;
 }
 
 void FDialogManager::Unbind(const FName& action)
 {
 	mImpl->bindings.erase(action);
+	mImpl->ForgetHeld();
+}
+
+// After a change of bindings the matching release may never come, which would leave a command stuck down.
+void FDialogManager::FImpl::ForgetHeld()
+{
+	for (auto& [id, session] : sessions)
+	{
+		session.held.clear();
+	}
 }
 
 bool FDialogManager::PressAction(FDialogSessionId session, const FName& action)
@@ -167,7 +178,10 @@ void FDialogManager::FImpl::RepeatHeld(FDialogSession& session, float seconds)
 	}
 	for (const EDialogCommand command : due)
 	{
-		if (session.IsActive())
+		// A held Confirm never answers: a choice needs its own press.
+		const bool answers = command == EDialogCommand::Confirm && session.state == EDialogState::Choosing &&
+		                     IsRead(session);
+		if (session.IsActive() && !answers)
 		{
 			Handle(session, command);
 		}

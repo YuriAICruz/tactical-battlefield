@@ -62,6 +62,7 @@ struct FDialogManager::FImpl
 	FDialogSession* Find(FDialogSessionId id);
 
 	// Input.
+	void ForgetHeld();
 	bool Confirm(FDialogSession& session);
 	bool Handle(FDialogSession& session, EDialogCommand command);
 	bool CancelByPlayer(FDialogSession& session);
