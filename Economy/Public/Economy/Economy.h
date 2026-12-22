@@ -32,6 +32,12 @@ struct FEconomyResult
 	explicit operator bool() const { return error == EEconomyError::None; }
 };
 
+#ifdef _MSC_VER
+#pragma warning(push)
+// STL members of an exported class: client and DLL are built with the same compiler and runtime.
+#pragma warning(disable : 4251)
+#endif
+
 class ECONOMY_API FEconomy
 {
 public:
@@ -44,7 +50,8 @@ public:
 
 	// Resource definitions. Ids are letters, digits, '_', '-', '.', ':' and never start with '@'.
 	EEconomyError RegisterResource(const FResourceDef& definition);
-	/** Replaces the settings of a resource. Its decimals cannot change once it has been used. */
+	/** Replaces the settings of a resource, except `enabled` (see SetResourceEnabled). Its decimals cannot change once
+	 * it has been used. */
 	EEconomyError UpdateResource(const FResourceDef& definition);
 	/** Retires a resource nobody holds. The id cannot be registered again. */
 	EEconomyError RemoveResource(const std::string& id);
@@ -82,7 +89,7 @@ public:
 
 	// Records
 	FEconomyState Export() const;
-	/** Replaces everything. */
+	/** Replaces everything. CorruptData, with nothing changed, when the ledger ids are not 1, 2, 3... */
 	EEconomyError Import(const FEconomyState& state);
 
 private:
@@ -98,7 +105,11 @@ private:
 	int64_t StorageBalanceLocked(const std::string& storage, const std::string& resource) const;
 	/** Checks the whole request and then applies it. The caller holds the lock. */
 	FEconomyResult PostLocked(const FRequest& request);
-	EEconomyError CheckLocked(const std::vector<FPosting>& postings) const;
+	/** Fills `changes` with the net change of each (storage, resource). */
+	EEconomyError CheckLocked(const std::vector<FPosting>& postings,
+		std::map<std::pair<std::string, std::string>, int64_t>& changes) const;
+	FEconomyResult MoveSystem(ETransactionType type, const std::string& from, const std::string& to,
+		const std::string& client, const std::vector<FQuantity>& amounts, const std::string& requestKey);
 	FEconomyResult MoveLocked(ETransactionType type, const std::string& from, const std::string& to,
 		const std::vector<FQuantity>& amounts, const std::string& requestKey);
 	void Notify(const FEconomyResult& result);
@@ -107,3 +118,7 @@ private:
 	FEconomyState mState;
 	std::map<std::string, int64_t> mRequests; // request key -> transaction id
 };
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif

@@ -2,8 +2,6 @@
 
 #include "Economy/Economy.h"
 
-#include <set>
-
 #include "Economy/Util.h"
 
 FEconomy::FEconomy()
@@ -117,10 +115,10 @@ FEconomyResult FEconomy::MoveLocked(ETransactionType type, const std::string& fr
 	return PostLocked(request);
 }
 
-EEconomyError FEconomy::CheckLocked(const std::vector<FPosting>& postings) const
+EEconomyError FEconomy::CheckLocked(const std::vector<FPosting>& postings,
+	std::map<std::pair<std::string, std::string>, int64_t>& changes) const
 {
 	// The net change of each balance: one request may touch a balance more than once.
-	std::map<std::pair<std::string, std::string>, int64_t> changes;
 	for (const FPosting& posting : postings)
 	{
 		const auto resource = mState.resources.find(posting.resource);
@@ -189,15 +187,15 @@ FEconomyResult FEconomy::PostLocked(const FRequest& request)
 			return {EEconomyError::None, first.id, true};
 		}
 	}
-	const EEconomyError error = CheckLocked(request.postings);
+	std::map<std::pair<std::string, std::string>, int64_t> changes;
+	const EEconomyError error = CheckLocked(request.postings, changes);
 	if (error != EEconomyError::None)
 	{
 		return {error};
 	}
-	for (const FPosting& posting : request.postings)
+	for (const auto& [key, change] : changes) // the checked net values, so no step on the way can overflow
 	{
-		const std::pair<std::string, std::string> key{posting.storage, posting.resource};
-		if ((mState.balances[key] += posting.amount) == 0)
+		if ((mState.balances[key] += change) == 0)
 		{
 			mState.balances.erase(key);
 		}
@@ -225,41 +223,41 @@ void FEconomy::Notify(const FEconomyResult& result)
 	FTransaction copy;
 	{
 		std::lock_guard<std::mutex> lock(mMutex);
+		if (static_cast<size_t>(result.transactionId) > mState.ledger.size())
+		{
+			return; // another thread imported a shorter ledger in between
+		}
 		copy = mState.ledger[static_cast<size_t>(result.transactionId - 1)];
 	}
 	OnTransaction(copy);
 }
 
-FEconomyResult FEconomy::Grant(const std::string& account, const std::vector<FQuantity>& amounts,
-	const std::string& requestKey)
+FEconomyResult FEconomy::MoveSystem(ETransactionType type, const std::string& from, const std::string& to,
+	const std::string& client, const std::vector<FQuantity>& amounts, const std::string& requestKey)
 {
-	if (EconomyUtil::IsSystemId(account))
+	if (EconomyUtil::IsSystemId(client))
 	{
 		return {EEconomyError::InvalidArgument};
 	}
 	FEconomyResult result;
 	{
 		std::lock_guard<std::mutex> lock(mMutex);
-		result = MoveLocked(ETransactionType::Grant, EconomyAccounts::kMint, account, amounts, requestKey);
+		result = MoveLocked(type, from, to, amounts, requestKey);
 	}
 	Notify(result);
 	return result;
 }
 
+FEconomyResult FEconomy::Grant(const std::string& account, const std::vector<FQuantity>& amounts,
+	const std::string& requestKey)
+{
+	return MoveSystem(ETransactionType::Grant, EconomyAccounts::kMint, account, account, amounts, requestKey);
+}
+
 FEconomyResult FEconomy::Consume(const std::string& account, const std::vector<FQuantity>& amounts,
 	const std::string& requestKey)
 {
-	if (EconomyUtil::IsSystemId(account))
-	{
-		return {EEconomyError::InvalidArgument};
-	}
-	FEconomyResult result;
-	{
-		std::lock_guard<std::mutex> lock(mMutex);
-		result = MoveLocked(ETransactionType::Consume, account, EconomyAccounts::kSink, amounts, requestKey);
-	}
-	Notify(result);
-	return result;
+	return MoveSystem(ETransactionType::Consume, account, EconomyAccounts::kSink, account, amounts, requestKey);
 }
 
 int64_t FEconomy::GetTick() const
@@ -276,6 +274,14 @@ FEconomyState FEconomy::Export() const
 
 EEconomyError FEconomy::Import(const FEconomyState& state)
 {
+	// Ids are positions: a request key looks its transaction up by them.
+	for (size_t i = 0; i < state.ledger.size(); ++i)
+	{
+		if (state.ledger[i].id != static_cast<int64_t>(i) + 1)
+		{
+			return EEconomyError::CorruptData;
+		}
+	}
 	std::lock_guard<std::mutex> lock(mMutex);
 	mState = state;
 	CreateSystemAccounts();

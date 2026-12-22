@@ -28,6 +28,7 @@ enum class EEconomyError : uint8_t
 	AboveMaximum,
 	Overflow,
 	DuplicateRequest, // the request key was used for another request
+	CorruptData,      // imported records that contradict each other
 };
 
 /** A label for the client; the economy never behaves differently because of it. */

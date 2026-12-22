@@ -13,7 +13,7 @@ bool IsValidDefinition(const FResourceDef& definition)
 }
 
 /** The missing display names default to the id and the name. */
-FResourceDef Completed(FResourceDef definition)
+FResourceDef WithDefaults(FResourceDef definition)
 {
 	if (definition.name.empty())
 	{
@@ -39,7 +39,7 @@ EEconomyError FEconomy::RegisterResource(const FResourceDef& definition)
 	{
 		return EEconomyError::DuplicateId;
 	}
-	mState.resources[definition.id] = Completed(definition);
+	mState.resources[definition.id] = WithDefaults(definition);
 	return EEconomyError::None;
 }
 
@@ -72,7 +72,9 @@ EEconomyError FEconomy::UpdateResource(const FResourceDef& definition)
 			}
 		}
 	}
-	found->second = Completed(definition);
+	const bool enabled = found->second.enabled;
+	found->second = WithDefaults(definition);
+	found->second.enabled = enabled;
 	return EEconomyError::None;
 }
 
@@ -189,7 +191,8 @@ std::optional<int64_t> FEconomy::ParseAmount(const FResourceDef& definition, con
 	}
 	const uint64_t limit = static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) + (negative ? 1u : 0u);
 	uint64_t value = 0;
-	int32_t decimals = -1; // -1: no point seen yet
+	bool seenPoint = false;
+	int32_t decimals = 0; // digits after the point
 	int digits = 0;
 	const auto push = [&value, limit](uint64_t digit)
 	{
@@ -203,23 +206,23 @@ std::optional<int64_t> FEconomy::ParseAmount(const FResourceDef& definition, con
 	for (; at < text.size(); ++at)
 	{
 		const char c = text[at];
-		if (c == '.' && decimals < 0 && digits > 0)
+		if (c == '.' && !seenPoint && digits > 0)
 		{
-			decimals = 0;
+			seenPoint = true;
 			continue;
 		}
-		if (c < '0' || c > '9' || (decimals >= 0 && ++decimals > definition.decimals) ||
+		if (c < '0' || c > '9' || (seenPoint && ++decimals > definition.decimals) ||
 			!push(static_cast<uint64_t>(c - '0')))
 		{
 			return std::nullopt;
 		}
 		++digits;
 	}
-	if (digits == 0 || decimals == 0) // empty, or a point with nothing after it
+	if (digits == 0 || (seenPoint && decimals == 0)) // empty, or a point with nothing after it
 	{
 		return std::nullopt;
 	}
-	for (int32_t i = decimals < 0 ? 0 : decimals; i < definition.decimals; ++i)
+	for (int32_t i = decimals; i < definition.decimals; ++i)
 	{
 		if (!push(0))
 		{
