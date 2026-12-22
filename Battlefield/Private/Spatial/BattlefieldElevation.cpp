@@ -76,6 +76,10 @@ float FBattlefield::StepCost(const FUnitRecord& unit, const FSpot& destination, 
 	int32 weight = 0;
 	for (const FSpot& cell : CellsOf(moved))
 	{
+		if (EdgesBlock({cell.layer, cell.x - dx, cell.y - dy}, cell, false))
+		{
+			return -1.0f;
+		}
 		const float change = layer.heights.GetCellHeight(cell.x, cell.y) -
 			GetElevation({cell.layer, cell.x - dx, cell.y - dy});
 		if (change > rules.maxStepUp || -change > rules.maxDrop ||
@@ -258,6 +262,10 @@ std::vector<FSpot> FBattlefield::GetSightBlockers(const FSpot& from, const FSpot
 	{
 		const FCoord a = cells[i - 1];
 		const FCoord b = cells[i];
+		if (EdgesBlock({from.layer, a.x, a.y}, {from.layer, b.x, b.y}, true))
+		{
+			report(b);
+		}
 		if (a.x != b.x && a.y != b.y && blocks({a.x, b.y}) && blocks({b.x, a.y}))
 		{
 			report({a.x, b.y});

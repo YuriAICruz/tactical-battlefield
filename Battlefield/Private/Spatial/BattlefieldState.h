@@ -25,6 +25,8 @@ struct FBattlefield::FState
 	std::map<int32, FTerrainType> terrainTypes{{0, FTerrainType{}}};
 	std::map<uint32, FUnitRecord> units;
 	std::map<int32, FEnvironmentObject> objects;
+	std::map<uint64, EEdgeKind> edges; // only the ones that are not Open
+
 	std::map<uint32, FMoveRules> moveRules;
 	std::map<int32, FDeploymentZone> zones;
 	std::map<int32, FRestrictedArea> restrictions;

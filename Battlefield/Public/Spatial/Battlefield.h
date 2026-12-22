@@ -24,6 +24,38 @@ struct FSpot
 	bool operator!=(const FSpot& other) const { return !(*this == other); }
 };
 
+enum class ECover : uint8
+{
+	None,
+	Half,
+	Full
+};
+
+enum class EDirection : uint8
+{
+	East, // +x
+	South, // +y
+	West,
+	North
+};
+
+enum class EEdgeKind : uint8
+{
+	Open,
+	Wall, // blocks movement and sight
+	Window, // blocks movement; half cover
+	DoorClosed, // blocks movement and sight
+	DoorOpen,
+	Low // blocks movement; half cover
+};
+
+struct FEdgeRecord
+{
+	FSpot spot;
+	EDirection side = EDirection::East;
+	EEdgeKind kind = EEdgeKind::Wall;
+};
+
 struct FTerrainType
 {
 	int32 id = 0;
@@ -33,6 +65,7 @@ struct FTerrainType
 	int32 concealment = 0; // client meaning (percent, level...)
 	uint32 environment = 0; // client bit flags (wet, dark, flammable...)
 	float sightHeight = 0.0f; // height of a sight blocker above its ground; 0 = blocks at any height
+	ECover cover = ECover::None; // given to whoever stands in or behind the cell
 };
 
 // How something moves. The defaults ignore heights.
@@ -76,6 +109,7 @@ struct FEnvironmentObject
 	bool blocksMove = false; // nothing solid may share its space
 	bool blocksSight = false;
 	int8 extraCost = 0; // added to the price of entering a covered cell (>= 0)
+	ECover cover = ECover::None;
 };
 
 // What stands in a cell and the vertical range it takes, above the cell's ground.
@@ -135,6 +169,7 @@ struct FBattlefieldConfig
 	std::vector<int16> corners; // (width + 1) x (height + 1) height steps; empty means flat
 	float heightStep = 1.0f;
 	std::vector<FEnvironmentObject> objects;
+	std::vector<FEdgeRecord> edges;
 };
 
 enum class EBattlefieldChange : uint8
@@ -147,7 +182,8 @@ enum class EBattlefieldChange : uint8
 	Zone, // a deployment zone or restricted area was added or removed; id is its id
 	Restriction,
 	Height,
-	Object // an environment object was added, moved or removed; id is its id
+	Object, // an environment object was added, moved or removed; id is its id
+	Edge
 };
 
 struct FBattlefieldChange
@@ -297,6 +333,25 @@ public:
 	FMoveRules GetMoveRules(uint32 unitId) const;
 	bool FindPath(uint32 unitId, const FSpot& goal, FPathResult& out, float maxCost = 1.0e9f) const;
 
+	// Walls, doors and windows on the sides of cells. A side is shared: both cells see the same edge. Open removes
+	// it. False for a bad spot.
+	bool SetEdge(const FSpot& spot, EDirection side, EEdgeKind kind);
+	EEdgeKind GetEdge(const FSpot& spot, EDirection side) const; // Open outside
+	bool SetDoorOpen(const FSpot& spot, EDirection side, bool open); // false when that edge is no door
+
+	// Cover. A cell's own cover is the best of its terrain and objects. Against an attacker only the target's sides
+	// facing it count: the edge there or the neighbour cell (cover, sight blocker or higher ground), except the cell
+	// the attacker stands on. The side is the one the attacker is mostly on; on an exact diagonal both count and the
+	// lower one wins (flanking). An attacker looking down over a source from at least one unit above its top lowers
+	// that level by one. The target's own cell cover counts from every side.
+	ECover GetCellCover(const FSpot& spot) const;
+	ECover GetCover(const FSpot& target, const FSpot& attacker) const;
+	ECover GetSideCover(const FSpot& spot, EDirection side) const; // without an attacker
+	// Lowest cover over the unit's cells against the attacker.
+	ECover GetUnitCover(uint32 unitId, const FSpot& attacker) const;
+	// Cover in front, right, back and left of the unit; rotation 0 faces East.
+	bool GetUnitFacingCover(uint32 unitId, ECover (&out)[4]) const;
+
 	// Change notices. Listeners run after the change; they must not change the battlefield.
 	using FListener = std::function<void(const FBattlefieldChange&)>;
 	int32 Subscribe(FListener listener);
@@ -313,6 +368,10 @@ private:
 		bool done = false;
 	};
 
+	static uint64 EdgeKey(const FSpot& spot, EDirection side);
+	// True when an edge stops movement (or sight) between two cells that touch by a side or a corner.
+	bool EdgesBlock(const FSpot& a, const FSpot& b, bool forSight) const;
+	ECover SideCover(const FSpot& spot, EDirection side, float attackerGround, const FSpot* attacker) const;
 	bool CanPlace(const FEnvironmentObject& object) const;
 	void IndexObject(const FEnvironmentObject& object, bool add);
 	// Cost of moving `unit` to the adjacent `destination`; negative when it may not.
