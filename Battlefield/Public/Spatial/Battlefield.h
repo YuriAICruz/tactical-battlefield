@@ -643,6 +643,7 @@ public:
 	void Unsubscribe(int32 handle);
 
 private:
+	friend class FBattlefieldCodec; // saves and restores the state
 	struct FState;
 
 	struct FSearchNode
@@ -653,6 +654,7 @@ private:
 		bool done = false;
 	};
 
+	static bool AreSane(const FMoveRules& rules); // no negative limits, a positive tile size
 	// Foundation and ramp parts of CheckTerrain; `heights` must fit the layer.
 	std::vector<FTerrainIssue> CheckStructures(int32 layer, const FHeightMap& heights) const;
 	void LevelGround(const FFoundation& foundation);

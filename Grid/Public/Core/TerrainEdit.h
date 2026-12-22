@@ -61,6 +61,7 @@ public:
 	void Clear();
 
 private:
+	friend class FTerrainCodec;
 	std::vector<std::vector<FCornerChange>> mUndo;
 	std::vector<std::vector<FCornerChange>> mRedo;
 };
