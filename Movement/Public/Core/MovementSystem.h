@@ -56,6 +56,12 @@ public:
 	bool FinishInteraction(FThingId actorId, bool succeeded = true);
 	bool IsInteracting(FThingId actorId) const;
 
+	// Save and restore. Load needs every saved id to be added already and the saved cells to be free; otherwise it
+	// returns false and changes nothing. Held keys and open interactions are dropped, and no event is sent. Things
+	// that are not in the snapshot are left alone.
+	FMovementSnapshot Save() const;
+	bool Load(const FMovementSnapshot& snapshot);
+
 	// Input. The client sends presses and releases; Advance walks held directions. A front end that cannot see
 	// releases uses EInputMode::Tap. Changing to Tap releases everything.
 	void SetInputConfig(const FInputConfig& config);

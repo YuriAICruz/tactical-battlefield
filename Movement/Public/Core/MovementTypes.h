@@ -1,6 +1,7 @@
 #pragma once
 #include "Core/Grid.h"
 
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
@@ -156,6 +157,49 @@ struct FObjectDef
 	std::vector<int32> allowedTags; // floor tags it may be pushed onto; empty = any
 	// A last say on the push, such as a quest flag. It must only look: not change the system or the grid.
 	std::function<bool(const FPushContext&)> condition;
+};
+
+// Saved state, plain data for the client to write to its save file. Times are in microseconds. Definitions
+// (FActorDef, FObjectDef, interactions, listeners) are not saved: the client adds its things again, then loads.
+struct FActorState
+{
+	FThingId id = 0;
+	FCell cell;
+	FCell from; // of a step in progress
+	EDirection facing = EDirection::Down;
+	int64 elapsed = 0;
+	int64 duration = 0; // 0 = standing
+	double speed = 1.0;
+	bool running = false;
+	std::array<uint32, kLockReasons> locks{}; // by reason; without the lock of an open interaction, which is not saved
+	std::vector<EDirection> script; // steps still to walk
+	bool scripted = false;
+	bool scriptInterruptible = false;
+};
+
+struct FObjectState
+{
+	FThingId id = 0;
+	FCell cell;
+	FCell from; // while being pushed
+	int64 elapsed = 0;
+	int64 duration = 0; // 0 = at rest
+	bool blocking = true;
+	bool movable = true;
+	bool locked = false;
+	FThingId pushedBy = 0;
+};
+
+// Raised when the saved fields change; Load refuses any other version.
+constexpr int32 kSnapshotVersion = 1;
+
+struct FMovementSnapshot
+{
+	int32 version = kSnapshotVersion;
+	bool paused = false;
+	std::array<uint32, kLockReasons> locks{}; // LockAll counts
+	std::vector<FActorState> actors;
+	std::vector<FObjectState> objects;
 };
 
 struct FInteractionContext
