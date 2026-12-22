@@ -30,7 +30,8 @@ build\bin\Debug\BattlefieldTestRunner.exe --quiet               # only failures 
 build\bin\Debug\BattlefieldTestRunner.exe --verbose             # also print Battlefield's internal error log
 build\bin\Debug\GridTestRunner.exe --quiet                      # GridTests.dll (same flags as above)
 build\bin\Debug\GridStandaloneTests.exe                         # the Grid.dll-only checks
-ctest --test-dir build -C Debug --output-on-failure             # all three through CTest
+build\bin\Debug\DialogTestRunner.exe --quiet                    # Dialog.dll (--filter, --list, --quiet)
+ctest --test-dir build -C Debug --output-on-failure             # all four through CTest
 ```
 
 The exit code is the number of failed tests (`0` = success, `2` = the filter matched nothing).
