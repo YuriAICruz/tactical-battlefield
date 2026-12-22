@@ -65,3 +65,9 @@ One line per finding that was accepted or rejected, by phase.
   left queued after an exception.
 - Known limit: the presenter is not told when only the game's state changes (for example the "more" indicator of a
   branch); poll `GetView` for that.
+
+**P7**
+- Fixed: tokens were released on whatever `IDialogLocks` was set last; `Interact` from a callback could report a
+  session that never starts.
+- Kept: the lock port, like text, state and world, must not throw; the manager's destructor releases no lock (end or
+  remove sessions first).
