@@ -149,3 +149,11 @@ their outline. Under `Latest` only neighbours in the order added can merge.
 - `AddBuilding`: a levelled ground floor plus one layer per storey. Moving its foundation moves the storeys and all
   that stands on them. `GetRoom` returns the cells enclosed by walls, doors and windows.
 - `CheckTerrain` also reports broken or buried foundations and ramps made too steep.
+
+## Save and load (phase 12)
+
+- `FBattlefieldCodec::Save` / `Load` (`Spatial/BattlefieldCodec.h`): the whole state. A loaded battlefield resets to
+  what was loaded; listeners are not kept.
+- `FTerrainCodec` (Grid.dll): height maps, landscapes and undo history.
+- Both formats carry a version and a checksum. Damaged bytes and broken references are refused; the target is left
+  unchanged.

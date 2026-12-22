@@ -205,9 +205,16 @@ std::vector<FOccupant> FBattlefield::GetOccupants(const FSpot& spot) const
 	return occupants;
 }
 
+bool FBattlefield::AreSane(const FMoveRules& rules)
+{
+	// A tile size of 0 would silently switch the slope limit off.
+	return rules.tileSize > 0.0f && rules.maxStepUp >= 0.0f && rules.maxDrop >= 0.0f && rules.maxSlope >= 0.0f &&
+		rules.maxSlope <= 90.0f && rules.climbCost >= 0.0f;
+}
+
 bool FBattlefield::SetMoveRules(uint32 unitId, const FMoveRules& rules)
 {
-	if (GetUnit(unitId) == nullptr)
+	if (GetUnit(unitId) == nullptr || !AreSane(rules))
 	{
 		return false;
 	}

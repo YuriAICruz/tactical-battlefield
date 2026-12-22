@@ -60,6 +60,10 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q43 | 11 | Should removing a foundation restore the old ground? | No, the ground stays. |
 | Q44 | 11 | Demolishing buildings and removing layers? | Not asked for; not built. |
 | Q45 | 11 | Square or round ground blending around a foundation? | Round: `blend` is a true distance. |
+| Q46 | 12 | Save format: extend `FBattleStateCodec` or a new one? | A new one; the battle save format and its hashes are unchanged. |
+| Q47 | 12 | Save the `Reset()` state too? | No: a loaded battlefield resets to what was loaded. |
+| Q48 | 12 | Should loading re-run every setter rule? | Only those a saved state can never break. Terrain edits may flatten a ramp or steepen ground under an object, and a wall may be set through a unit, so those are not refused. |
+| Q49 | 12 | **Needs your yes.** Reviewer: the last assert of `Codec.B59_HostileValuesAreRefused` (`accepted >= 0`) is always true. Replace it with a minimum number of refusals? | Left unchanged; new tests check specific refusals. |
 
 ## Follow-ups outside this job
 
