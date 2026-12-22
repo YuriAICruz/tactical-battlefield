@@ -95,7 +95,7 @@ public:
 
 	/** Between two accounts; the resources must be transferable. */
 	FEconomyResult Transfer(const std::string& from, const std::string& to, const std::vector<FQuantity>& amounts,
-		const std::string& requestKey = {});
+		const std::string& requestKey = {}, const FContext& context = {});
 
 	EEconomyError RegisterSource(const FSource& source);
 	/** Like Grant, limited to what the configured source allows. */
@@ -142,9 +142,9 @@ public:
 	FPriceQuote QuoteSale(const std::string& customer, const std::string& merchant, const std::string& item,
 		int64_t quantity) const;
 	FEconomyResult Purchase(const std::string& customer, const std::string& merchant, const std::string& item,
-		int64_t quantity, const std::string& requestKey = {});
+		int64_t quantity, const std::string& requestKey = {}, const FContext& context = {});
 	FEconomyResult Sell(const std::string& customer, const std::string& merchant, const std::string& item,
-		int64_t quantity, const std::string& requestKey = {});
+		int64_t quantity, const std::string& requestKey = {}, const FContext& context = {});
 	/** Returns `quantity` of a purchase's items for the same share of what was paid, tax and fee included. */
 	FEconomyResult Refund(int64_t purchaseId, int64_t quantity, const std::string& requestKey = {});
 
@@ -153,8 +153,26 @@ public:
 
 	// Time
 	int64_t GetTick() const;
-	/** The simulation time new records are stamped with. It never goes back. */
+	/** The simulation time new records are stamped with. It never goes back. Runs every schedule due up to it, in
+	 * tick order and then creation order. */
 	EEconomyError AdvanceTo(int64_t tick);
+
+	// Schedules: income, expenses, wages and, with `upTo`, regeneration.
+	EEconomyError AddSchedule(const FSchedule& schedule);
+	EEconomyError CancelSchedule(const std::string& id);
+	EEconomyError PauseSchedule(const std::string& id);
+	EEconomyError ResumeSchedule(const std::string& id);
+	std::optional<FSchedule> FindSchedule(const std::string& id) const;
+
+	// Where resources may be used. It binds Transfer, Exchange, Purchase, Sell and Convert, not rewards, costs,
+	// corrections or schedules.
+	/** An empty restriction removes it. */
+	EEconomyError SetRestriction(const std::string& resource, const FRestriction& restriction);
+	/** Unavailable until `untilTick` in `region` (empty = everywhere). */
+	EEconomyError SetUnavailable(const std::string& resource, const std::string& region = {},
+		int64_t untilTick = std::numeric_limits<int64_t>::max());
+	EEconomyError RestoreAvailability(const std::string& resource, const std::string& region = {});
+	bool IsAllowed(const std::string& resource, const FContext& context) const;
 
 	/** The singular name for an amount of exactly one whole unit, else the plural. */
 	static std::string NameFor(const FResourceDef& definition, int64_t amount);
@@ -178,7 +196,10 @@ private:
 	FPriceQuote QuoteLocked(bool buying, const std::string& customer, const std::string& merchant,
 		const std::string& item, int64_t quantity) const;
 	FEconomyResult TradeLocked(bool buying, const std::string& customer, const std::string& merchant,
-		const std::string& item, int64_t quantity, const std::string& requestKey);
+		const std::string& item, int64_t quantity, const std::string& requestKey, const FContext& context);
+	bool IsAllowedLocked(const std::string& resource, const FContext& context) const;
+	/** One run of a schedule; adds what it recorded to `results`. */
+	void RunScheduleLocked(FSchedule& schedule, std::vector<FEconomyResult>& results);
 	FEconomyResult RefundLocked(int64_t purchaseId, int64_t quantity, const std::string& requestKey);
 	int64_t CostLocked(const std::string& storage, const FCost& cost) const;
 	/** How much can still be taken from the storage without breaking a minimum. */

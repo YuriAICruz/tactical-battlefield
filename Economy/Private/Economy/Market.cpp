@@ -279,7 +279,7 @@ FPriceQuote FEconomy::QuoteSale(const std::string& customer, const std::string& 
 }
 
 FEconomyResult FEconomy::TradeLocked(bool buying, const std::string& customer, const std::string& merchant,
-	const std::string& item, int64_t quantity, const std::string& requestKey)
+	const std::string& item, int64_t quantity, const std::string& requestKey, const FContext& context)
 {
 	const ETransactionType type = buying ? ETransactionType::Purchase : ETransactionType::Sale;
 	uint64_t hash = EconomyUtil::Hash(EconomyUtil::kHashStart, static_cast<uint64_t>(type));
@@ -293,6 +293,11 @@ FEconomyResult FEconomy::TradeLocked(bool buying, const std::string& customer, c
 	if (quote.error != EEconomyError::None)
 	{
 		return {quote.error};
+	}
+	if (!IsAllowedLocked(item, context) || std::any_of(quote.price.begin(), quote.price.end(),
+			[this, &context](const FQuantity& line) { return !IsAllowedLocked(line.resource, context); }))
+	{
+		return {EEconomyError::NotAllowed};
 	}
 	const std::string& account = mState.storages.at(customer).account;
 	const std::string& seller = mState.storages.at(merchant).account;
@@ -456,24 +461,24 @@ FEconomyResult FEconomy::RefundLocked(int64_t purchaseId, int64_t quantity, cons
 }
 
 FEconomyResult FEconomy::Purchase(const std::string& customer, const std::string& merchant, const std::string& item,
-	int64_t quantity, const std::string& requestKey)
+	int64_t quantity, const std::string& requestKey, const FContext& context)
 {
 	FEconomyResult result;
 	{
 		std::lock_guard<std::mutex> lock(mMutex);
-		result = TradeLocked(true, customer, merchant, item, quantity, requestKey);
+		result = TradeLocked(true, customer, merchant, item, quantity, requestKey, context);
 	}
 	Notify(result);
 	return result;
 }
 
 FEconomyResult FEconomy::Sell(const std::string& customer, const std::string& merchant, const std::string& item,
-	int64_t quantity, const std::string& requestKey)
+	int64_t quantity, const std::string& requestKey, const FContext& context)
 {
 	FEconomyResult result;
 	{
 		std::lock_guard<std::mutex> lock(mMutex);
-		result = TradeLocked(false, customer, merchant, item, quantity, requestKey);
+		result = TradeLocked(false, customer, merchant, item, quantity, requestKey, context);
 	}
 	Notify(result);
 	return result;

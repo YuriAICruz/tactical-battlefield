@@ -309,7 +309,8 @@ FEconomyResult FEconomy::Convert(const std::string& storage, const std::string& 
 			return list.empty() || std::find(list.begin(), list.end(), id) != list.end();
 		};
 		if (!mState.resources.at(from).convertible || !mState.resources.at(to).convertible ||
-			!allows(conversion.regions, context.region) || !allows(conversion.establishments, context.establishment))
+			!allows(conversion.regions, context.region) || !allows(conversion.establishments, context.establishment) ||
+			!IsAllowedLocked(from, context) || !IsAllowedLocked(to, context))
 		{
 			return {EEconomyError::NotAllowed};
 		}
