@@ -50,3 +50,7 @@ One line per finding that was accepted or rejected, by phase.
 - Moved to P5: a client callback that removes a session during a call (calls are queued there).
 - Rejected: choice positions versus `index` (documented), repeat delay read at press time, held commands that did
   nothing (both harmless).
+
+**P4**
+- Fixed: a stray `{` hid the next placeholder, choice labels rebuilt on every view, number overflow in `add`.
+- Kept on purpose: `add` on text does nothing (documented); a bare `{name}` falls back to the game's `text` source.

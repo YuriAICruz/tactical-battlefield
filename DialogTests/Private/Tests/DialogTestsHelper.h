@@ -78,6 +78,28 @@ struct FWorld : IDialogWorld
 	}
 };
 
+// Game state by "source/key".
+struct FGameState : IDialogState
+{
+	std::map<std::string, FDialogValue> values;
+
+	bool Query(const FName& source, const FName& key, FDialogValue& out) const override
+	{
+		const auto found = values.find(source + "/" + key);
+		if (found == values.end())
+		{
+			return false;
+		}
+		out = found->second;
+		return true;
+	}
+};
+
+inline FDialogCondition When(const std::string& source, const std::string& key, EDialogCompare compare, int64 value)
+{
+	return {source, key, compare, FDialogValue::Number(value)};
+}
+
 inline FDialogSessionId Run(FDialogManager& manager, const FDialogDefinition& definition)
 {
 	manager.Register(definition);

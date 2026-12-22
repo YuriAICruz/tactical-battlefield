@@ -154,8 +154,14 @@ bool FDialogManager::FImpl::Choose(FDialogSession& session, int32 index)
 	{
 		return false;
 	}
-	const FName& next = session.Node().choices[static_cast<size_t>(index)].next;
-	Enter(session, next.empty() ? -1 : session.graph->ids.at(next));
+	const FDialogChoice& choice = session.Node().choices[static_cast<size_t>(index)];
+	if (!choice.id.empty())
+	{
+		session.history.emplace_back(session.Node().id, choice.id);
+		chosen[session.graph->definition.id + "/" + session.Node().id] = choice.id;
+	}
+	RunActions(session, choice.actions);
+	Enter(session, choice.next.empty() ? -1 : session.graph->ids.at(choice.next));
 	return true;
 }
 

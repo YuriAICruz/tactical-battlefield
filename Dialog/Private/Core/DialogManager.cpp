@@ -190,7 +190,11 @@ void FDialogManager::NotifyUnavailable(const FName& speakerId)
 	{
 		if (session.IsActive() && session.Node().speakerId == speakerId)
 		{
-			mImpl->SpeakerLeft(session, 0);
+			const int32 jump = mImpl->SpeakerLeft(session);
+			if (jump >= 0)
+			{
+				mImpl->Enter(session, jump);
+			}
 		}
 	}
 }

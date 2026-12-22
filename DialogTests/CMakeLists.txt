@@ -3,6 +3,8 @@
 add_executable(DialogTestRunner
   Runner/main.cpp
   Private/Tests/ChoiceTests.cpp
+  Private/Tests/ConditionTests.cpp
+  Private/Tests/VariableTests.cpp
   Private/Tests/InputTests.cpp
   Private/Tests/SessionTests.cpp
   Private/Tests/SpeakerTests.cpp
