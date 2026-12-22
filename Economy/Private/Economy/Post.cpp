@@ -32,6 +32,7 @@ EEconomyError FEconomy::CheckLocked(ETransactionType type, const std::vector<FPo
 	// A move stays inside one account and a correction is above the account's controls.
 	const bool controlled = type != ETransactionType::Move && type != ETransactionType::Adjust;
 	FChanges totals; // (account, resource)
+	FChanges sent; // (account, resource): everything that leaves, not netted against what comes back
 	// One request may touch a balance more than once: the bounds apply to the net change.
 	for (const FPosting& posting : postings)
 	{
@@ -63,6 +64,31 @@ EEconomyError FEconomy::CheckLocked(ETransactionType type, const std::vector<FPo
 			!EconomyUtil::AddChecked(total, posting.amount, total))
 		{
 			return EEconomyError::Overflow;
+		}
+		if (controlled && posting.amount < 0 && !EconomyUtil::IsSystemId(posting.account))
+		{
+			int64_t& out = sent[{posting.account, posting.resource}];
+			out = EconomyUtil::AddSaturated(EconomyUtil::AddSaturated(out, -(posting.amount + 1)), 1);
+		}
+	}
+	for (const auto& [key, amount] : sent)
+	{
+		for (const FLimit& limit : mState.accounts.at(key.first).limits)
+		{
+			if (limit.resource != key.second)
+			{
+				continue;
+			}
+			if (amount > limit.maxPerTransaction)
+			{
+				return EEconomyError::LimitExceeded;
+			}
+			// Periods are fixed windows: ticks 0 to period-1, period to 2*period-1...
+			if (limit.period > 0 && EconomyUtil::AddSaturated(
+					SentInPeriodLocked(key.first, key.second, limit.period), amount) > limit.maxPerPeriod)
+			{
+				return EEconomyError::LimitExceeded;
+			}
 		}
 	}
 	for (const auto& [key, change] : changes)
@@ -100,72 +126,44 @@ EEconomyError FEconomy::CheckLocked(ETransactionType type, const std::vector<FPo
 		{
 			return EEconomyError::AboveMaximum;
 		}
-		if (!controlled || change >= 0)
-		{
-			continue;
-		}
-		const int64_t sent = change == std::numeric_limits<int64_t>::min() ? std::numeric_limits<int64_t>::max()
-																		   : -change;
-		for (const FLimit& limit : mState.accounts.at(key.first).limits)
-		{
-			if (limit.resource != key.second)
-			{
-				continue;
-			}
-			if (sent > limit.maxPerTransaction)
-			{
-				return EEconomyError::LimitExceeded;
-			}
-			if (limit.period > 0)
-			{
-				// Periods are fixed windows: ticks 0 to period-1, period to 2*period-1...
-				const int64_t start = mState.tick - mState.tick % limit.period;
-				if (EconomyUtil::AddSaturated(SentSinceLocked(key.first, key.second, start), sent) >
-					limit.maxPerPeriod)
-				{
-					return EEconomyError::LimitExceeded;
-				}
-			}
-		}
 	}
 	return CheckCapacityLocked(changes);
 }
 
-int64_t FEconomy::SentSinceLocked(const std::string& account, const std::string& resource, int64_t fromTick) const
+int64_t FEconomy::SentInPeriodLocked(const std::string& account, const std::string& resource, int64_t period) const
 {
 	const auto own = mHistory.find(account);
 	if (own == mHistory.end())
 	{
 		return 0;
 	}
-	int64_t sent = 0;
-	// Ticks never go back, so the period is at the end of the history.
-	for (auto it = own->second.rbegin(); it != own->second.rend(); ++it)
+	const std::vector<size_t>& entries = own->second;
+	const int64_t start = mState.tick - mState.tick % period;
+	// Each record is counted once; a new window starts from its first record (ticks never go back).
+	FSentWindow& window = mSent[{account, resource, period}];
+	if (window.start != start)
 	{
-		const FTransaction& transaction = mState.ledger[*it];
-		if (transaction.tick < fromTick)
-		{
-			break;
-		}
+		const auto first = std::partition_point(entries.begin(), entries.end(),
+			[this, start](size_t index) { return mState.ledger[index].tick < start; });
+		window = {start, static_cast<size_t>(first - entries.begin()), 0};
+	}
+	for (; window.seen < entries.size(); ++window.seen)
+	{
+		const FTransaction& transaction = mState.ledger[entries[window.seen]];
 		if (transaction.type == ETransactionType::Move || transaction.type == ETransactionType::Adjust)
 		{
 			continue;
 		}
-		int64_t net = 0;
 		for (const FPosting& posting : transaction.postings)
 		{
-			if (posting.account == account && posting.resource == resource)
+			if (posting.amount < 0 && posting.account == account && posting.resource == resource)
 			{
-				net = EconomyUtil::AddSaturated(net, posting.amount);
+				window.total =
+					EconomyUtil::AddSaturated(EconomyUtil::AddSaturated(window.total, -(posting.amount + 1)), 1);
 			}
 		}
-		if (net < 0)
-		{
-			sent = EconomyUtil::AddSaturated(sent, -(net + 1));
-			sent = EconomyUtil::AddSaturated(sent, 1);
-		}
 	}
-	return sent;
+	return window.total;
 }
 
 FEconomyResult FEconomy::PostLocked(FTransaction transaction)

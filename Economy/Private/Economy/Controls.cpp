@@ -141,7 +141,7 @@ EEconomyError FEconomy::AddFeesLocked(FTransaction& transaction, const std::stri
 			continue;
 		}
 		const FFeeRule& rule = found->second;
-		// At most the amount itself, so it always fits.
+		// The percentage part is at most the amount itself, so it always fits.
 		int64_t fee = EconomyMath::MulDiv(amount, rule.rateBp, EconomyMath::kBasisPoints, true).value_or(amount);
 		if (!EconomyUtil::AddChecked(fee, rule.flat, fee))
 		{
