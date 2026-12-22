@@ -266,6 +266,15 @@ bool FBattlefield::Validate(std::vector<std::string>& problems) const
 			}
 		}
 	}
+	for (const auto& [key, holder] : mState->reserved)
+	{
+		const FSpot cell{std::get<0>(key), std::get<1>(key), std::get<2>(key)};
+		const uint32 occupant = GetUnitAt(cell);
+		if (!GetUnit(holder) || !IsValid(cell) || (occupant != 0 && occupant != holder))
+		{
+			problems.push_back("a reservation of unit " + std::to_string(holder) + " is invalid");
+		}
+	}
 	for (const auto& [id, unit] : mState->units)
 	{
 		for (const FSpot& cell : CellsOf(unit))
@@ -282,6 +291,10 @@ bool FBattlefield::Validate(std::vector<std::string>& problems) const
 
 void FBattlefield::MarkInitialState()
 {
+	if (mTransactionDepth > 0)
+	{
+		return;
+	}
 	mInitial = std::make_unique<FState>(*mState);
 }
 
@@ -384,6 +397,11 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 		{
 			return false;
 		}
+		const uint32 holder = GetReservation(cell);
+		if (holder != 0 && holder != unit.id)
+		{
+			return false;
+		}
 		// One unit per cell, whatever the heights; blocking objects only when they share vertical space.
 		const uint32 occupant = GetUnitAt(cell);
 		if ((occupant != 0 && occupant != unit.id) || Collides(cell, 0.0f, unit.height, unit.id))
@@ -425,6 +443,7 @@ bool FBattlefield::RemoveUnit(uint32 id)
 	}
 	mState->units.erase(found);
 	mState->moveRules.erase(id);
+	std::erase_if(mState->reserved, [id](const auto& entry) { return entry.second == id; });
 	Publish(EBattlefieldChange::UnitRemoved, id, origin);
 	return true;
 }
@@ -630,6 +649,16 @@ void FBattlefield::Unsubscribe(int32 handle)
 
 void FBattlefield::Publish(EBattlefieldChange type, uint32 id, const FSpot& spot) const
 {
+	if (mTransactionDepth > 0)
+	{
+		mPending.push_back({type, id, spot});
+		return;
+	}
+	Notify({type, id, spot});
+}
+
+void FBattlefield::Notify(const FBattlefieldChange& change) const
+{
 	if (mListeners.empty())
 	{
 		return;
@@ -640,7 +669,7 @@ void FBattlefield::Publish(EBattlefieldChange type, uint32 id, const FSpot& spot
 	{
 		if (entry.second)
 		{
-			entry.second({type, id, spot});
+			entry.second(change);
 		}
 	}
 }

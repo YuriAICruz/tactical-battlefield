@@ -56,7 +56,8 @@ bool FBattlefield::IsOpenGround(const FSpot& spot) const
 
 bool FBattlefield::SetSurface(const FSpot& spot, bool present)
 {
-	if (!IsValid(spot) || (!present && (GetUnitAt(spot) != 0 || !GetObjectsAt(spot).empty())))
+	if (!IsValid(spot) ||
+		(!present && (GetUnitAt(spot) != 0 || GetReservation(spot) != 0 || !GetObjectsAt(spot).empty())))
 	{
 		return false;
 	}

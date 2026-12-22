@@ -63,6 +63,7 @@ struct FBattlefield::FState
 		}
 	}
 
+	std::map<std::tuple<int32, int32, int32>, uint32> reserved; // layer, x, y -> unit id
 	std::map<uint32, FMoveRules> moveRules;
 	std::map<int32, FDeploymentZone> zones;
 	std::map<int32, FRestrictedArea> restrictions;
