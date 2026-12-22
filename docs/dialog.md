@@ -64,6 +64,7 @@ enabled choice the node's `fallback` is taken, else the session is cancelled.
 | anything else | `IDialogState::Query` | the condition fails |
 
 Actions `set_local`, `add_local`, `set_global`, `add_global` change variables: on entering a node, and on a choice.
+`add` saturates at the int64 limits and does nothing when either side is text.
 Text, choice labels and speaker names may hold `{name}` (local, then global, then `Query("text", name)`) or
 `{source:key}`. `{{` is a literal brace; what cannot be resolved stays as written.
 
