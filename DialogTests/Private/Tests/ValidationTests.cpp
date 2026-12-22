@@ -70,6 +70,61 @@ DIALOG_TEST(UnknownSpeakerTest, "Validation.T115_MissingSpeakerDefinition")
 	return true;
 }
 
+DIALOG_TEST(TargetsTest, "Validation.T111_EveryKindOfTargetIsChecked")
+{
+	FDialogNode byChoice = Line("one");
+	byChoice.choices = {Choice("go", "missing")};
+	FDialogNode byFallback = Line("one");
+	byFallback.fallback = "missing";
+	FDialogNode byBranch = Line("one");
+	byBranch.branches = {{{}, "missing"}};
+	for (const FDialogNode& node : {byChoice, byFallback, byBranch})
+	{
+		TestTrue(TEXT("unknown target"), ValidateDialog(Dialog("a", {node})).HasError(EDialogIssue::UnknownTarget));
+	}
+	return true;
+}
+
+DIALOG_TEST(AutomaticNodesTest, "Validation.T112_AutomaticNodes")
+{
+	FDialogNode menu = Line("menu");
+	menu.actionOnly = true;
+	menu.choices = {Choice("again", "menu"), Choice("bye", "")};
+	TestTrue(TEXT("choices wait for the player"), ValidateDialog(Dialog("a", {menu})).IsValid());
+
+	FDialogDefinition scripted = Dialog("a", {menu});
+	scripted.scripted = true;
+	TestTrue(TEXT("a scripted dialogue does not wait"), ValidateDialog(scripted).HasError(EDialogIssue::AutoLoop));
+
+	// Long chains must not overflow the stack or take quadratic time.
+	std::vector<FDialogNode> chain;
+	for (int32 i = 0; i < 100000; ++i)
+	{
+		FDialogNode node = Line("n" + std::to_string(i));
+		node.actionOnly = true;
+		chain.push_back(node);
+	}
+	TestTrue(TEXT("long chain"), ValidateDialog(Dialog("a", chain)).IsValid());
+	chain.back().next = "n0";
+	const FDialogReport report = ValidateDialog(Dialog("a", chain));
+	TestTrue(TEXT("long loop"), report.HasError(EDialogIssue::AutoLoop));
+	TestTrue(TEXT("no way out"), report.HasError(EDialogIssue::NoWayOut));
+	return true;
+}
+
+DIALOG_TEST(ReplaceTest, "Validation.T060_ReplacingADialogueKeepsRunningSessions")
+{
+	FDialogManager manager;
+	const FDialogSessionId old = Run(manager, Dialog("a", {Line("one"), Line("two")}));
+	TestTrue(TEXT("replaced"), manager.Register(Dialog("a", {Line("new")})).IsValid());
+	const FDialogSessionId fresh = manager.Create("a");
+	manager.Start(fresh);
+	TestEqual(TEXT("new session, new graph"), NodeId(manager, fresh), std::string("new"));
+	manager.Next(old);
+	TestEqual(TEXT("running session, old graph"), NodeId(manager, old), std::string("two"));
+	return true;
+}
+
 DIALOG_TEST(BadReferenceTest, "Validation.T060_BadReferenceKeepsTheSession")
 {
 	FDialogManager manager;

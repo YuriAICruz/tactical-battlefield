@@ -94,6 +94,18 @@ DIALOG_TEST(IndependentStateTest, "Session.T010_SessionsKeepTheirOwnState")
 	return true;
 }
 
+DIALOG_TEST(ExplicitNextTest, "Flow.T051_ExplicitNext")
+{
+	FDialogNode first = Line("one");
+	first.next = "three";
+	FDialogManager manager;
+	const FDialogSessionId session = Run(manager, Dialog("a", {first, Line("two"), Line("three")}));
+	TestFalse(TEXT("no choice on a plain line"), manager.Choose(session, 0));
+	manager.Next(session);
+	TestEqual(TEXT("jumped"), NodeId(manager, session), std::string("three"));
+	return true;
+}
+
 DIALOG_TEST(BranchesTest, "Flow.T051_T052_ChoiceGoesToItsNode")
 {
 	FDialogNode ask = Line("ask");
@@ -110,6 +122,7 @@ DIALOG_TEST(BranchesTest, "Flow.T051_T052_ChoiceGoesToItsNode")
 		TestEqual(TEXT("choosing"), manager.GetState(session), EDialogState::Choosing);
 		TestFalse(TEXT("cannot just advance"), manager.Next(session));
 		TestFalse(TEXT("out of range"), manager.Choose(session, 3));
+		TestFalse(TEXT("negative"), manager.Choose(session, -1));
 		TestTrue(TEXT("choose"), manager.Choose(session, i));
 		TestEqual(TEXT("target"), NodeId(manager, session), std::string(expected[i]));
 		manager.Next(session);
