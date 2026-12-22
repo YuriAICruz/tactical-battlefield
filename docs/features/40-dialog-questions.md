@@ -54,3 +54,8 @@ One line per finding that was accepted or rejected, by phase.
 **P4**
 - Fixed: a stray `{` hid the next placeholder, choice labels rebuilt on every view, number overflow in `add`.
 - Kept on purpose: `add` on text does nothing (documented); a bare `{name}` falls back to the game's `text` source.
+
+**P5**
+- Fixed: a removed listener was still called; an exception from a listener or action could strand a session (now
+  caught); reading the view during a load could go out of bounds; no `LineFinished` when an absent speaker caused a jump.
+- Exceptions from the text, state and world ports are not caught: they must not throw.
