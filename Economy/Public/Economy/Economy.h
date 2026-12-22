@@ -215,6 +215,7 @@ private:
 	FEconomyState mState;
 	std::map<std::string, int64_t> mRequests; // request key -> transaction id
 	std::map<std::string, std::vector<size_t>> mHistory; // account -> ledger positions
+	std::map<int64_t, int64_t> mRefunded; // purchase id -> quantity already refunded
 	std::map<std::string, std::vector<std::string>> mAccountStorages; // storages beyond the default one
 	struct FSentWindow
 	{

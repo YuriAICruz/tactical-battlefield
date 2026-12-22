@@ -12,14 +12,18 @@ namespace
 {
 constexpr int64_t kLargest = std::numeric_limits<int64_t>::max();
 
-/** amount * bp / 10000 rounded up, staying at the largest value instead of overflowing. */
-int64_t Scale(int64_t amount, int64_t bp)
+/** With demand pricing each unit is priced on its own, so one trade moves at most this many. */
+constexpr int64_t kMaxSteppedQuantity = 100000;
+
+/** amount * bp / 10000, staying at the largest value instead of overflowing. */
+int64_t Scale(int64_t amount, int64_t bp, bool roundUp = true)
 {
-	return EconomyMath::MulDiv(amount, bp, EconomyMath::kBasisPoints, true).value_or(kLargest);
+	return EconomyMath::MulDiv(amount, bp, EconomyMath::kBasisPoints, roundUp).value_or(kLargest);
 }
 
-/** One unit's price now: base, moved by demand, then by this period's noise, clamped. */
-int64_t UnitPrice(const FPrice& price, const FPriceLine& line, int64_t demand, int64_t tick, uint64_t seed)
+/** One unit's price: base, moved by demand, then by this period's noise, clamped. Purchases round up, sales down. */
+int64_t UnitPrice(const FPrice& price, const FPriceLine& line, int64_t demand, int64_t tick, uint64_t seed,
+	bool buying)
 {
 	int64_t factor = EconomyMath::kBasisPoints;
 	if (price.stepBp != 0)
@@ -27,7 +31,7 @@ int64_t UnitPrice(const FPrice& price, const FPriceLine& line, int64_t demand, i
 		const int64_t change = EconomyUtil::MulSaturated(demand < 0 ? -(demand + 1) + 1 : demand, price.stepBp);
 		factor = demand < 0 ? std::max<int64_t>(factor - change, 0) : EconomyUtil::AddSaturated(factor, change);
 	}
-	int64_t unit = Scale(line.amount, factor);
+	int64_t unit = Scale(line.amount, factor, buying);
 	if (price.fluctuationBp != 0)
 	{
 		uint64_t noise = EconomyUtil::Hash(EconomyUtil::Hash(seed, price.merchant), price.item);
@@ -37,10 +41,48 @@ int64_t UnitPrice(const FPrice& price, const FPriceLine& line, int64_t demand, i
 		noise ^= noise >> 33;
 		const int64_t span = 2 * static_cast<int64_t>(price.fluctuationBp) + 1;
 		const int64_t offset = static_cast<int64_t>(noise % static_cast<uint64_t>(span)) - price.fluctuationBp;
-		unit = Scale(unit, EconomyMath::kBasisPoints + offset);
+		unit = Scale(unit, EconomyMath::kBasisPoints + offset, buying);
 	}
 	return std::max(line.min, std::min(line.max, unit));
 }
+}
+
+/** The price of `quantity` units of one line. Buying walks up the demand steps from `demand`; selling walks down the
+ * same steps, so returning goods never earns more than they cost. A merchant also never pays more for a unit than it
+ * asks for it. nullopt on overflow. */
+static std::optional<int64_t> LineTotal(const FPrice& price, const FPriceLine& line, bool buying, int64_t demand,
+	int64_t quantity, int64_t tick, uint64_t seed)
+{
+	const FPriceLine* paidBack = nullptr;
+	if (buying)
+	{
+		for (const FPriceLine& other : price.sell)
+		{
+			paidBack = other.resource == line.resource ? &other : paidBack;
+		}
+	}
+	const auto unit = [&](int64_t level)
+	{
+		const int64_t asked = UnitPrice(price, line, level, tick, seed, buying);
+		return paidBack == nullptr ? asked
+								   : std::max(asked, UnitPrice(price, *paidBack, level, tick, seed, false));
+	};
+	if (price.stepBp == 0)
+	{
+		const int64_t each = unit(0);
+		return each != 0 && quantity > kLargest / each ? std::nullopt : std::optional<int64_t>(each * quantity);
+	}
+	int64_t total = 0;
+	for (int64_t i = 0; i < quantity; ++i)
+	{
+		const int64_t level = buying ? EconomyUtil::AddSaturated(demand, i)
+									 : std::max(demand, std::numeric_limits<int64_t>::min() + i + 1) - i - 1;
+		if (!EconomyUtil::AddChecked(total, unit(level), total))
+		{
+			return std::nullopt;
+		}
+	}
+	return total;
 }
 
 EEconomyError FEconomy::SetPrice(const FPrice& price)
@@ -174,19 +216,23 @@ FPriceQuote FEconomy::QuoteLocked(bool buying, const std::string& customer, cons
 		return quote;
 	}
 	const FPrice& price = found->second;
+	if (price.stepBp != 0 && quantity > kMaxSteppedQuantity)
+	{
+		quote.error = EEconomyError::InvalidArgument;
+		return quote;
+	}
 	const auto demand = mState.demand.find({merchant, item});
 	const auto tax = mState.taxes.find(buying ? ETransactionType::Purchase : ETransactionType::Sale);
 	for (const FPriceLine& line : buying ? price.buy : price.sell)
 	{
-		int64_t total = 0;
-		const int64_t unit = UnitPrice(price, line, demand == mState.demand.end() ? 0 : demand->second, mState.tick,
-			mState.marketSeed);
-		if (unit != 0 && quantity > kLargest / unit)
+		const std::optional<int64_t> listed = LineTotal(price, line, buying,
+			demand == mState.demand.end() ? 0 : demand->second, quantity, mState.tick, mState.marketSeed);
+		if (!listed)
 		{
 			quote.error = EEconomyError::Overflow;
 			return quote;
 		}
-		total = unit * quantity;
+		int64_t total = *listed;
 		if (buying)
 		{
 			int64_t percent = 0;
@@ -346,16 +392,14 @@ FEconomyResult FEconomy::RefundLocked(int64_t purchaseId, int64_t quantity, cons
 			customer = posting.storage;
 		}
 	}
-	const std::string account = mState.storages.at(customer).account;
-	int64_t done = 0;
-	for (const size_t index : mHistory[account])
+	const auto owner = mState.storages.find(customer);
+	if (owner == mState.storages.end())
 	{
-		const FTransaction& earlier = mState.ledger[index];
-		if (earlier.type == ETransactionType::Refund && earlier.reference == purchaseId)
-		{
-			done += earlier.quantity;
-		}
+		return {EEconomyError::CorruptData};
 	}
+	const std::string account = owner->second.account;
+	const auto refunded = mRefunded.find(purchaseId);
+	const int64_t done = refunded == mRefunded.end() ? 0 : refunded->second;
 	if (quantity > purchase.quantity - done)
 	{
 		return {EEconomyError::NotAllowed};
