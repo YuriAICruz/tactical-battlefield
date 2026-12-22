@@ -29,27 +29,32 @@ std::string FDialogManager::FImpl::Resolve(const FName& textId, bool* missing) c
 void FDialogManager::FImpl::LoadText(FDialogSession& session)
 {
 	session.missingText = false;
-	session.lines = WrapDialogText(Fill(session, Resolve(session.Node().textId, &session.missingText)), columns);
+	const int32 width = WindowOf(session).columns;
+	session.lines = WrapDialogText(Fill(session, Resolve(session.Node().textId, &session.missingText)), width);
 	session.choiceLines.clear();
 	for (const FDialogChoice& choice : session.Node().choices)
 	{
-		session.choiceLines.push_back(WrapDialogText(Fill(session, Resolve(choice.textId, nullptr)), columns));
+		session.choiceLines.push_back(WrapDialogText(Fill(session, Resolve(choice.textId, nullptr)), width));
 	}
 	session.page = 0;
+	++session.version;
 	StartPage(session);
 }
 
 int32 FDialogManager::FImpl::PageCount(const FDialogSession& session) const
 {
 	const int32 count = static_cast<int32>(session.lines.size());
-	return rows <= 0 ? 1 : std::max(1, (count + rows - 1) / rows);
+	const int32 height = WindowOf(session).rows;
+	return height <= 0 ? 1 : std::max(1, (count + height - 1) / height);
 }
 
 std::vector<std::string> FDialogManager::FImpl::PageLines(const FDialogSession& session) const
 {
 	const size_t count = session.lines.size();
-	const size_t first = rows <= 0 ? 0 : std::min(count, static_cast<size_t>(session.page) * static_cast<size_t>(rows));
-	const size_t last = rows <= 0 ? count : std::min(count, first + static_cast<size_t>(rows));
+	const int32 height = WindowOf(session).rows;
+	const size_t first =
+		height <= 0 ? 0 : std::min(count, static_cast<size_t>(session.page) * static_cast<size_t>(height));
+	const size_t last = height <= 0 ? count : std::min(count, first + static_cast<size_t>(height));
 	return {session.lines.begin() + static_cast<std::ptrdiff_t>(first),
 	        session.lines.begin() + static_cast<std::ptrdiff_t>(last)};
 }
@@ -95,6 +100,10 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 	view.pageCount = PageCount(session);
 	view.revealing = IsRevealing(session);
 	view.missingText = session.missingText;
+	view.window = WindowOf(session);
+	view.choiceIndicator = session.state == EDialogState::Choosing && IsRead(session);
+	view.moreIndicator = !view.revealing && (session.page + 1 < view.pageCount ||
+	                                         (session.state == EDialogState::Showing && Following(session) >= 0));
 
 	int32 left = static_cast<int32>(session.revealed);
 	for (const std::string& line : PageLines(session))
@@ -138,7 +147,8 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 	{
 		portrait = speaker.portraits.find(FName());
 	}
-	if (portrait != speaker.portraits.end() && slot != EDialogSlot::None && !session.speakerGone)
+	if (portrait != speaker.portraits.end() && slot != EDialogSlot::None && !session.speakerGone &&
+	    !session.portraitHidden)
 	{
 		view.portraitVisible = true;
 		view.portraitId = portrait->second;

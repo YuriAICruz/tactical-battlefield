@@ -28,4 +28,7 @@ struct FDialogView
 	bool revealing = false; // characters of the page are still to come
 	bool missingText = false; // the text id had no text
 	std::vector<FDialogChoiceView> choices; // empty until the text is read
+	FDialogWindow window; // with the page size in use
+	bool moreIndicator = false; // shown in full, and there is more to read
+	bool choiceIndicator = false; // the player has to pick
 };

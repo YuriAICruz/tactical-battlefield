@@ -21,12 +21,17 @@ bool FDialogManager::FImpl::Do(std::function<bool()> call)
 	}
 	FBusyScope scope(busy);
 	const bool result = call();
-	while (!queue.empty())
+	// The presenter is told once the calls settle; it may ask for more.
+	do
 	{
-		const std::function<bool()> next = std::move(queue.front());
-		queue.pop_front();
-		next();
-	}
+		while (!queue.empty())
+		{
+			const std::function<bool()> next = std::move(queue.front());
+			queue.pop_front();
+			next();
+		}
+		Present();
+	} while (!queue.empty());
 	return result;
 }
 

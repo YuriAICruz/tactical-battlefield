@@ -78,20 +78,24 @@ void FDialogManager::SetPageSize(int32 columns, int32 rows)
 	}
 	mImpl->columns = columns;
 	mImpl->rows = rows;
-	Rewrap(); // not queued: it moves no session
+	Rewrap();
 }
 
 // Lines on screen follow a new language or window size. They go back to their first page, fully shown.
 void FDialogManager::Rewrap()
 {
-	for (auto& [id, session] : mImpl->sessions)
-	{
-		if (session.IsActive())
+	FImpl* impl = mImpl.get();
+	impl->Do([impl] {
+		for (auto& [id, session] : impl->sessions)
 		{
-			mImpl->LoadText(session);
-			session.revealed = session.pageLength;
+			if (session.IsActive())
+			{
+				impl->LoadText(session);
+				session.revealed = session.pageLength;
+			}
 		}
-	}
+		return true;
+	});
 }
 
 FDialogSessionId FDialogManager::Create(const FName& dialogId)
@@ -105,6 +109,7 @@ FDialogSessionId FDialogManager::Create(const FName& dialogId)
 	FDialogSession& session = mImpl->sessions[id];
 	session.id = id;
 	session.graph = found->second;
+	session.window = found->second->definition.window;
 	return id;
 }
 
@@ -156,7 +161,20 @@ void FDialogManager::SetState(const IDialogState* state) { mImpl->state = state;
 bool FDialogManager::Remove(FDialogSessionId session)
 {
 	FImpl* impl = mImpl.get();
-	return impl->Do([impl, session] { return impl->sessions.erase(session) > 0; });
+	return impl->Do([impl, session] {
+		const FDialogSession* found = impl->Find(session);
+		if (!found)
+		{
+			return false;
+		}
+		const bool visible = found->shown.visible;
+		impl->sessions.erase(session);
+		if (visible && impl->presenter)
+		{
+			impl->presenter->Hide(session);
+		}
+		return true;
+	});
 }
 
 bool FDialogManager::Cancel(FDialogSessionId session)
