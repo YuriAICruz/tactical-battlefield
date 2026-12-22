@@ -281,6 +281,32 @@ bool AccountLimitsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(LimitsCountWhatLeavesTest) // T70, review
+bool LimitsCountWhatLeavesTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Valued(economy);
+	economy.Grant("bank", {{"coins", 100}});
+	economy.SetLimits("player", {{"coins", 10, 25, 5}});
+	// 20 out and 19 back in one exchange is 20 sent, not 1.
+	FExchange wash{"player", "bank", {{{{{"coins", 20}}}}}, {{"coins", 19}}};
+	TestTrue(TEXT("Per transaction"), economy.Exchange(wash).error == EEconomyError::LimitExceeded);
+	wash.needs[0].options[0][0].amount = 10;
+	wash.rewards[0].amount = 9;
+	TestTrue(TEXT("First"), bool(economy.Exchange(wash)));
+	TestTrue(TEXT("Second"), bool(economy.Exchange(wash)));
+	TestTrue(TEXT("The period counts both ways out"),
+		economy.Exchange(wash).error == EEconomyError::LimitExceeded);
+	TestTrue(TEXT("5 more fit"), bool(economy.Consume("player", {{"coins", 5}})));
+	TestTrue(TEXT("Not 6"), !economy.Consume("player", {{"coins", 1}}));
+	FEconomy loaded;
+	loaded.Import(economy.Export());
+	TestTrue(TEXT("Still counted after a load"), !loaded.Consume("player", {{"coins", 1}}));
+	economy.AdvanceTo(12);
+	TestTrue(TEXT("A later window"), bool(economy.Consume("player", {{"coins", 10}})));
+	return true;
+}
+
 ECONOMY_TEST(FreezeAndUnfreezeTest) // T71, T72
 bool FreezeAndUnfreezeTest::RunTest(const FString& Parameters)
 {
