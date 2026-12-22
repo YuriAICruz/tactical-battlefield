@@ -36,3 +36,6 @@ recommended"** and asked for recommended answers to be used and written here.
 | Q11 | 3 | Repeat timing | Counted from the start of a step, so by default walking has no gap |
 | Q12 | 3 | Held against a wall | `MoveBlocked` repeats at most 10 times a second |
 | Q13 | 3 | Tap mode, press during a step | Dropped, not queued |
+| Q14 | 4 | Which locks stop what? | Disabled and Interaction stop everything, scripts wait. Dialog and Cutscene stop the player and `RequestMove`; scripts still walk |
+| Q15 | 4 | Is a key held through a lock? | No: the player presses again |
+| Q16 | 4 | A blocked scripted step | Ends the script and reports why |
