@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #if defined(MOVEMENT_STATIC)
 #define MOVEMENT_API
@@ -51,8 +52,10 @@ enum class EMoveResult : uint8
 	Scripted, // a script that the player may not interrupt is running
 	Cancelled, // ScriptFinished only: ended before its last step
 	// An object is in the way and cannot be pushed. The PushFailed event's result says why: Immovable (stuck for
-	// now), Busy (still sliding), Blocked or OutOfBounds (no room behind it).
-	PushFailed
+	// now), Locked, Busy (still sliding), Blocked or OutOfBounds (no room behind it), TooHeavy or NotAllowed.
+	PushFailed,
+	TooHeavy, // PushFailed events only: not enough strength behind it
+	NotAllowed // PushFailed events only: not that way, not onto that floor, or the object's condition said no
 };
 
 // Why an actor may not move. Locks are counted: each Lock needs its own Unlock.
@@ -123,6 +126,22 @@ struct FMovementEvent
 	int32 kind = 0; // interaction events: FInteractionDef::kind; push events: the tag of the `to` cell
 };
 
+constexpr uint8 kAllDirections = 0xFF;
+
+constexpr uint8 DirectionBit(EDirection direction)
+{
+	return static_cast<uint8>(1u << static_cast<uint8>(direction));
+}
+
+struct FPushContext
+{
+	FThingId actor = 0;
+	FThingId object = 0;
+	EDirection direction = EDirection::Down;
+	FCell from;
+	FCell to;
+};
+
 struct FObjectDef
 {
 	FThingId id = 0;
@@ -131,6 +150,12 @@ struct FObjectDef
 	// Pushing (blocking objects only).
 	bool pushable = false; // a thing that is pushed: a crate, a boulder
 	bool movable = true; // false: stuck for now
+	bool locked = false; // as movable, reported as Locked (a puzzle piece waiting for its key)
+	uint8 pushDirections = kAllDirections; // DirectionBit of each way it may be pushed
+	int32 weight = 1; // strength needed to push it
+	std::vector<int32> allowedTags; // floor tags it may be pushed onto; empty = any
+	// A last say on the push, such as a quest flag. It must only look: not change the system or the grid.
+	std::function<bool(const FPushContext&)> condition;
 };
 
 struct FInteractionContext
@@ -183,4 +208,5 @@ struct FActorDef
 	bool canMove = true; // false: never steps or teleports
 	int32 interactionRange = 1; // cells in the facing direction
 	bool canPush = true; // may push pushable objects by stepping into them
+	int32 strength = 1;
 };
