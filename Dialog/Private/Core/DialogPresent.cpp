@@ -6,6 +6,7 @@ FDialogShown FDialogManager::FImpl::Signature(const FDialogSession& session) con
 {
 	FDialogShown shown;
 	shown.visible = session.IsActive();
+	shown.state = session.state;
 	if (shown.visible)
 	{
 		shown.node = session.node;
@@ -60,7 +61,19 @@ FDialogWindow FDialogManager::FImpl::WindowOf(const FDialogSession& session) con
 
 void FDialogManager::SetPresenter(IDialogPresenter* presenter)
 {
-	mImpl->presenter = presenter;
+	FImpl* impl = mImpl.get();
+	impl->Do([impl, presenter] {
+		if (impl->presenter != presenter)
+		{
+			impl->presenter = presenter;
+			// The new one has been told nothing: Do() presents every open window.
+			for (auto& [id, session] : impl->sessions)
+			{
+				session.shown = FDialogShown();
+			}
+		}
+		return true;
+	});
 }
 
 bool FDialogManager::SetWindow(FDialogSessionId session, const FDialogWindow& window)
@@ -71,6 +84,10 @@ bool FDialogManager::SetWindow(FDialogSessionId session, const FDialogWindow& wi
 		if (!found)
 		{
 			return false;
+		}
+		if (found->window == window)
+		{
+			return true;
 		}
 		const FDialogWindow before = impl->WindowOf(*found);
 		found->window = window;
@@ -95,8 +112,11 @@ bool FDialogManager::SetPortraitVisible(FDialogSessionId session, bool visible)
 		{
 			return false;
 		}
-		found->portraitHidden = !visible;
-		++found->version;
+		if (found->portraitHidden == visible)
+		{
+			found->portraitHidden = !visible;
+			++found->version;
+		}
 		return true;
 	});
 }

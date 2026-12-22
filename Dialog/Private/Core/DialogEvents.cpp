@@ -3,12 +3,20 @@
 
 namespace
 {
-// Clears the busy flag even if a callback throws.
+// A presenter that changes something every time it is told would never let a call end.
+constexpr int32 kMaxPresentRounds = 8;
+
+// Clears the busy flag, and the calls not run yet, even if a port throws.
 struct FBusyScope
 {
-	explicit FBusyScope(bool& flag) : mFlag(flag) { mFlag = true; }
-	~FBusyScope() { mFlag = false; }
+	FBusyScope(bool& flag, std::deque<std::function<bool()>>& queue) : mFlag(flag), mQueue(queue) { mFlag = true; }
+	~FBusyScope()
+	{
+		mFlag = false;
+		mQueue.clear();
+	}
 	bool& mFlag;
+	std::deque<std::function<bool()>>& mQueue;
 };
 }
 
@@ -19,10 +27,10 @@ bool FDialogManager::FImpl::Do(std::function<bool()> call)
 		queue.push_back(std::move(call));
 		return true;
 	}
-	FBusyScope scope(busy);
+	FBusyScope scope(busy, queue);
 	const bool result = call();
 	// The presenter is told once the calls settle; it may ask for more.
-	do
+	for (int32 round = 0; round < kMaxPresentRounds; ++round)
 	{
 		while (!queue.empty())
 		{
@@ -31,7 +39,11 @@ bool FDialogManager::FImpl::Do(std::function<bool()> call)
 			next();
 		}
 		Present();
-	} while (!queue.empty());
+		if (queue.empty())
+		{
+			break;
+		}
+	}
 	return result;
 }
 

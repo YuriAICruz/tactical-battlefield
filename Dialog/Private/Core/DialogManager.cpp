@@ -49,15 +49,19 @@ void FDialogManager::SetAdvanceWhileRevealing(bool allowed) { mImpl->advanceWhil
 
 void FDialogManager::SetTextSpeed(float charactersPerSecond)
 {
-	mImpl->textSpeed = std::max(0.0f, charactersPerSecond);
-	// A line being revealed at the old speed would never finish at speed 0.
-	for (auto& [id, session] : mImpl->sessions)
-	{
-		if (session.IsActive() && mImpl->SpeedOf(session) <= 0.0f)
+	FImpl* impl = mImpl.get();
+	impl->Do([impl, charactersPerSecond] {
+		impl->textSpeed = std::max(0.0f, charactersPerSecond);
+		// A line being revealed at the old speed would never finish at speed 0.
+		for (auto& [id, session] : impl->sessions)
 		{
-			session.revealed = session.pageLength;
+			if (session.IsActive() && impl->SpeedOf(session) <= 0.0f)
+			{
+				session.revealed = session.pageLength;
+			}
 		}
-	}
+		return true;
+	});
 }
 
 void FDialogManager::SetLanguage(const FName& language)
@@ -218,17 +222,20 @@ void FDialogManager::Tick(float seconds)
 
 bool FDialogManager::SetSessionTextSpeed(FDialogSessionId session, float charactersPerSecond)
 {
-	FDialogSession* found = mImpl->Find(session);
-	if (!found)
-	{
-		return false;
-	}
-	found->textSpeed = charactersPerSecond;
-	if (found->IsActive() && mImpl->SpeedOf(*found) <= 0.0f)
-	{
-		found->revealed = found->pageLength;
-	}
-	return true;
+	FImpl* impl = mImpl.get();
+	return impl->Do([impl, session, charactersPerSecond] {
+		FDialogSession* found = impl->Find(session);
+		if (!found)
+		{
+			return false;
+		}
+		found->textSpeed = charactersPerSecond;
+		if (found->IsActive() && impl->SpeedOf(*found) <= 0.0f)
+		{
+			found->revealed = found->pageLength;
+		}
+		return true;
+	});
 }
 
 void FDialogManager::NotifyAvailable(const FName& speakerId)

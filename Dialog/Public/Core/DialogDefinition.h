@@ -144,6 +144,8 @@ struct FDialogWindow
 	EDialogAlign align = EDialogAlign::Left;
 	int32 columns = 0; // 0 = the manager's page size
 	int32 rows = 0;
+
+	bool operator==(const FDialogWindow&) const = default;
 };
 
 struct FDialogDefinition

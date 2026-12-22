@@ -16,6 +16,7 @@ struct FDialogGraph
 struct FDialogShown
 {
 	bool visible = false;
+	EDialogState state = EDialogState::None;
 	int32 node = -1;
 	int32 page = 0;
 	int32 characters = 0;
