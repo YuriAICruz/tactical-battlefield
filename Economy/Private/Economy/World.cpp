@@ -144,6 +144,7 @@ EEconomyError FEconomy::AdvanceTo(int64_t tick)
 			int64_t at;
 			uint64_t order;
 			std::string id;
+			bool loan = false;
 		};
 		std::vector<FRun> runs;
 		std::vector<std::string> finished;
@@ -177,6 +178,15 @@ EEconomyError FEconomy::AdvanceTo(int64_t tick)
 			}
 			schedule.next = EconomyUtil::AddSaturated(last, schedule.every);
 		}
+		for (auto& [id, loan] : mState.loans)
+		{
+			// Every period counts, up to a bound that no real game reaches in one step.
+			for (int i = 0; i < 10000 && loan.next <= tick && loan.outstanding + loan.interest + loan.penalty > 0; ++i)
+			{
+				runs.push_back({loan.next, loan.order, id, true});
+				loan.next = EconomyUtil::AddSaturated(loan.next, loan.period);
+			}
+		}
 		std::sort(runs.begin(), runs.end(), [](const FRun& a, const FRun& b)
 		{
 			return a.at != b.at ? a.at < b.at : a.order < b.order;
@@ -184,7 +194,14 @@ EEconomyError FEconomy::AdvanceTo(int64_t tick)
 		for (const FRun& run : runs)
 		{
 			mState.tick = std::max(mState.tick, run.at); // records keep the tick they were due
-			RunScheduleLocked(mState.schedules.at(run.id), results);
+			if (run.loan)
+			{
+				AccrueLocked(mState.loans.at(run.id));
+			}
+			else
+			{
+				RunScheduleLocked(mState.schedules.at(run.id), results);
+			}
 		}
 		for (const std::string& id : finished)
 		{

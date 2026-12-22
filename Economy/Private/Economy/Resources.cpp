@@ -134,6 +134,13 @@ bool FEconomy::IsUsedLocked(const std::string& resource) const
 			return true;
 		}
 	}
+	for (const auto& [id, loan] : mState.loans)
+	{
+		if (loan.resource == resource && (loan.outstanding > 0 || loan.interest > 0 || loan.penalty > 0))
+		{
+			return true;
+		}
+	}
 	for (const auto& [id, discount] : mState.discounts)
 	{
 		if (discount.item == resource || (discount.amount != 0 && discount.resource == resource))

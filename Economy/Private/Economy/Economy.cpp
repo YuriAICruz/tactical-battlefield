@@ -147,9 +147,13 @@ std::vector<FQuantity> FEconomy::GetBalances(const std::string& account) const
 }
 
 FEconomyResult FEconomy::MoveLocked(ETransactionType type, const std::string& from, const std::string& to,
-	const std::vector<FQuantity>& amounts, const std::string& requestKey)
+	const std::vector<FQuantity>& amounts, const std::string& requestKey, const std::string& item)
 {
 	uint64_t hash = EconomyUtil::Hash(EconomyUtil::kHashStart, static_cast<uint64_t>(type));
+	if (!item.empty())
+	{
+		hash = EconomyUtil::Hash(hash, item);
+	}
 	hash = EconomyUtil::Hash(EconomyUtil::Hash(hash, from), to);
 	for (const FQuantity& quantity : amounts)
 	{
@@ -173,6 +177,7 @@ FEconomyResult FEconomy::MoveLocked(ETransactionType type, const std::string& fr
 	transaction.type = type;
 	transaction.requestKey = requestKey;
 	transaction.requestHash = hash;
+	transaction.item = item;
 	std::vector<FQuantity> left;
 	FChanges pending;
 	const EOverflowPolicy policy = target->second.overflow;
@@ -287,13 +292,9 @@ FEconomyState FEconomy::Export() const
 
 EEconomyError FEconomy::Import(const FEconomyState& state)
 {
-	// Ids are positions: a request key looks its transaction up by them.
-	for (size_t i = 0; i < state.ledger.size(); ++i)
+	if (!IsConsistent(state))
 	{
-		if (state.ledger[i].id != static_cast<int64_t>(i) + 1)
-		{
-			return EEconomyError::CorruptData;
-		}
+		return EEconomyError::CorruptData;
 	}
 	std::lock_guard<std::mutex> lock(mMutex);
 	mState = state;

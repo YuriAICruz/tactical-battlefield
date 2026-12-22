@@ -164,6 +164,13 @@ public:
 	EEconomyError ResumeSchedule(const std::string& id);
 	std::optional<FSchedule> FindSchedule(const std::string& id) const;
 
+	// Loans. Interest and penalties are added as AdvanceTo passes each period's end.
+	/** Moves the whole principal from lender to borrower, or nothing. */
+	FEconomyResult CreateLoan(const FLoan& loan, const std::string& requestKey = {});
+	/** Pays penalties, then interest, then principal. More than is owed is refused. */
+	FEconomyResult Repay(const std::string& loanId, int64_t amount, const std::string& requestKey = {});
+	std::optional<FLoan> FindLoan(const std::string& id) const;
+
 	// Where resources may be used. It binds Transfer, Exchange, Purchase, Sell and Convert, not rewards, costs,
 	// corrections or schedules.
 	/** An empty restriction removes it. */
@@ -184,7 +191,8 @@ public:
 
 	// Records
 	FEconomyState Export() const;
-	/** Replaces everything. CorruptData, with nothing changed, when the ledger ids are not 1, 2, 3... */
+	/** Replaces everything. CorruptData, with nothing changed, for records that contradict each other: an unknown
+	 * version, a broken hash chain, balances that are not the sum of the ledger, or a reference to nothing. */
 	EEconomyError Import(const FEconomyState& state);
 
 private:
@@ -229,7 +237,11 @@ private:
 	FEconomyResult MoveSystem(ETransactionType type, const std::string& from, const std::string& to,
 		const std::string& client, const std::vector<FQuantity>& amounts, const std::string& requestKey);
 	FEconomyResult MoveLocked(ETransactionType type, const std::string& from, const std::string& to,
-		const std::vector<FQuantity>& amounts, const std::string& requestKey);
+		const std::vector<FQuantity>& amounts, const std::string& requestKey, const std::string& item = {});
+	/** The end of one period of a loan. */
+	void AccrueLocked(FLoan& loan);
+	static uint64_t RecordHash(const FTransaction& transaction, uint64_t previous);
+	static bool IsConsistent(const FEconomyState& state);
 	void Notify(const FEconomyResult& result);
 
 	mutable std::mutex mMutex;
