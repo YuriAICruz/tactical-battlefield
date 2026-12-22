@@ -139,7 +139,7 @@ ECover FBattlefield::SideCover(const FSpot& spot, EDirection side, float attacke
 
 	const FSpot next = Beside(spot, side);
 	// What an adjacent attacker stands on or in does not shield the target from them; only the edge does.
-	if (!IsValid(next) || (attacker && next == *attacker))
+	if (!HasSurface(next) || (attacker && next == *attacker))
 	{
 		return best;
 	}

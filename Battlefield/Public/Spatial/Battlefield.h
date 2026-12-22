@@ -156,8 +156,43 @@ enum class EDeployResult : uint8
 	OutsideZone
 };
 
+enum class ELayerKind : uint8
+{
+	Ground,
+	Platform,
+	Underground,
+	Rooftop
+};
+
+// A surface above or below others, sharing the battlefield's x and y.
+struct FLayerConfig
+{
+	std::string name;
+	ELayerKind kind = ELayerKind::Platform;
+	float baseHeight = 0.0f; // added to the layer's heights
+	std::vector<FGrid::FGridCoordinate> surface; // cells that have floor; the rest is empty space
+};
+
+// Stairs, ladders, ramps, holes: joins two cells that need not be neighbours.
+struct FLayerLink
+{
+	FSpot from;
+	FSpot to;
+	float cost = 1.0f; // > 0
+	bool oneWay = false;
+};
+
+struct FSurface
+{
+	int32 layer = 0;
+	ELayerKind kind = ELayerKind::Ground;
+	float height = 0.0f;
+};
+
 struct FBattlefieldConfig
 {
+	std::vector<FLayerConfig> layers; // above the ground layer, which always exists (layer 0)
+	std::vector<FLayerLink> links;
 	std::vector<FDeploymentZone> zones;
 	std::vector<FRestrictedArea> restrictions;
 	EZoneOverlap zoneOverlap = EZoneOverlap::Allow;
@@ -183,7 +218,8 @@ enum class EBattlefieldChange : uint8
 	Restriction,
 	Height,
 	Object, // an environment object was added, moved or removed; id is its id
-	Edge
+	Edge,
+	Layer // a layer, its floor or a link changed
 };
 
 struct FBattlefieldChange
@@ -352,6 +388,21 @@ public:
 	// Cover in front, right, back and left of the unit; rotation 0 faces East.
 	bool GetUnitFacingCover(uint32 unitId, ECover (&out)[4]) const;
 
+	// Layers. A new layer has floor only on the cells given. Sight does not pass between layers.
+	int32 AddLayer(const FLayerConfig& layer); // returns its index, -1 when a cell is outside
+	ELayerKind GetLayerKind(int32 layer) const;
+	std::string GetLayerName(int32 layer) const;
+	bool SetSurface(const FSpot& spot, bool present); // false outside, or when something stands there
+	bool HasSurface(const FSpot& spot) const;
+	// Every floor at (x, y), lowest first.
+	std::vector<FSurface> GetSurfacesAt(int32 x, int32 y) const;
+	// Links are used by CanStep, FindPath and GetReachable. Both ends need floor. A link ignores edges and the
+	// height rules; its cost plus the terrain weight where the unit arrives is paid.
+	// A Layer notice carries the changed spot, or cell (0, 0) of a new layer.
+	bool AddLink(const FLayerLink& link);
+	bool RemoveLink(const FSpot& from, const FSpot& to);
+	const std::vector<FLayerLink>& GetLinks() const;
+
 	// Change notices. Listeners run after the change; they must not change the battlefield.
 	using FListener = std::function<void(const FBattlefieldChange&)>;
 	int32 Subscribe(FListener listener);
@@ -368,6 +419,8 @@ private:
 		bool done = false;
 	};
 
+	bool IsOpenGround(const FSpot& spot) const; // inside, with floor and passable terrain
+	int32 GroundWeight(const FUnitRecord& unit) const; // the worst terrain and object cost under the unit
 	static uint64 EdgeKey(const FSpot& spot, EDirection side);
 	// True when an edge stops movement (or sight) between two cells that touch by a side or a corner.
 	bool EdgesBlock(const FSpot& a, const FSpot& b, bool forSight) const;

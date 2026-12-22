@@ -124,8 +124,7 @@ bool FBattlefield::GetZoneOccupancy(int32 id, std::vector<FSpot>& freeCells, std
 		{
 			occupied.push_back(spot);
 		}
-		else if (IsValid(spot) && !GetGrid(spot.layer)->TryGetTile(spot.x, spot.y)->IsWeightBlocked() &&
-			!IsRestricted(spot, true))
+		else if (IsOpenGround(spot) && !IsRestricted(spot, true))
 		{
 			freeCells.push_back(spot);
 		}
@@ -204,7 +203,7 @@ EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 			return EDeployResult::OutOfBounds;
 		}
 		const FSpot cell{unit.origin.layer, static_cast<int32>(x), static_cast<int32>(y)};
-		if (GetGrid(cell.layer)->TryGetTile(cell.x, cell.y)->IsWeightBlocked())
+		if (!IsOpenGround(cell))
 		{
 			return EDeployResult::Impassable;
 		}

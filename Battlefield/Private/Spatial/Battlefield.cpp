@@ -122,6 +122,20 @@ bool FBattlefield::Load(const FBattlefieldConfig& config, FBattlefield& out, std
 	{
 		return fail("height data does not match the dimensions");
 	}
+	for (const FLayerConfig& layer : config.layers)
+	{
+		if (field.AddLayer(layer) < 0)
+		{
+			return fail("layer " + layer.name + " is invalid");
+		}
+	}
+	for (const FLayerLink& link : config.links)
+	{
+		if (!field.AddLink(link))
+		{
+			return fail("a link is invalid");
+		}
+	}
 	field.SetZoneOverlapRule(config.zoneOverlap);
 	for (const FDeploymentZone& zone : config.zones)
 	{
@@ -366,8 +380,7 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 				return false;
 			}
 		}
-		if (!IsValid(cell) || mState->layers[cell.layer].grid.TryGetTile(cell.x, cell.y)->IsWeightBlocked() ||
-			IsRestricted(cell, false))
+		if (!IsOpenGround(cell) || IsRestricted(cell, false))
 		{
 			return false;
 		}

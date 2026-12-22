@@ -85,3 +85,11 @@ Terrain and objects carry a `cover` value; ground 1 unit higher next door is hal
 least 1 unit above the top of a source lowers it by one level. The side facing the attacker is the one they are
 mostly on (both, on an exact diagonal). The target's own cell cover counts from every side; an adjacent attacker's
 cell never covers the target.
+
+## Layers (phase 6)
+
+Layer 0 is the ground. `AddLayer` adds a platform, rooftop or underground layer with its own base height and floor
+cells; `SetSurface` changes the floor, `GetSurfacesAt(x, y)` lists every floor lowest first. Links (`AddLink`, one way
+or two) are stairs, ladders or holes used by `CanStep`, `FindPath` and `GetReachable`. A link ignores edges and height
+rules and costs its own price plus the ground weight where the unit arrives. Sight stays inside one layer and passes
+over holes in a floor.
