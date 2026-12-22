@@ -22,6 +22,44 @@ bool FBattlefield::SetHeights(int32 layer, const FHeightMap& heights)
 	return true;
 }
 
+bool FBattlefield::CommitTerrain(int32 layer, FTerrainEditSession& session, FTerrainHistory* history)
+{
+	const FHeightMap* current = GetHeights(layer);
+	if (current == nullptr)
+	{
+		return false;
+	}
+	FHeightMap heights = *current;
+	if (!session.Commit(heights, history))
+	{
+		return false;
+	}
+	// SetHeights cannot fail here: same layer, same size. A clean session changes nothing and says nothing.
+	return heights.GetCorners() == current->GetCorners() || SetHeights(layer, heights);
+}
+
+bool FBattlefield::UndoTerrain(int32 layer, FTerrainHistory& history)
+{
+	const FHeightMap* current = GetHeights(layer);
+	if (current == nullptr)
+	{
+		return false;
+	}
+	FHeightMap heights = *current;
+	return history.Undo(heights) && SetHeights(layer, heights);
+}
+
+bool FBattlefield::RedoTerrain(int32 layer, FTerrainHistory& history)
+{
+	const FHeightMap* current = GetHeights(layer);
+	if (current == nullptr)
+	{
+		return false;
+	}
+	FHeightMap heights = *current;
+	return history.Redo(heights) && SetHeights(layer, heights);
+}
+
 float FBattlefield::GetElevation(const FSpot& spot) const
 {
 	if (!IsValid(spot))

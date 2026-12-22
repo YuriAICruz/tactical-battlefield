@@ -20,6 +20,7 @@ add_library(BattlefieldTests SHARED
   Private/Tests/SpatialCoverTests.cpp
   Private/Tests/SpatialLayerTests.cpp
   Private/Tests/SpatialMovementTests.cpp
+  Private/Tests/SpatialTerrainEditTests.cpp
 )
 
 target_include_directories(BattlefieldTests

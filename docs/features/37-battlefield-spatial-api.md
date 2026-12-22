@@ -103,3 +103,14 @@ over holes in a floor.
 - `FSharedBattlefield` (`Spatial/SharedBattlefield.h`): `Read`, `Write` (a transaction), `Snapshot`.
 
 A transaction and `CheckMoves` copy the whole state, so their cost grows with the map.
+
+## Terrain editing (phase 8)
+
+`FTerrainEditSession` (Grid.dll, `Core/TerrainEdit.h`) edits a copy of an `FHeightMap`: the preview. Tools:
+`SetCells`, `Raise` (negative lowers), `Flatten`, `Smooth` (`Average`, `Weighted`, `Median`), `Level` (through two or
+more points), `Brush` (shape, radius, steps, strength, falloff). `Cancel` drops the edit; `FBattlefield::CommitTerrain`
+applies it, and `UndoTerrain` / `RedoTerrain` walk an `FTerrainHistory` (last 100 commits). After an undo or any
+other height change, start a new session.
+
+Cells share corners, so editing a cell tilts its neighbours. `EEditBoundary::Locked` changes only corners whose cells
+are all selected, so nothing outside the selection moves (a single cell then has no such corner).
