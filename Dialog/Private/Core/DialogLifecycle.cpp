@@ -62,6 +62,22 @@ void FDialogManager::FImpl::Proceed(FDialogSession& session)
 	}
 }
 
+// After a load a question may have nothing left to pick: take the fallback, as on entering the node.
+void FDialogManager::FImpl::RescueChoices(FDialogSession& session)
+{
+	if (session.state != EDialogState::Choosing || session.selected >= 0)
+	{
+		return;
+	}
+	const FName& fallback = session.Node().fallback;
+	if (fallback.empty())
+	{
+		Fail(session, "no choice can be picked");
+		return;
+	}
+	Enter(session, session.graph->ids.at(fallback));
+}
+
 // Runs through the lines, with their actions, up to a choice, a waiting action or the end.
 bool FDialogManager::FImpl::Skip(FDialogSession& session)
 {
@@ -209,6 +225,7 @@ bool FDialogManager::Resume(FDialogSessionId session)
 			found->revealed = found->pageLength;
 		}
 		impl->CheckSpeaker(*found);
+		impl->RescueChoices(*found);
 		return true;
 	});
 }

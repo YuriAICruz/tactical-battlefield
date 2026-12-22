@@ -32,6 +32,8 @@ bool FDialogManager::Save(FDialogSessionId session, FDialogSnapshot& out) const
 	out.done.assign(found->done.begin(), found->done.end());
 	out.locals = found->locals;
 	out.history = found->history;
+	out.inputEnabled = found->inputEnabled;
+	out.textSpeed = found->textSpeed;
 	return true;
 }
 
@@ -64,7 +66,8 @@ FDialogSessionId FDialogManager::Restore(const FDialogSnapshot& snapshot)
 		return 0;
 	}
 	const FDialogNode& saved = dialog->second->definition.nodes[static_cast<size_t>(node->second)];
-	if (snapshot.choice >= static_cast<int32>(saved.choices.size()) || (snapshot.choice >= 0 && !snapshot.waiting) ||
+	if (snapshot.choice < -1 || snapshot.choice >= static_cast<int32>(saved.choices.size()) ||
+	    (snapshot.choice >= 0 && !snapshot.waiting) ||
 	    (!snapshot.suspended && mImpl->ActorBusy(snapshot.actorId, 0)))
 	{
 		return 0;
@@ -89,6 +92,8 @@ FDialogSessionId FDialogManager::Restore(const FDialogSnapshot& snapshot)
 		restored.done.insert(snapshot.done.begin(), snapshot.done.end());
 		restored.locals = snapshot.locals;
 		restored.history = snapshot.history;
+		restored.inputEnabled = snapshot.inputEnabled;
+		restored.textSpeed = snapshot.textSpeed;
 
 		const FDialogNode& current = restored.Node();
 		const EDialogState shown = current.choices.empty() ? EDialogState::Showing : EDialogState::Choosing;
@@ -129,6 +134,7 @@ FDialogSessionId FDialogManager::Restore(const FDialogSnapshot& snapshot)
 		else
 		{
 			impl->CheckSpeaker(restored);
+			impl->RescueChoices(restored);
 		}
 		return true;
 	});

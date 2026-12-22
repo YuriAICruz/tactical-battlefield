@@ -18,6 +18,8 @@ struct FDialogSnapshot
 	std::vector<std::string> done; // actions that already ran
 	std::map<FName, FDialogValue> locals;
 	std::vector<std::pair<FName, FName>> history; // (node, choice)
+	bool inputEnabled = true;
+	float textSpeed = -1.0f; // < 0: the manager's
 };
 
 // What all sessions share.

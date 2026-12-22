@@ -119,6 +119,7 @@ struct FDialogManager::FImpl
 	bool Skip(FDialogSession& session);
 	void AutoAdvance(FDialogSession& session, float seconds);
 	void CheckSpeaker(FDialogSession& session); // handles a speaker who is gone
+	void RescueChoices(FDialogSession& session); // handles a question with nothing to pick
 
 	FDialogShown Signature(const FDialogSession& session) const;
 	void Present();
