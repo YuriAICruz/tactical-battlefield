@@ -2,7 +2,10 @@
 # It holds no text, keys or drawing: clients plug those in.
 
 add_library(Dialog SHARED
+  Private/Core/DialogFlow.cpp
+  Private/Core/DialogLine.cpp
   Private/Core/DialogManager.cpp
+  Private/Core/DialogText.cpp
   Private/Core/DialogValidator.cpp
 )
 add_library(Dialog::Dialog ALIAS Dialog)
