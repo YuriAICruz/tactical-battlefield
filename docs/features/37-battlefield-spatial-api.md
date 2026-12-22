@@ -1,5 +1,11 @@
 # 37 Battlefield spatial API
 
+> [!WARNING]
+> **Layers live inside `FBattlefield`, one `FGrid` per layer. This may hurt path-search performance in the future.**
+> Path search walks layers through links, keeps its own search over several grids and cannot use `FGrid`'s path
+> finding. If maps get many layers or long paths get slow, revisit this: a layered grid in Grid.dll is the
+> alternative that was not taken (question Q27).
+
 What the [roadmap](37-battlefield-spatial-roadmap.md) built. `FBattlefield` (Battlefield.dll,
 `Spatial/Battlefield.h`) holds terrain and units as plain data addressed by ids: a copy is an independent
 battlefield. It carries no combat rules and `FBattleController` does not use it yet.
