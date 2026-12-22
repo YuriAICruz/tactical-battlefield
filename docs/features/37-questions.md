@@ -49,6 +49,10 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q32 | 8 | Should edits keep the outside of the selection unchanged by default? | No: `Shared` by default, `Locked` on request. |
 | Q33 | 8 | Where do edit sessions live? | Grid.dll on `FHeightMap`; `FBattlefield` only commits and undoes. |
 | Q34 | 8 | Reviewer: a `C40` assert reads awkwardly. | Test left unchanged (needs your yes); it does check the value. |
+| Q35 | 9 | Bake landforms into the ground, or keep them as objects? | Kept in `FLandscape` over an unchanged base, so removal is exact. |
+| Q36 | 9 | Default overlap rule? | `Add`. |
+| Q37 | 9 | Reviewer: `C55_C56_C57_ModifyMoveRotate` updates from an old copy, so it moves the hill back. | Test left unchanged (needs your yes); `C55_EditTheCurrentRecord` checks it properly. |
+| Q38 | 9 | Reviewer: composing scans the whole map for every landform. | Kept; bounding boxes are a later optimisation if it measures slow. |
 
 ## Follow-ups outside this job
 

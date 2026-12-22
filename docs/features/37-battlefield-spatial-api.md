@@ -114,3 +114,20 @@ other height change, start a new session.
 
 Cells share corners, so editing a cell tilts its neighbours. `EEditBoundary::Locked` changes only corners whose cells
 are all selected, so nothing outside the selection moves (a single cell then has no such corner).
+
+## Landforms (phase 9)
+
+`FLandscape` (Grid.dll, `Core/Landforms.h`) keeps a base height map and a list of `FLandform`s; `Compose()` gives the
+result, which `FBattlefield::SetHeights` puts on the map. The base never changes.
+
+| Field | Meaning |
+|---|---|
+| `shape` | `Ellipse`, `Rectangle`, `Polygon` (custom), `Ridge` (a line), `Stamp` (fixed values) |
+| `height` | above 0 a hill or ridge, below 0 a valley or basin |
+| `profile`, `plateau` | how the side falls (`Cone`, `Smooth`, `Dome`, `Cliff`) and how wide the flat top is |
+| `peakX`, `peakY` | the top, anywhere inside the outline |
+| `rotation` | degrees |
+
+`Add`, `Update`, `MoveTo`, `Rotate`, `Remove`, `Merge`, `Split`. Overlaps follow `SetCombine`: `Add`, `Strongest` or
+`Latest`. `Merge` and `Split` turn landforms into stamps: they still move and scale, turn by quarter turns, and lose
+their outline. Under `Latest` only neighbours in the order added can merge.

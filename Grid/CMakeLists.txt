@@ -7,6 +7,7 @@ add_library(Grid SHARED
   Private/Core/GridEntity.cpp
   Private/Core/HeightMap.cpp
   Private/Core/TerrainEdit.cpp
+  Private/Core/Landforms.cpp
   Private/Math/GridMath.cpp
   Private/Math/GridShapes.cpp
 )
