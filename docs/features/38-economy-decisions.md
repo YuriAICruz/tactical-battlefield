@@ -35,6 +35,9 @@ the second half and checks that each sale there succeeds. The merchant held too 
 Also approved for the rest of this run: fixing mistakes in tests Claude writes itself that are not merged yet. Each one
 is listed here.
 
+* `EconomyRecordTests.cpp`, `CorruptDataDetectedTest` (E7): a helper's parameter was `const TCHAR*`, which does not
+  compile with this test shim; now `const char*`.
+
 ## Progress
 
 Worktrees: `.claude/worktrees/economy` in both repos. Branch per phase `feature/economy-<phase>`, merged `--no-ff` into
