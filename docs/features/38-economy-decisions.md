@@ -18,12 +18,20 @@ Claude answered each question with its recommended answer while the user was awa
 | Q9 | What does a partial transaction do? | each line is applied as far as it can be, independently | the caller asks for it explicitly |
 | Q10 | Does spending draw from all storages? | no, from the one named (an account id is its default storage) | predictable; `Move` gathers resources |
 | Q11 | Can a "must hold" requirement be met in part? | no, it refuses even a partial exchange, and must still be held after paying | it is a condition, not a cost |
+| Q12 | How does demand price a trade of many units? | each unit at its own demand step; at most 100,000 units per trade; a merchant never pays more for a unit than it asks | one price for the whole trade let a buy and sell-back make money, forever |
+| Q13 | May discounts take a price below what the merchant pays back? | yes, down to the price line's `min` | a 100% discount is a valid setting; set `min` to stop resale of free goods |
 
 ## Changes to existing tests (approved)
 
 | File, test | Before → after | Why |
 |---|---|---|
 | `EconomyTransactionTests.cpp`, `RecordIdsAreUniqueTest` (E2) | `loaded.GetHistory()[2]` → `loaded.GetHistory()[1]` | wrong row: record 3 is the transfer of 4, the grant of 100 is record 2. Approved and applied on 2026-12-22 |
+
+Approved on 2026-12-22: `EconomyMarketTests.cpp`, `RoundTripsNeverGainTest` (E4) gives the merchant 10,000 coins before
+the second half and checks that each sale there succeeds. The merchant held too little, so the sale was refused.
+
+Also approved for the rest of this run: fixing mistakes in tests Claude writes itself that are not merged yet. Each one
+is listed here.
 
 ## Progress
 
@@ -37,6 +45,7 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E1b | merged, 375 tests pass |
 | E2 | merged, 395 tests pass |
 | E3 | merged, 407 tests pass |
+| E4 | committed and reviewed on `feature/economy-e4`, **not merged**: 418 of 419 tests pass, see above |
 
 ## Review findings
 
@@ -47,4 +56,5 @@ Findings the Haiku reviewers raised, checked in the code.
 | E1 | import with bad ids; `Notify` out of bounds; `UpdateResource` re-enabled a resource; request keys untested; checked net values applied; warning pragma scoped; `ECONOMY_STATIC` removed; small cleanups | full import validation (E7); ledger archiving (out of scope); `Export` copies the ledger (change notices come in E7); fields unused until later phases |
 | E1b | `GetBalances` and `GetStorages` visit only the account's own data; shared-room test added | "move into itself loses goods": already refused (test added); migrating E1 saves: none exist |
 | E3 | limits netted an exchange's two sides; period limits re-read the whole period each time; comments | each type has its own fee (an exchange is not a transfer); `Adjust` trusts its caller (documented); rates and fees are validated on import in E7; a refused correction or conversion may still create its empty system account |
+| E4 | buy then sell-back made money with demand pricing; refunds re-read the customer's history; unchecked customer storage | indexing discounts and prices; fixed discounts count once per trade; overflow saturates before the final check |
 | E2 | "keep" met by already spent goods; source cap doubled by two lines; hash counts; history paging; `Earn` under one lock; includes; hashing moved out of `ExchangeLocked` | exchange ignores the overflow policy (`partial` governs it); an empty exchange succeeds without a record; `Greater` is used by E3; more splitting of `ExchangeLocked`; caching account totals |

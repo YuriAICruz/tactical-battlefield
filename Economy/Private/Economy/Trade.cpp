@@ -432,6 +432,10 @@ void FEconomy::IndexHistoryLocked(size_t index)
 		}
 	};
 	const FTransaction& transaction = mState.ledger[index];
+	if (transaction.type == ETransactionType::Refund)
+	{
+		mRefunded[transaction.reference] += transaction.quantity;
+	}
 	if (!transaction.account.empty())
 	{
 		add(transaction.account);

@@ -1,6 +1,8 @@
 // Resource definitions and amount text.
 
 #include "Economy/Economy.h"
+
+#include <algorithm>
 #include "Economy/Util.h"
 
 namespace
@@ -112,6 +114,22 @@ bool FEconomy::IsUsedLocked(const std::string& resource) const
 	for (const auto& [key, rule] : mState.fees)
 	{
 		if (key.second == resource)
+		{
+			return true;
+		}
+	}
+	for (const auto& [key, price] : mState.prices)
+	{
+		const auto asks = [&resource](const FPriceLine& line) { return line.resource == resource; };
+		if (key.second == resource || std::any_of(price.buy.begin(), price.buy.end(), asks) ||
+			std::any_of(price.sell.begin(), price.sell.end(), asks))
+		{
+			return true;
+		}
+	}
+	for (const auto& [id, discount] : mState.discounts)
+	{
+		if (discount.item == resource || (discount.amount != 0 && discount.resource == resource))
 		{
 			return true;
 		}
