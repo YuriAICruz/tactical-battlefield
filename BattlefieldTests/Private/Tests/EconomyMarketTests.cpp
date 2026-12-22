@@ -277,6 +277,47 @@ bool SupplyAndDemandPricingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(RoundTripsNeverGainTest) // T37, review
+bool RoundTripsNeverGainTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	FPrice price;
+	Shop(economy, &price);
+	price.buy = {{"coins", 100}};
+	price.sell = {{"coins", 100}}; // no spread at all
+	price.stepBp = 300;
+	price.unlimited = true;
+	economy.SetPrice(price);
+	economy.Grant("player", {{"coins", 100000}});
+	const int64_t before = Held(economy, "player");
+	for (int round = 0; round < 5; ++round)
+	{
+		economy.Purchase("player", "smith", "sword", 10);
+		for (int i = 0; i < 10; ++i) // sold back one by one
+		{
+			economy.Sell("player", "smith", "sword", 1);
+		}
+	}
+	TestEqual(TEXT("Buy in one go, sell in pieces"), Held(economy, "player"), before);
+	economy.Grant("player", {{"sword", 10}});
+	for (int round = 0; round < 5; ++round)
+	{
+		economy.Sell("player", "smith", "sword", 10);
+		for (int i = 0; i < 10; ++i)
+		{
+			economy.Purchase("player", "smith", "sword", 1);
+		}
+	}
+	TestEqual(TEXT("Sell first, buy in pieces"), Held(economy, "player"), before);
+	price.sell = {{"coins", 500}};
+	economy.SetPrice(price);
+	TestTrue(TEXT("Never pays more than it asks"),
+		economy.QuoteSale("player", "smith", "sword", 1).price[0].amount <= Cost(economy));
+	TestTrue(TEXT("Too many stepped units"),
+		economy.QuotePurchase("player", "smith", "sword", 100001).error == EEconomyError::InvalidArgument);
+	return true;
+}
+
 ECONOMY_TEST(MarketFluctuatesTest) // T39, T40
 bool MarketFluctuatesTest::RunTest(const FString& Parameters)
 {
