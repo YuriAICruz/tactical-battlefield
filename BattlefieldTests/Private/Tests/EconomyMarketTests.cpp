@@ -300,9 +300,10 @@ bool RoundTripsNeverGainTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("Buy in one go, sell in pieces"), Held(economy, "player"), before);
 	economy.Grant("player", {{"sword", 10}});
+	economy.Grant("smith", {{"coins", 10000}});
 	for (int round = 0; round < 5; ++round)
 	{
-		economy.Sell("player", "smith", "sword", 10);
+		TestTrue(TEXT("Sold"), bool(economy.Sell("player", "smith", "sword", 10)));
 		for (int i = 0; i < 10; ++i)
 		{
 			economy.Purchase("player", "smith", "sword", 1);
