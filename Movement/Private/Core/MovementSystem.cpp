@@ -1,7 +1,9 @@
 #include "Core/MovementSystem.h"
 #include "Core/GridEntity.h"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 #include <utility>
 
 namespace
@@ -27,10 +29,35 @@ bool Supports(bool eightWay, EDirection direction)
 		(eightWay || !IsDiagonal(direction));
 }
 
+// Longest step, delay or single Advance: keeps the microsecond clock far from overflow.
+constexpr double kMaxSeconds = 3600.0;
+
+// 0 for anything that is not a positive number.
 int64 ToMicros(double seconds)
 {
-	return seconds > 0.0 ? std::llround(seconds * kMicros) : 0;
+	return seconds > 0.0 ? std::llround(std::min(seconds, 1.0e12) * kMicros) : 0;
 }
+
+int64 ToDuration(double seconds)
+{
+	return ToMicros(std::min(seconds, kMaxSeconds));
+}
+
+// Clears the flag even when a listener throws.
+struct FFlag
+{
+	bool& flag;
+
+	explicit FFlag(bool& value) : flag(value)
+	{
+		flag = true;
+	}
+
+	~FFlag()
+	{
+		flag = false;
+	}
+};
 }
 
 struct FMovementSystem::FActor
@@ -56,7 +83,12 @@ FMovementSystem::~FMovementSystem()
 {
 	for (auto& [id, actor] : mActors)
 	{
-		mGrid.RemoveUnitFromTile(&actor->entity);
+		// The client may have cleared the grid already.
+		const FGrid::FTileData* tile = mGrid.TryGetTile(actor->cell);
+		if (tile != nullptr && tile->unit == &actor->entity)
+		{
+			mGrid.RemoveUnitFromTile(&actor->entity);
+		}
 	}
 }
 
@@ -106,6 +138,12 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 		return EMoveResult::Busy;
 	}
 
+	const FGrid::FTileData* tile = mGrid.TryGetTile(actor->cell);
+	if (tile == nullptr || tile->unit != &actor->entity)
+	{
+		return EMoveResult::Detached;
+	}
+
 	Turn(*actor, direction);
 	const FCell from = actor->cell;
 	const FCell to = from + Step(direction);
@@ -128,7 +166,7 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 		actor->from = from;
 		actor->cell = to;
 		actor->elapsed = 0;
-		actor->duration = ToMicros(actor->def.walkDuration);
+		actor->duration = ToDuration(actor->def.walkDuration);
 		Emit(EMovementEvent::MoveStarted, *actor, from, to);
 		if (actor->duration == 0)
 		{
@@ -169,7 +207,7 @@ void FMovementSystem::Advance(double seconds)
 		return;
 	}
 	// The total is rounded, not each call, so many small calls end where one large call ends.
-	mSeconds += seconds;
+	mSeconds += std::min(seconds, kMaxSeconds);
 	const int64 target = ToMicros(mSeconds);
 	while (mClock < target)
 	{
@@ -266,7 +304,7 @@ void FMovementSystem::Dispatch()
 	{
 		return;
 	}
-	mDispatching = true;
+	const FFlag guard(mDispatching);
 	while (!mEvents.empty())
 	{
 		const FMovementEvent event = mEvents.front();
@@ -286,5 +324,4 @@ void FMovementSystem::Dispatch()
 			}
 		}
 	}
-	mDispatching = false;
 }

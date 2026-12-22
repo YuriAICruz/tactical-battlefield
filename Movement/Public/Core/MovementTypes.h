@@ -37,7 +37,8 @@ enum class EMoveResult : uint8
 	Unsupported, // diagonal steps, or a value that is no direction
 	Busy, // already moving
 	OutOfBounds,
-	Blocked
+	Blocked,
+	Detached // the client moved or removed the actor's unit on the grid itself
 };
 
 enum class EMovementEvent : uint8
