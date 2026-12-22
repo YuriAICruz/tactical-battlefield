@@ -42,8 +42,46 @@ struct FUnitRecord
 	std::vector<FGrid::FGridCoordinate> footprint{{0, 0}};
 };
 
+struct FDeploymentZone
+{
+	int32 id = 0; // 0 is invalid
+	ETeams teams = ETeams::Null; // who may deploy here
+	int32 layer = 0;
+	std::vector<FGrid::FGridCoordinate> cells;
+};
+
+struct FRestrictedArea
+{
+	int32 id = 0; // 0 is invalid
+	int32 layer = 0;
+	std::vector<FGrid::FGridCoordinate> cells;
+	bool blocksDeployment = true;
+	bool blocksPosition = false; // nothing may stand here at all (also blocks deployment)
+};
+
+enum class EZoneOverlap : uint8
+{
+	Allow,
+	RejectDifferentTeams,
+	Reject
+};
+
+enum class EDeployResult : uint8
+{
+	Ok,
+	InvalidUnit,
+	OutOfBounds,
+	Impassable,
+	Occupied,
+	Restricted,
+	OutsideZone
+};
+
 struct FBattlefieldConfig
 {
+	std::vector<FDeploymentZone> zones;
+	std::vector<FRestrictedArea> restrictions;
+	EZoneOverlap zoneOverlap = EZoneOverlap::Allow;
 	uint16 width = 0;
 	uint16 height = 0;
 	std::vector<FTerrainType> terrainTypes; // id 0 is the plain default and need not be listed
@@ -57,7 +95,9 @@ enum class EBattlefieldChange : uint8
 	UnitRegistered,
 	UnitRemoved,
 	UnitMoved,
-	Reset
+	Reset,
+	Zone, // a deployment zone or restricted area was added or removed; id is its id
+	Restriction
 };
 
 struct FBattlefieldChange
@@ -138,6 +178,28 @@ public:
 	// True when some cell of each unit shares a row, a column or a diagonal.
 	bool AreAligned(uint32 a, uint32 b) const;
 	bool Overlaps(uint32 id, const std::vector<FSpot>& cells) const;
+
+	// Deployment zones. Adding fails for a bad or used id, no team, no cells, a cell outside the battlefield or an
+	// overlap the rule forbids.
+	void SetZoneOverlapRule(EZoneOverlap rule); // applies to zones added later
+	bool AddZone(const FDeploymentZone& zone);
+	bool RemoveZone(int32 id);
+	const FDeploymentZone* GetZone(int32 id) const;
+	std::vector<int32> GetZonesAt(const FSpot& spot) const;
+	std::vector<int32> GetZonesOfTeam(ETeams team) const;
+	std::vector<FSpot> GetZoneOverlap(int32 a, int32 b) const;
+	// Deployable cells of the zone (no unit, passable, not restricted) and cells held by a unit. Cells that are
+	// empty but impassable or restricted are in neither list.
+	bool GetZoneOccupancy(int32 id, std::vector<FSpot>& freeCells, std::vector<FSpot>& occupied) const;
+
+	// Restricted areas. Adding one that blocks positions fails while a unit stands inside.
+	bool AddRestriction(const FRestrictedArea& area);
+	bool RemoveRestriction(int32 id);
+	bool IsRestricted(const FSpot& spot, bool forDeployment) const;
+
+	// Every cell of the unit must be inside a zone of its team.
+	EDeployResult CheckDeployment(const FUnitRecord& unit) const;
+	bool Deploy(const FUnitRecord& unit); // CheckDeployment + RegisterUnit
 
 	// Change notices. Listeners run after the change; they must not change the battlefield.
 	using FListener = std::function<void(const FBattlefieldChange&)>;
