@@ -4,6 +4,28 @@
 
 // ---------------------------------------------------------------- Units
 
+GRID_TEST(Units, ForgetUnitDropsTileAndRecord)
+{
+	FGrid grid = CreateGrid();
+	FGridEntity unit(1);
+	grid.MoveUnitToTile({1, 1}, &unit);
+	grid.ForgetUnit(&unit);
+	FGrid::FGridCoordinate where;
+	TestFalse(TEXT("Tile free"), grid.IsBlocked(1, 1));
+	TestFalse(TEXT("No record"), grid.TryGetRecordedPosition(&unit, where));
+	grid.ForgetUnit(&unit);
+	grid.ForgetUnit(nullptr);
+	TestTrue(TEXT("Can be placed again"), grid.MoveUnitToTile({2, 2}, &unit));
+
+	// After RemoveUnitFromTile another unit may take the old tile; forgetting the first must not evict it.
+	FGridEntity other(2);
+	grid.RemoveUnitFromTile(&unit);
+	grid.MoveUnitToTile({2, 2}, &other);
+	grid.ForgetUnit(&unit);
+	TestTrue(TEXT("Other kept"), grid.TryGetTile(2, 2)->unit == &other);
+	return true;
+}
+
 GRID_TEST(Units, MoveRejectsBadInput)
 {
 	FGrid grid = CreateGrid();
