@@ -45,7 +45,34 @@ inline bool Supports(bool eightWay, EDirection direction)
 	return static_cast<uint8>(direction) <= static_cast<uint8>(EDirection::UpLeft) &&
 		(eightWay || !IsDiagonal(direction));
 }
+
+// Clears the flag even when a callback throws.
+struct FFlag
+{
+	bool& flag;
+
+	explicit FFlag(bool& value) : flag(value)
+	{
+		flag = true;
+	}
+
+	~FFlag()
+	{
+		flag = false;
+	}
+};
 }
+
+struct FMovementSystem::FObject
+{
+	explicit FObject(const FObjectDef& def) : def(def), entity(def.id), cell(def.cell)
+	{
+	}
+
+	FObjectDef def;
+	FGridEntity entity; // on the grid only when def.blocking
+	FCell cell;
+};
 
 struct FMovementSystem::FActor
 {

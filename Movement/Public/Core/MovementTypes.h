@@ -1,6 +1,9 @@
 #pragma once
 #include "Core/Grid.h"
 
+#include <functional>
+#include <string>
+
 #if defined(MOVEMENT_STATIC)
 #define MOVEMENT_API
 #elif defined(_WIN32)
@@ -97,7 +100,9 @@ enum class EMovementEvent : uint8
 	FacingChanged,
 	MoveCancelled, // a step was cut by a teleport or a removal (an interrupted step reports MoveFinished)
 	Teleported,
-	ScriptFinished // result: Started = walked to the end, else why it stopped
+	ScriptFinished, // result: Started = walked to the end, else why it stopped
+	InteractionStarted, // from = the actor's cell, to = the target's
+	InteractionFinished // result: Started = succeeded, Cancelled = failed or the target is gone
 };
 
 struct FMovementEvent
@@ -108,6 +113,52 @@ struct FMovementEvent
 	FCell to; // the cell asked for, also when blocked
 	EDirection facing = EDirection::Down;
 	EMoveResult result = EMoveResult::Started;
+	FThingId target = 0; // interaction and push events: the other thing
+	int32 kind = 0; // interaction events: FInteractionDef::kind
+};
+
+struct FObjectDef
+{
+	FThingId id = 0;
+	FCell cell;
+	bool blocking = true;
+};
+
+struct FInteractionContext
+{
+	FThingId actor = 0;
+	FThingId target = 0;
+	int32 kind = 0;
+	const std::string& resource;
+};
+
+struct FInteractionDef
+{
+	int32 kind = 0; // client id: npc, sign, door, chest...
+	std::string resource; // client id: the dialog, the text, the chest content
+	int32 priority = 0;
+	bool requiresStationary = false; // the actor cannot move until FinishInteraction
+	bool fromSameCell = true; // usable while standing on the target's cell
+	// Runs when the interaction starts; false refuses it. It may change the map (open a door), not call Interact.
+	std::function<bool(const FInteractionContext&)> handler;
+};
+
+enum class EInteractResult : uint8
+{
+	Started,
+	UnknownActor,
+	NothingFound,
+	Busy, // the actor or the target is already in an interaction
+	Moving,
+	Locked,
+	Paused,
+	Failed // the handler refused
+};
+
+struct FInteractionResult
+{
+	EInteractResult result = EInteractResult::NothingFound;
+	FThingId target = 0;
 };
 
 struct FActorDef
@@ -121,4 +172,5 @@ struct FActorDef
 	bool interruptible = false; // a new step may cut the current one short
 	EControl control = EControl::Player;
 	bool canMove = true; // false: never steps or teleports
+	int32 interactionRange = 1; // cells in the facing direction
 };

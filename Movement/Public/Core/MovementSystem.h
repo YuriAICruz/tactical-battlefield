@@ -27,6 +27,22 @@ public:
 	// One step. Turns the actor first, so a step refused by the map (Blocked, OutOfBounds) still changes the facing;
 	// Busy, Paused, Detached and Unsupported change nothing. A refused step is not queued.
 	EMoveResult RequestMove(FThingId id, EDirection direction);
+	// Map objects. Ids are shared with actors. A blocking object takes its cell on the grid; a passable one (a rug,
+	// a sign on a wall) is only a position. Removing a thing also removes its interaction.
+	bool AddObject(const FObjectDef& def);
+	bool RemoveObject(FThingId id);
+	bool GetObjectCell(FThingId id, FCell& cell) const;
+
+	// Interaction. Any actor or object can get one. The target is looked for in the facing direction, up to the
+	// actor's range and not past a wall, then on the actor's own cell; on one cell the highest priority wins, then
+	// the lowest id. An interaction stays open (one per actor and per target) until FinishInteraction.
+	bool SetInteraction(FThingId id, FInteractionDef interaction);
+	bool ClearInteraction(FThingId id);
+	FThingId FindInteractable(FThingId actorId) const; // 0 = nothing
+	FInteractionResult Interact(FThingId actorId);
+	bool FinishInteraction(FThingId actorId, bool succeeded = true);
+	bool IsInteracting(FThingId actorId) const;
+
 	// Input. The client sends presses and releases; Advance walks held directions. A front end that cannot see
 	// releases uses EInputMode::Tap. Changing to Tap releases everything.
 	void SetInputConfig(const FInputConfig& config);
@@ -81,6 +97,20 @@ public:
 
 private:
 	struct FActor;
+	struct FObject;
+
+	struct FSession
+	{
+		FThingId target = 0;
+		int32 kind = 0;
+		bool locked = false;
+	};
+
+	bool IsUsed(FThingId id) const;
+	FThingId TargetOn(FCell cell, FThingId self, bool sameCell) const;
+	bool EndSession(FThingId actorId, bool succeeded);
+	void EndSessionsWith(FThingId id);
+	void EmitInteraction(EMovementEvent type, const FActor& actor, FThingId target, int32 kind, EMoveResult result);
 
 	FActor* Find(FThingId id);
 	const FActor* Find(FThingId id) const;
@@ -104,6 +134,10 @@ private:
 	std::map<FThingId, std::unique_ptr<FActor>> mActors; // ordered: same result on every run
 	std::map<uint32, FListener> mListeners;
 	std::deque<FMovementEvent> mEvents;
+	std::map<FThingId, std::unique_ptr<FObject>> mObjects;
+	std::map<FThingId, FInteractionDef> mInteractions;
+	std::map<FThingId, FSession> mSessions; // by the interacting actor
+	bool mStarting = false; // inside an interaction handler
 	uint32 mNextListener = 1;
 	bool mDispatching = false;
 	bool mPaused = false;
