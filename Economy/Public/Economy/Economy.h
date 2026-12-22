@@ -127,6 +127,27 @@ public:
 	FEconomyResult Convert(const std::string& storage, const std::string& from, const std::string& to, int64_t amount,
 		const FContext& context = {}, const std::string& requestKey = {});
 
+	// Merchants. An item is a tradable resource; a merchant is any account, named by the storage it sells from.
+	/** Adds or replaces what `price.merchant` asks and offers for `price.item`. Demand is kept. */
+	EEconomyError SetPrice(const FPrice& price);
+	EEconomyError RemovePrice(const std::string& merchant, const std::string& item);
+	EEconomyError SetDiscount(const FDiscount& discount);
+	EEconomyError RemoveDiscount(const std::string& id);
+	/** For Purchase or Sale; a rate of 0 removes it. */
+	EEconomyError SetTax(ETransactionType type, const FTax& tax);
+	/** Fluctuations depend only on this seed, the price and the tick. */
+	void SetMarketSeed(uint64_t seed);
+	FPriceQuote QuotePurchase(const std::string& customer, const std::string& merchant, const std::string& item,
+		int64_t quantity) const;
+	FPriceQuote QuoteSale(const std::string& customer, const std::string& merchant, const std::string& item,
+		int64_t quantity) const;
+	FEconomyResult Purchase(const std::string& customer, const std::string& merchant, const std::string& item,
+		int64_t quantity, const std::string& requestKey = {});
+	FEconomyResult Sell(const std::string& customer, const std::string& merchant, const std::string& item,
+		int64_t quantity, const std::string& requestKey = {});
+	/** Returns `quantity` of a purchase's items for the same share of what was paid, tax and fee included. */
+	FEconomyResult Refund(int64_t purchaseId, int64_t quantity, const std::string& requestKey = {});
+
 	// History: copies, oldest first.
 	std::vector<FTransaction> GetHistory(const FHistoryFilter& filter = {}) const;
 
@@ -154,6 +175,11 @@ private:
 	void CreateSystemAccounts();
 	void IndexHistoryLocked(size_t index);
 	FEconomyResult ExchangeLocked(const FExchange& request);
+	FPriceQuote QuoteLocked(bool buying, const std::string& customer, const std::string& merchant,
+		const std::string& item, int64_t quantity) const;
+	FEconomyResult TradeLocked(bool buying, const std::string& customer, const std::string& merchant,
+		const std::string& item, int64_t quantity, const std::string& requestKey);
+	FEconomyResult RefundLocked(int64_t purchaseId, int64_t quantity, const std::string& requestKey);
 	int64_t CostLocked(const std::string& storage, const FCost& cost) const;
 	/** How much can still be taken from the storage without breaking a minimum. */
 	int64_t SpendableLocked(const std::string& storage, const std::string& account, const std::string& resource,

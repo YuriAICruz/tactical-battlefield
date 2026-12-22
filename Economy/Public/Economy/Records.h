@@ -109,6 +109,67 @@ enum class ETransactionType : uint8_t
 	Convert, // one resource into another at a configured rate
 	Adjust,  // an administrator's correction
 	Freeze,  // a change of an account's frozen state; no postings
+	Purchase, // goods from a merchant
+	Sale,     // goods to a merchant
+	Refund,   // part or all of a purchase undone
+};
+
+/** An amount of one resource. */
+struct FQuantity
+{
+	std::string resource;
+	int64_t amount = 0;
+};
+
+/** One thing a price asks for, per smallest unit of the item. A dynamic price stays within [min, max]. */
+struct FPriceLine
+{
+	std::string resource;
+	int64_t amount = 0;
+	int64_t min = 0;
+	int64_t max = std::numeric_limits<int64_t>::max();
+};
+
+/** What a merchant asks for and offers for one item. */
+struct FPrice
+{
+	std::string merchant; // the storage it sells from
+	std::string item;
+	std::vector<FPriceLine> buy; // what a customer pays; empty = not sold
+	std::vector<FPriceLine> sell; // what a customer gets; empty = not bought
+	int32_t stepBp = 0; // change per unit of net demand
+	int32_t fluctuationBp = 0; // at most this much, up or down, per period
+	int64_t period = 1; // ticks between fluctuations
+	bool unlimited = false; // stock comes from the mint and goes to the sink
+};
+
+/** Lowers what a customer pays: percentages first, then fixed amounts, never under the price's minimum. */
+struct FDiscount
+{
+	std::string id;
+	std::string merchant; // empty = any
+	std::string item; // empty = any
+	std::string customer; // account; empty = any
+	int32_t percentBp = 0;
+	std::string resource; // of the fixed amount
+	int64_t amount = 0;
+	int64_t fromTick = std::numeric_limits<int64_t>::min();
+	int64_t toTick = std::numeric_limits<int64_t>::max();
+};
+
+/** A tax on purchases (added for the buyer) or sales (taken from the seller), rounded up. */
+struct FTax
+{
+	int32_t rateBp = 0;
+	std::string storage; // who gets it
+};
+
+/** What a purchase or sale would cost now, in the price's resources. */
+struct FPriceQuote
+{
+	EEconomyError error = EEconomyError::None;
+	std::vector<FQuantity> price; // what the merchant gets or pays
+	std::vector<FQuantity> tax; // same order; added to a purchase, taken from a sale
 };
 
 /** What a movement of one type costs on top, paid by the sender in the resource sent. */
@@ -168,13 +229,6 @@ struct FAccount
 	std::vector<FLimit> limits;
 };
 
-/** An amount of one resource. */
-struct FQuantity
-{
-	std::string resource;
-	int64_t amount = 0;
-};
-
 /** A place an account keeps resources in. Every account has one with its own id. */
 struct FStorage
 {
@@ -215,6 +269,10 @@ struct FTransaction
 	std::string actor; // who did it, for administrative records
 	std::string reason;
 	EFreeze freeze = EFreeze::None; // the new state, for a Freeze record
+	std::string merchant; // Purchase, Sale, Refund: the merchant's storage
+	std::string item;
+	int64_t quantity = 0; // of the item
+	int64_t reference = 0; // Refund: the purchase it undoes
 };
 
 /** One line of a cost: a quantity, or a share of what the storage holds. Set exactly one of the two. */
@@ -264,6 +322,11 @@ struct FEconomyState
 	std::map<std::string, FSource> sources;
 	std::map<std::pair<ETransactionType, std::string>, FFeeRule> fees; // (type, resource)
 	std::map<std::pair<std::string, std::string>, FConversion> conversions; // (from, to)
+	std::map<std::pair<std::string, std::string>, FPrice> prices; // (merchant, item)
+	std::map<std::pair<std::string, std::string>, int64_t> demand; // (merchant, item): bought minus sold
+	std::map<std::string, FDiscount> discounts;
+	std::map<ETransactionType, FTax> taxes; // Purchase and Sale
+	uint64_t marketSeed = 0;
 	std::map<std::pair<std::string, std::string>, int64_t> balances; // (storage, resource); zero is not stored
 	std::vector<FTransaction> ledger;
 };
