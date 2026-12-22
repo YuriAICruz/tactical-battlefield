@@ -30,6 +30,11 @@ void FDialogManager::FImpl::LoadText(FDialogSession& session)
 {
 	session.missingText = false;
 	session.lines = WrapDialogText(Fill(session, Resolve(session.Node().textId, &session.missingText)), columns);
+	session.choiceLines.clear();
+	for (const FDialogChoice& choice : session.Node().choices)
+	{
+		session.choiceLines.push_back(WrapDialogText(Fill(session, Resolve(choice.textId, nullptr)), columns));
+	}
 	session.page = 0;
 	StartPage(session);
 }
@@ -108,9 +113,8 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 				continue;
 			}
 			const int32 index = static_cast<int32>(i);
-			view.choices.push_back({index, node.choices[i].id,
-			                        WrapDialogText(Fill(session, Resolve(node.choices[i].textId, nullptr)), columns), enabled,
-			                        index == session.selected});
+			view.choices.push_back(
+				{index, node.choices[i].id, session.choiceLines[i], enabled, index == session.selected});
 		}
 	}
 

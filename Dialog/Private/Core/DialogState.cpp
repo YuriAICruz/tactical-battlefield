@@ -2,6 +2,7 @@
 #include "Core/DialogInternal.h"
 
 #include <algorithm>
+#include <limits>
 
 namespace
 {
@@ -108,7 +109,13 @@ void FDialogManager::FImpl::RunActions(FDialogSession& session, const std::vecto
 		}
 		else if (!variable.isText && !action.value.isText)
 		{
-			variable.number += action.value.number;
+			// Saturates: a counter must not wrap round.
+			const int64 add = action.value.number;
+			constexpr int64 high = std::numeric_limits<int64>::max();
+			constexpr int64 low = std::numeric_limits<int64>::min();
+			variable.number = add > 0 && variable.number > high - add ? high
+				                  : add < 0 && variable.number < low - add ? low
+				                                                           : variable.number + add;
 		}
 	}
 }
@@ -130,11 +137,11 @@ std::string FDialogManager::FImpl::Fill(const FDialogSession& session, const std
 			++i;
 			continue;
 		}
-		const size_t end = raw.find('}', i);
-		if (end == std::string::npos)
+		const size_t end = raw.find_first_of("{}", i + 1);
+		if (end == std::string::npos || raw[end] == '{')
 		{
-			out += raw.substr(i);
-			break;
+			out += '{'; // no placeholder starts here
+			continue;
 		}
 		const std::string token = raw.substr(i + 1, end - i - 1);
 		const size_t colon = token.find(':');

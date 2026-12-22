@@ -28,6 +28,7 @@ struct FDialogSession
 
 	std::vector<bool> enabled; // per choice of the node, decided when the node is entered
 	int32 selected = 0;
+	std::vector<std::vector<std::string>> choiceLines; // wrapped labels, filled with the line's text
 
 	std::map<FName, FDialogValue> locals;
 	std::vector<std::pair<FName, FName>> history; // (node, choice) in the order they were chosen
