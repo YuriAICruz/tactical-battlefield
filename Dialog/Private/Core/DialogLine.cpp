@@ -30,6 +30,7 @@ void FDialogManager::FImpl::LoadText(FDialogSession& session)
 {
 	session.missingText = false;
 	const int32 width = WindowOf(session).columns;
+	session.textStamp = textStamp;
 	session.lines = WrapDialogText(Fill(session, Resolve(session.Node().textId, &session.missingText)), width);
 	session.choiceLines.clear();
 	for (const FDialogChoice& choice : session.Node().choices)
@@ -72,6 +73,7 @@ void FDialogManager::FImpl::StartPage(FDialogSession& session) const
 		session.pageLength += DialogTextLength(line);
 	}
 	session.revealed = SpeedOf(session) <= 0.0f ? session.pageLength : 0.0;
+	session.waited = 0.0;
 }
 
 bool FDialogManager::FImpl::IsRevealing(const FDialogSession& session) const

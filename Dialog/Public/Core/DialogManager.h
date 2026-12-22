@@ -17,7 +17,8 @@ enum class EDialogState : uint8
 	Choosing, // a line waits for a choice
 	Waiting, // an action has to be completed first
 	Finished,
-	Cancelled
+	Cancelled,
+	Suspended // put aside, can be resumed
 };
 
 // What the player asks for. The client maps its keys and buttons to these.
@@ -51,8 +52,19 @@ public:
 	void SetPageSize(int32 columns, int32 rows); // 0 = no limit
 	void SetAdvanceWhileRevealing(bool allowed); // default false
 
-	FDialogSessionId Create(const FName& dialogId); // 0 when the dialogue is unknown
+	// 0 when the dialogue is unknown. `actorId` is who is talking to it, for exclusive sessions.
+	FDialogSessionId Create(const FName& dialogId, const FName& actorId = FName());
 	bool Start(FDialogSessionId session); // only from Created
+
+	// Lifecycle.
+	void SetLocks(IDialogLocks* locks); // set before starting; the destructor releases nothing
+	void SetExclusive(bool exclusive); // one running session per actor (default off)
+	bool BindInteraction(const FName& targetId, const FName& dialogId); // an NPC or object; empty dialogId unbinds
+	FDialogSessionId Interact(const FName& targetId, const FName& actorId = FName()); // creates and starts, or 0
+	bool Skip(FDialogSessionId session); // to the next choice, waiting action or the end
+	bool Suspend(FDialogSessionId session); // hides it and releases its locks
+	bool Resume(FDialogSessionId session);
+	void SetAutoDelay(float seconds); // for scripted lines without autoSeconds (default 2)
 	bool Next(FDialogSessionId session); // next page or next line
 	bool Confirm(FDialogSessionId session); // shows the rest of the text, else like Next
 	bool Choose(FDialogSessionId session, int32 index); // once the text is read, an enabled choice

@@ -44,7 +44,9 @@ bool FDialogManager::Press(FDialogSessionId session, EDialogCommand command)
 	FImpl* impl = mImpl.get();
 	return impl->Do([impl, session, command] {
 		FDialogSession* found = impl->Find(session);
-		if (!found || !found->IsActive() || !found->inputEnabled)
+		// A scripted dialogue plays by itself; only cancelling is heard.
+		if (!found || !found->IsActive() || !found->inputEnabled ||
+		    (found->graph->definition.scripted && command != EDialogCommand::Cancel))
 		{
 			return false;
 		}
@@ -126,12 +128,7 @@ bool FDialogManager::FImpl::CancelByPlayer(FDialogSession& session)
 		Cancel(session);
 		return true;
 	}
-	if (definition.cancelPolicy == EDialogCancelPolicy::Skip && definition.skippable)
-	{
-		Enter(session, -1);
-		return true;
-	}
-	return false;
+	return definition.cancelPolicy == EDialogCancelPolicy::Skip && Skip(session);
 }
 
 bool FDialogManager::FImpl::MoveCursor(FDialogSession& session, int32 step)

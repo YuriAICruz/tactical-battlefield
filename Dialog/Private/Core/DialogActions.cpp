@@ -91,18 +91,19 @@ bool FDialogManager::Complete(uint64 token)
 		}
 		for (auto& [id, session] : impl->sessions)
 		{
-			if (session.state != EDialogState::Waiting || session.token != token)
+			if ((session.state != EDialogState::Waiting && session.state != EDialogState::Suspended) ||
+			    session.token != token)
 			{
 				continue;
 			}
 			session.token = 0;
-			if (session.choice >= 0)
+			if (session.state == EDialogState::Suspended)
 			{
-				impl->FinishChoice(session, session.resume);
+				session.completed = true; // Resume goes on
 			}
 			else
 			{
-				impl->Enter(session, session.node, session.resume);
+				impl->Proceed(session);
 			}
 			return true;
 		}
