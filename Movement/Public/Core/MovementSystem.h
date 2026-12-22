@@ -29,6 +29,20 @@ public:
 	// Turns without moving. False for an unknown actor or a direction the actor does not support.
 	bool Face(FThingId id, EDirection direction);
 
+	// Frees the actor's cell and drops it, also in the middle of a step.
+	bool RemoveActor(FThingId id);
+	// Puts the actor on a free cell at once, without walking. A step in progress is cancelled.
+	bool Teleport(FThingId id, FCell cell);
+
+	// Speed. Changes apply from the next step. The scale multiplies the speed (2 = twice as fast); it must be positive.
+	bool SetDurations(FThingId id, double walk, double run);
+	bool SetSpeedScale(FThingId id, double scale);
+	bool SetRunning(FThingId id, bool running);
+
+	// While paused no time passes and no step starts.
+	void SetPaused(bool paused);
+	bool IsPaused() const;
+
 	// Moves time forward. Negative values are ignored.
 	void Advance(double seconds);
 
@@ -48,6 +62,9 @@ private:
 	FActor* Find(FThingId id);
 	const FActor* Find(FThingId id) const;
 	bool Turn(FActor& actor, EDirection direction);
+	// Ends the step where the grid already has the actor.
+	void StopStep(FActor& actor, EMovementEvent event);
+	bool OnGrid(const FActor& actor) const;
 	void Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to,
 	          EMoveResult result = EMoveResult::Started);
 	void Dispatch();
@@ -58,6 +75,7 @@ private:
 	std::deque<FMovementEvent> mEvents;
 	uint32 mNextListener = 1;
 	bool mDispatching = false;
+	bool mPaused = false;
 	double mSeconds = 0.0; // total time given to Advance
 	int64 mClock = 0; // microseconds already simulated
 };

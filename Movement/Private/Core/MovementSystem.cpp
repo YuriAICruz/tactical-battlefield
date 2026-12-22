@@ -69,6 +69,8 @@ struct FMovementSystem::FActor
 	FActorDef def;
 	FGridEntity entity;
 	EDirection facing;
+	double speed = 1.0;
+	bool running = false;
 	FCell cell;
 	FCell from;
 	int64 elapsed = 0;
@@ -83,13 +85,98 @@ FMovementSystem::~FMovementSystem()
 {
 	for (auto& [id, actor] : mActors)
 	{
-		// The client may have cleared the grid already.
-		const FGrid::FTileData* tile = mGrid.TryGetTile(actor->cell);
-		if (tile != nullptr && tile->unit == &actor->entity)
-		{
-			mGrid.RemoveUnitFromTile(&actor->entity);
-		}
+		mGrid.ForgetUnit(&actor->entity);
 	}
+}
+
+bool FMovementSystem::OnGrid(const FActor& actor) const
+{
+	const FGrid::FTileData* tile = mGrid.TryGetTile(actor.cell);
+	return tile != nullptr && tile->unit == &actor.entity;
+}
+
+void FMovementSystem::StopStep(FActor& actor, EMovementEvent event)
+{
+	if (actor.duration == 0)
+	{
+		return;
+	}
+	const FCell from = actor.from;
+	actor.from = actor.cell;
+	actor.duration = 0;
+	Emit(event, actor, from, actor.cell);
+}
+
+bool FMovementSystem::RemoveActor(FThingId id)
+{
+	FActor* actor = Find(id);
+	if (actor == nullptr)
+	{
+		return false;
+	}
+	StopStep(*actor, EMovementEvent::MoveCancelled);
+	mGrid.ForgetUnit(&actor->entity);
+	mActors.erase(id);
+	Dispatch();
+	return true;
+}
+
+bool FMovementSystem::Teleport(FThingId id, FCell cell)
+{
+	FActor* actor = Find(id);
+	if (actor == nullptr || !mGrid.IsValid(cell) || (cell != actor->cell && mGrid.IsBlocked(cell)) ||
+		!mGrid.MoveUnitToTile(cell, &actor->entity))
+	{
+		return false;
+	}
+	const FCell from = actor->cell;
+	StopStep(*actor, EMovementEvent::MoveCancelled);
+	actor->cell = actor->from = cell;
+	Emit(EMovementEvent::Teleported, *actor, from, cell);
+	Dispatch();
+	return true;
+}
+
+bool FMovementSystem::SetDurations(FThingId id, double walk, double run)
+{
+	FActor* actor = Find(id);
+	if (actor != nullptr)
+	{
+		actor->def.walkDuration = walk;
+		actor->def.runDuration = run;
+	}
+	return actor != nullptr;
+}
+
+bool FMovementSystem::SetSpeedScale(FThingId id, double scale)
+{
+	FActor* actor = Find(id);
+	const bool valid = actor != nullptr && scale > 0.0 && std::isfinite(scale);
+	if (valid)
+	{
+		actor->speed = scale;
+	}
+	return valid;
+}
+
+bool FMovementSystem::SetRunning(FThingId id, bool running)
+{
+	FActor* actor = Find(id);
+	if (actor != nullptr)
+	{
+		actor->running = running;
+	}
+	return actor != nullptr;
+}
+
+void FMovementSystem::SetPaused(bool paused)
+{
+	mPaused = paused;
+}
+
+bool FMovementSystem::IsPaused() const
+{
+	return mPaused;
 }
 
 FMovementSystem::FActor* FMovementSystem::Find(FThingId id)
@@ -133,16 +220,19 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 	{
 		return EMoveResult::Unsupported;
 	}
-	if (actor->duration != 0)
+	if (mPaused)
+	{
+		return EMoveResult::Paused;
+	}
+	if (actor->duration != 0 && !actor->def.interruptible)
 	{
 		return EMoveResult::Busy;
 	}
-
-	const FGrid::FTileData* tile = mGrid.TryGetTile(actor->cell);
-	if (tile == nullptr || tile->unit != &actor->entity)
+	if (!OnGrid(*actor))
 	{
 		return EMoveResult::Detached;
 	}
+	StopStep(*actor, EMovementEvent::MoveCancelled);
 
 	Turn(*actor, direction);
 	const FCell from = actor->cell;
@@ -166,7 +256,7 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 		actor->from = from;
 		actor->cell = to;
 		actor->elapsed = 0;
-		actor->duration = ToDuration(actor->def.walkDuration);
+		actor->duration = ToDuration((actor->running ? actor->def.runDuration : actor->def.walkDuration) / actor->speed);
 		Emit(EMovementEvent::MoveStarted, *actor, from, to);
 		if (actor->duration == 0)
 		{
@@ -202,7 +292,7 @@ bool FMovementSystem::Face(FThingId id, EDirection direction)
 
 void FMovementSystem::Advance(double seconds)
 {
-	if (!(seconds > 0.0))
+	if (mPaused || !(seconds > 0.0))
 	{
 		return;
 	}
