@@ -1,6 +1,7 @@
 #pragma once
 #include "Platform/CoreTypes.h"
 #include "Core/Grid.h"
+#include "Core/TerrainEdit.h"
 #include "Core/HeightMap.h"
 #include "Enums/Teams.h"
 #include "Math/GridShapes.h"
@@ -356,6 +357,13 @@ public:
 	float GetElevation(const FSpot& spot) const; // 0 outside
 	float GetElevationDelta(const FSpot& from, const FSpot& to) const; // from - to
 	float GetUnitElevationDelta(uint32 a, uint32 b) const; // at their origins; 0 when unknown
+
+	// Terrain editing (Core/TerrainEdit.h): put an edit session, or an undo step, on a layer's heights. False when
+	// the layer no longer holds what the session or history expects; nothing changes then. After an undo, a redo or
+	// any other height change, start a new session: an open one is out of date and its commit is refused.
+	bool CommitTerrain(int32 layer, FTerrainEditSession& session, FTerrainHistory* history = nullptr);
+	bool UndoTerrain(int32 layer, FTerrainHistory& history);
+	bool RedoTerrain(int32 layer, FTerrainHistory& history);
 
 	// Movement. A unit cannot pass through units, impassable terrain or restricted cells, and a diagonal step needs
 	// both side cells open. A step costs 1 + terrain weight + climbCost * rise (diagonals cost the same).
