@@ -70,3 +70,18 @@ On a flat map `HasLineOfSight` gives the same answer as `FGrid::HasLineOfFire`.
 | Effects | `blocksMove` stops solid things, `extraCost` slows, `blocksSight` hides |
 | Units | footprint of any shape, `height`, `RotateUnit` in quarter turns; one unit per cell per layer |
 | Navigation | `SetMoveRules`, then `FindPath(id, goal, out)` |
+
+## Edge walls and cover (phase 5)
+
+| Edge | Movement | Sight | Cover |
+|---|---|---|---|
+| `Wall`, `DoorClosed` | blocked | blocked | full |
+| `Window`, `Low` | blocked | open | half |
+| `DoorOpen`, `Open` | open | open | none |
+
+`SetEdge`, `GetEdge`, `SetDoorOpen`. Cover: `GetCellCover`, `GetSideCover`, `GetCover(target, attacker)`,
+`GetUnitCover`, `GetUnitFacingCover` (front, right, back, left; rotation 0 faces East).
+Terrain and objects carry a `cover` value; ground 1 unit higher next door is half cover, 2 is full. An attacker at
+least 1 unit above the top of a source lowers it by one level. The side facing the attacker is the one they are
+mostly on (both, on an exact diagonal). The target's own cell cover counts from every side; an adjacent attacker's
+cell never covers the target.
