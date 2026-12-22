@@ -1,6 +1,8 @@
 #pragma once
 #include "Core/DialogManager.h"
 
+#include <set>
+
 // The state behind FDialogManager. Its member functions are spread over the .cpp files by topic.
 
 struct FDialogGraph
@@ -19,6 +21,7 @@ struct FDialogSession
 	std::vector<std::string> lines; // wrapped text
 	int32 page = 0;
 	double revealed = 0.0; // characters of the page shown so far
+	int32 pageLength = 0; // characters of the page, kept by StartPage so that Tick does not count them again
 	bool missingText = false;
 	bool speakerGone = false;
 	float textSpeed = -1.0f; // < 0: the manager's
@@ -33,6 +36,7 @@ struct FDialogManager::FImpl
 	std::map<FName, FDialogSpeaker> speakers;
 	std::map<FDialogSessionId, FDialogSession> sessions;
 	FDialogSessionId lastSession = 0;
+	std::set<FName> gone; // speakers reported by NotifyUnavailable
 
 	const IDialogText* text = nullptr;
 	const IDialogWorld* world = nullptr;
@@ -56,7 +60,6 @@ struct FDialogManager::FImpl
 	void LoadText(FDialogSession& session);
 	int32 PageCount(const FDialogSession& session) const;
 	std::vector<std::string> PageLines(const FDialogSession& session) const;
-	int32 PageLength(const FDialogSession& session) const;
 	bool IsRevealing(const FDialogSession& session) const;
 	bool IsRead(const FDialogSession& session) const; // last page, fully shown
 	void StartPage(FDialogSession& session) const;

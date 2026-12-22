@@ -46,7 +46,8 @@ public:
 	bool Remove(FDialogSessionId session);
 	void Tick(float seconds); // reveals text
 	bool SetSessionTextSpeed(FDialogSessionId session, float charactersPerSecond); // < 0 = the manager's
-	void NotifyUnavailable(const FName& speakerId);
+	void NotifyUnavailable(const FName& speakerId); // remembered until NotifyAvailable
+	void NotifyAvailable(const FName& speakerId);
 
 	EDialogState GetState(FDialogSessionId session) const;
 	// Null unless Showing or Choosing. The pointer is valid until the session is removed.

@@ -49,16 +49,6 @@ std::vector<std::string> FDialogManager::FImpl::PageLines(const FDialogSession& 
 	        session.lines.begin() + static_cast<std::ptrdiff_t>(last)};
 }
 
-int32 FDialogManager::FImpl::PageLength(const FDialogSession& session) const
-{
-	int32 length = 0;
-	for (const std::string& line : PageLines(session))
-	{
-		length += DialogTextLength(line);
-	}
-	return length;
-}
-
 float FDialogManager::FImpl::SpeedOf(const FDialogSession& session) const
 {
 	return session.textSpeed < 0.0f ? textSpeed : session.textSpeed;
@@ -66,12 +56,17 @@ float FDialogManager::FImpl::SpeedOf(const FDialogSession& session) const
 
 void FDialogManager::FImpl::StartPage(FDialogSession& session) const
 {
-	session.revealed = SpeedOf(session) <= 0.0f ? PageLength(session) : 0.0;
+	session.pageLength = 0;
+	for (const std::string& line : PageLines(session))
+	{
+		session.pageLength += DialogTextLength(line);
+	}
+	session.revealed = SpeedOf(session) <= 0.0f ? session.pageLength : 0.0;
 }
 
 bool FDialogManager::FImpl::IsRevealing(const FDialogSession& session) const
 {
-	return session.revealed < PageLength(session);
+	return session.revealed < session.pageLength;
 }
 
 bool FDialogManager::FImpl::IsRead(const FDialogSession& session) const

@@ -19,7 +19,8 @@ void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target, int32 j
 	const FDialogNode& node = session.Node();
 	session.state = node.choices.empty() ? EDialogState::Showing : EDialogState::Choosing;
 	LoadText(session);
-	if (world && !node.speakerId.empty() && !world->IsAvailable(node.speakerId))
+	if (!node.speakerId.empty() &&
+	    (gone.count(node.speakerId) > 0 || (world && !world->IsAvailable(node.speakerId))))
 	{
 		SpeakerLeft(session, jumps);
 	}

@@ -77,7 +77,8 @@ std::vector<std::string> WrapDialogText(const std::string& text, int32 columns)
 	{
 		size_t end = text.find('\n', start);
 		end = end == std::string::npos ? text.size() : end;
-		WrapParagraph(text.substr(start, end - start), columns, lines);
+		const size_t length = end > start && text[end - 1] == '\r' ? end - start - 1 : end - start; // Windows ends
+		WrapParagraph(text.substr(start, length), columns, lines);
 		start = end + 1;
 	}
 	return lines;

@@ -45,17 +45,37 @@ bool FDialogManager::HasDialog(const FName& dialogId) const
 
 void FDialogManager::SetTextSource(const IDialogText* text) { mImpl->text = text; }
 void FDialogManager::SetWorld(const IDialogWorld* world) { mImpl->world = world; }
-void FDialogManager::SetTextSpeed(float charactersPerSecond) { mImpl->textSpeed = std::max(0.0f, charactersPerSecond); }
 void FDialogManager::SetAdvanceWhileRevealing(bool allowed) { mImpl->advanceWhileRevealing = allowed; }
+
+void FDialogManager::SetTextSpeed(float charactersPerSecond)
+{
+	mImpl->textSpeed = std::max(0.0f, charactersPerSecond);
+	// A line being revealed at the old speed would never finish at speed 0.
+	for (auto& [id, session] : mImpl->sessions)
+	{
+		if (session.IsActive() && mImpl->SpeedOf(session) <= 0.0f)
+		{
+			session.revealed = session.pageLength;
+		}
+	}
+}
 
 void FDialogManager::SetLanguage(const FName& language)
 {
+	if (mImpl->language == language)
+	{
+		return;
+	}
 	mImpl->language = language;
 	Rewrap();
 }
 
 void FDialogManager::SetPageSize(int32 columns, int32 rows)
 {
+	if (mImpl->columns == columns && mImpl->rows == rows)
+	{
+		return;
+	}
 	mImpl->columns = columns;
 	mImpl->rows = rows;
 	Rewrap();
@@ -69,7 +89,7 @@ void FDialogManager::Rewrap()
 		if (session.IsActive())
 		{
 			mImpl->LoadText(session);
-			session.revealed = mImpl->PageLength(session);
+			session.revealed = session.pageLength;
 		}
 	}
 }
@@ -112,7 +132,7 @@ bool FDialogManager::Confirm(FDialogSessionId session)
 	}
 	if (mImpl->IsRevealing(*found))
 	{
-		found->revealed = mImpl->PageLength(*found);
+		found->revealed = found->pageLength;
 		return true;
 	}
 	return mImpl->Advance(*found);
@@ -150,7 +170,7 @@ void FDialogManager::Tick(float seconds)
 	{
 		if (session.IsActive() && mImpl->IsRevealing(session))
 		{
-			session.revealed = std::min<double>(mImpl->PageLength(session),
+			session.revealed = std::min<double>(session.pageLength,
 			                                    session.revealed + seconds * mImpl->SpeedOf(session));
 		}
 	}
@@ -166,13 +186,19 @@ bool FDialogManager::SetSessionTextSpeed(FDialogSessionId session, float charact
 	found->textSpeed = charactersPerSecond;
 	if (found->IsActive() && mImpl->SpeedOf(*found) <= 0.0f)
 	{
-		found->revealed = mImpl->PageLength(*found);
+		found->revealed = found->pageLength;
 	}
 	return true;
 }
 
+void FDialogManager::NotifyAvailable(const FName& speakerId)
+{
+	mImpl->gone.erase(speakerId);
+}
+
 void FDialogManager::NotifyUnavailable(const FName& speakerId)
 {
+	mImpl->gone.insert(speakerId);
 	for (auto& [id, session] : mImpl->sessions)
 	{
 		if (session.IsActive() && session.Node().speakerId == speakerId)
