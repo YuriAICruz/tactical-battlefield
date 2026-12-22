@@ -129,7 +129,8 @@ MOVE_TEST(Interaction, Npc) // 71
 	w.Add(2, 2, 1);
 	w.moves.SetInteraction(2, Def(Npc, "morel"));
 	TestEqual(TEXT("talk"), w.moves.Interact(1).target, 2u);
-	TestEqual(TEXT("kind"), w.events.back().kind, static_cast<int32>(Npc));
+	TestTrue(TEXT("kind"), !w.events.empty() && w.events.back().type == EMovementEvent::InteractionStarted &&
+		w.events.back().kind == Npc);
 	return true;
 }
 
@@ -160,7 +161,9 @@ MOVE_TEST(Interaction, SignDoorChest) // 72, 73, 74
 	FInteractionDef chest = Def(Chest);
 	chest.handler = [&](const FInteractionContext&) { opened = true; return true; };
 	w.moves.SetInteraction(30, chest);
-	w.moves.Interact(1);
+	w.moves.Advance(1.0);
+	w.moves.FinishInteraction(1);
+	TestEqual(TEXT("chest started"), w.moves.Interact(1).result, EInteractResult::Started);
 	TestTrue(TEXT("chest opened"), opened);
 	return true;
 }
@@ -171,7 +174,7 @@ MOVE_TEST(Interaction, NoDuplicates) // 77
 	w.Object(10, 2, 1);
 	w.Add(2, 3, 1);
 	w.moves.Face(2, EDirection::Left);
-	w.moves.Interact(1);
+	TestEqual(TEXT("first"), w.moves.Interact(1).result, EInteractResult::Started);
 	TestEqual(TEXT("same actor"), w.moves.Interact(1).result, EInteractResult::Busy);
 	TestEqual(TEXT("same target"), w.moves.Interact(2).result, EInteractResult::Busy);
 	TestEqual(TEXT("one start"), w.Count(EMovementEvent::InteractionStarted), 1);
@@ -221,7 +224,38 @@ MOVE_TEST(Interaction, Events) // 105, 106
 	return true;
 }
 
-MOVE_TEST(Interaction, RemovedTargetOrBusyActor)
+MOVE_TEST(Interaction, DoorTogglesAndPickupFinishesItself) // 73
+{
+	FRoom w;
+	w.Object(10, 2, 1, Door);
+	TestTrue(TEXT("open"), w.moves.SetObjectBlocking(10, false));
+	TestFalse(TEXT("passable"), w.grid.IsBlocked(2, 1));
+	TestEqual(TEXT("still usable"), w.moves.FindInteractable(1), 10u);
+	w.Add(2, 2, 1);
+	TestFalse(TEXT("cannot close on an actor"), w.moves.SetObjectBlocking(10, true));
+	w.moves.RemoveActor(2);
+	TestTrue(TEXT("close"), w.moves.SetObjectBlocking(10, true) && w.grid.IsBlocked(2, 1));
+
+	FInteractionDef pickup = Def(Custom, "", true);
+	pickup.handler = [&](const FInteractionContext& c) { return w.moves.RemoveObject(c.target); };
+	w.moves.SetInteraction(10, pickup);
+	TestEqual(TEXT("picked up"), w.moves.Interact(1).result, EInteractResult::Started);
+	TestTrue(TEXT("over at once"), !w.moves.IsInteracting(1) && !w.moves.IsLocked(1));
+	TestEqual(TEXT("finished event"), w.Count(EMovementEvent::InteractionFinished), 1);
+	return true;
+}
+
+MOVE_TEST(Interaction, RemovedActorEndsItsScript)
+{
+	FWorld w;
+	w.Add(1, 0, 0, 0.5);
+	w.moves.RunScript(1, {EDirection::Right});
+	w.moves.RemoveActor(1);
+	TestEqual(TEXT("told"), w.Count(EMovementEvent::ScriptFinished), 1);
+	return true;
+}
+
+MOVE_TEST(Interaction, RemovedTargetOrMovingActor)
 {
 	FRoom w;
 	w.Object(10, 2, 1);
@@ -231,7 +265,10 @@ MOVE_TEST(Interaction, RemovedTargetOrBusyActor)
 	TestFalse(TEXT("session ended"), w.moves.IsInteracting(1));
 	TestFalse(TEXT("lock released"), w.moves.IsLocked(1));
 	TestFalse(TEXT("cell free"), w.grid.IsBlocked(2, 1));
-	TestFalse(TEXT("id of an actor"), w.Object(1, 4, 4));
+	FObjectDef clash;
+	clash.id = 1;
+	clash.cell = FCell(4, 4);
+	TestFalse(TEXT("id of an actor"), w.moves.AddObject(clash));
 	FWorld moving;
 	moving.Add(1, 0, 0, 0.5);
 	moving.moves.RequestMove(1, EDirection::Right);
