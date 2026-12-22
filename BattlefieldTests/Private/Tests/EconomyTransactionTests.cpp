@@ -227,7 +227,7 @@ bool RecordIdsAreUniqueTest::RunTest(const FString& Parameters)
 	coins.value = 9;
 	coins.name = "Crowns";
 	loaded.UpdateResource(coins);
-	TestEqual(TEXT("Amount unchanged"), loaded.GetHistory()[2].postings[1].amount, int64_t(100));
+	TestEqual(TEXT("Amount unchanged"), loaded.GetHistory()[1].postings[1].amount, int64_t(100));
 	return true;
 }
 
