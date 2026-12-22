@@ -57,7 +57,8 @@ MOVE_TEST(Timing, InterruptionWhenEnabled) // 34
 	w.moves.RequestMove(1, EDirection::Right);
 	w.moves.Advance(0.2);
 	TestEqual(TEXT("accepted"), w.moves.RequestMove(1, EDirection::Down), EMoveResult::Started);
-	TestEqual(TEXT("old step cancelled"), w.Count(EMovementEvent::MoveCancelled), 1);
+	TestTrue(TEXT("the old step arrives"), w.Heard(EMovementEvent::MoveFinished, 1, {0, 0}, {1, 0}));
+	TestTrue(TEXT("new step"), w.Heard(EMovementEvent::MoveStarted, 1, {1, 0}, {1, 1}));
 	w.moves.Advance(0.4);
 	TestTrue(TEXT("from the committed cell"), w.At(1, 1, 1));
 	return true;
@@ -82,13 +83,18 @@ MOVE_TEST(Timing, SpeedPerActorAndChangeable) // 35, 36, 38
 	TestFalse(TEXT("twice as fast"), w.moves.IsMoving(1));
 
 	w.moves.SetSpeedScale(1, 1.0);
-	w.moves.SetDurations(1, 0.4, 0.1);
-	w.moves.SetRunning(1, true);
-	w.moves.RequestMove(1, EDirection::Right);
-	w.moves.Advance(0.1);
-	TestFalse(TEXT("running"), w.moves.IsMoving(1));
+	TestTrue(TEXT("durations"), w.moves.SetDurations(1, 0.4, 0.1));
 	TestFalse(TEXT("zero scale"), w.moves.SetSpeedScale(1, 0.0));
 	TestFalse(TEXT("negative scale"), w.moves.SetSpeedScale(1, -1.0));
+	TestFalse(TEXT("negative duration"), w.moves.SetDurations(1, -1.0, 0.1));
+	w.moves.RequestMove(1, EDirection::Right);
+	TestTrue(TEXT("run mode"), w.moves.SetRunning(1, true));
+	w.moves.Advance(0.399);
+	TestTrue(TEXT("this step still walks, scale unchanged"), w.moves.IsMoving(1));
+	w.moves.Advance(0.001);
+	w.moves.RequestMove(1, EDirection::Down);
+	w.moves.Advance(0.1);
+	TestFalse(TEXT("running"), w.moves.IsMoving(1));
 	return true;
 }
 
@@ -118,12 +124,13 @@ MOVE_TEST(Timing, PauseStopsProgress) // 40
 	FWorld w;
 	w.Add(1, 0, 0, 0.4);
 	w.moves.RequestMove(1, EDirection::Right);
+	w.moves.Advance(0.1);
 	w.moves.SetPaused(true);
 	w.moves.Advance(10.0);
-	TestTrue(TEXT("frozen"), w.moves.IsMoving(1) && X(w, 1) == 0.0);
+	TestTrue(TEXT("frozen"), w.moves.IsMoving(1) && X(w, 1) == 0.25);
 	TestEqual(TEXT("no new step"), w.moves.RequestMove(1, EDirection::Down), EMoveResult::Paused);
 	w.moves.SetPaused(false);
-	w.moves.Advance(0.2);
+	w.moves.Advance(0.1);
 	TestTrue(TEXT("resumes where it was"), X(w, 1) == 0.5);
 	return true;
 }

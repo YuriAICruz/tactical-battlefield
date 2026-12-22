@@ -44,6 +44,14 @@ struct FWorld
 		return facing;
 	}
 
+	bool Heard(EMovementEvent type, FThingId actor, FCell from, FCell to) const
+	{
+		return std::any_of(events.begin(), events.end(), [&](const FMovementEvent& e)
+		{
+			return e.type == type && e.actor == actor && e.from == from && e.to == to;
+		});
+	}
+
 	int Count(EMovementEvent type) const
 	{
 		return static_cast<int>(std::count_if(events.begin(), events.end(),

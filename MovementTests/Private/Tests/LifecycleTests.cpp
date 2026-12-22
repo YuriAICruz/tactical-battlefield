@@ -13,6 +13,12 @@ MOVE_TEST(Lifecycle, OneOwnerPerCell) // 19, 111
 	TestTrue(TEXT("both intact"), w.At(1, 1, 0) && w.At(2, 2, 0));
 	TestEqual(TEXT("no swap one way"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
 	TestEqual(TEXT("no swap the other"), w.moves.RequestMove(2, EDirection::Left), EMoveResult::Blocked);
+
+	FWorld reversed; // the first request wins, not the lower id
+	reversed.Add(1, 0, 0, 0.3);
+	reversed.Add(2, 2, 0, 0.3);
+	TestEqual(TEXT("id 2 first"), reversed.moves.RequestMove(2, EDirection::Left), EMoveResult::Started);
+	TestEqual(TEXT("id 1 refused"), reversed.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
 	return true;
 }
 
@@ -25,6 +31,8 @@ MOVE_TEST(Lifecycle, BlockedBeforeCommit) // 20
 	w.grid.MoveUnitToTile({1, 0}, &crate);
 	TestEqual(TEXT("rejected"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
 	TestTrue(TEXT("unmoved"), w.At(1, 0, 0));
+	TestTrue(TEXT("the crate keeps its cell"), w.grid.TryGetTile(1, 0)->unit == &crate);
+	TestEqual(TEXT("no step started"), w.Count(EMovementEvent::MoveStarted), 0);
 	w.grid.ForgetUnit(&crate);
 	return true;
 }
@@ -34,8 +42,10 @@ MOVE_TEST(Lifecycle, DuplicateRequests) // 112
 	FWorld w;
 	w.Add(1, 0, 0, 0.3);
 	w.moves.RequestMove(1, EDirection::Right);
+	w.moves.Advance(0.2);
 	TestEqual(TEXT("duplicate"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Busy);
-	w.moves.Advance(1.0);
+	w.moves.Advance(0.1); // the step was not restarted
+	TestFalse(TEXT("arrived on time"), w.moves.IsMoving(1));
 	TestEqual(TEXT("one start"), w.Count(EMovementEvent::MoveStarted), 1);
 	TestTrue(TEXT("one cell"), w.At(1, 1, 0));
 	return true;
@@ -60,7 +70,7 @@ MOVE_TEST(Lifecycle, RemovedByAListener) // 113
 {
 	FWorld w;
 	w.Add(1, 0, 0, 0.3);
-	w.Add(2, 0, 1, 0.3);
+	w.Add(2, 0, 1, 0.6); // still walking when actor 1 arrives
 	w.moves.Subscribe([&](const FMovementEvent& e)
 	{
 		if (e.type == EMovementEvent::MoveFinished && e.actor == 1)
@@ -72,6 +82,8 @@ MOVE_TEST(Lifecycle, RemovedByAListener) // 113
 	w.moves.RequestMove(2, EDirection::Right);
 	w.moves.Advance(1.0);
 	TestFalse(TEXT("second gone"), w.grid.IsBlocked(1, 1));
+	TestTrue(TEXT("cancelled mid-step"), w.Heard(EMovementEvent::MoveCancelled, 2, {0, 1}, {1, 1}));
+	TestEqual(TEXT("only actor 1 finished"), w.Count(EMovementEvent::MoveFinished), 1);
 	return true;
 }
 
