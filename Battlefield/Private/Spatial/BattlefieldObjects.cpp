@@ -89,7 +89,7 @@ bool FBattlefield::CanPlace(const FEnvironmentObject& object) const
 	const auto tooFar = [](int32 value) { return value < -0xFFFF || value > 0xFFFF; };
 	if (object.id <= 0 || object.footprint.empty() || object.rotation < 0 || object.rotation > 3 ||
 		object.extraCost < 0 || !(object.height > 0.0f) || !std::isfinite(object.height) ||
-		!std::isfinite(object.zOffset) || tooFar(object.origin.x) || tooFar(object.origin.y) ||
+		!std::isfinite(object.zOffset) || !(object.maxSlope >= 0.0f) || tooFar(object.origin.x) || tooFar(object.origin.y) ||
 		std::ranges::any_of(object.footprint, [&](const FCoord& c) { return tooFar(c.x) || tooFar(c.y); }))
 	{
 		return false;
@@ -97,6 +97,7 @@ bool FBattlefield::CanPlace(const FEnvironmentObject& object) const
 	for (const FSpot& cell : CellsOf(object))
 	{
 		if (!HasSurface(cell) || (object.blocksMove && GetReservation(cell) != 0) ||
+			FState::IsTooSteep(*GetHeights(cell.layer), cell, object.maxSlope) ||
 			(object.blocksMove && Collides(cell, object.zOffset, object.zOffset + object.height, 0, object.id)))
 		{
 			return false;

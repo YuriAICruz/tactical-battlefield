@@ -131,3 +131,12 @@ result, which `FBattlefield::SetHeights` puts on the map. The base never changes
 `Add`, `Update`, `MoveTo`, `Rotate`, `Remove`, `Merge`, `Split`. Overlaps follow `SetCombine`: `Add`, `Strongest` or
 `Latest`. `Merge` and `Split` turn landforms into stamps: they still move and scale, turn by quarter turns, and lose
 their outline. Under `Latest` only neighbours in the order added can merge.
+
+## Objects and walls on uneven ground (phase 10)
+
+- Objects stand on the ground and follow it. `maxSlope` limits where they may stand (0 = flat only), `alignToSurface`
+  tilts them; `GetObjectPose` gives height and up direction. `FindFlatAreas` finds free level ground.
+- `CheckTerrain` lists what new heights would break; `CommitTerrain`, `UndoTerrain` and `RedoTerrain` refuse them.
+  `SetHeights` does not check.
+- `AddWall` builds a connected run of cell sides; `GetWallGeometry` returns each piece's feet and top on the current
+  ground, with a top that follows, is level or is stepped. Sides of a wall can become doors or windows.

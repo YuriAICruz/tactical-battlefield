@@ -63,6 +63,14 @@ struct FBattlefield::FState
 		}
 	}
 
+	// The one slope test for placing and for terrain edits. Cells are 1 unit wide; the slack absorbs rounding.
+	static bool IsTooSteep(const FHeightMap& heights, const FSpot& cell, float maxSlope)
+	{
+		return heights.GetCellSlope(cell.x, cell.y, 1.0f) > maxSlope + 1.0e-3f;
+	}
+
+	std::map<int32, FWallRun> walls;
+	std::map<uint64, int32> wallSides; // edge key -> the wall that owns it
 	std::map<std::tuple<int32, int32, int32>, uint32> reserved; // layer, x, y -> unit id
 	std::map<uint32, FMoveRules> moveRules;
 	std::map<int32, FDeploymentZone> zones;

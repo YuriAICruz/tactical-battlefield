@@ -38,6 +38,11 @@ bool FBattlefield::SetEdge(const FSpot& spot, EDirection side, EEdgeKind kind)
 	}
 	if (kind == EEdgeKind::Open)
 	{
+		// A side that belongs to a wall stays closed until the wall is removed.
+		if (mState->wallSides.contains(EdgeKey(spot, side)))
+		{
+			return false;
+		}
 		mState->edges.erase(EdgeKey(spot, side));
 	}
 	else
