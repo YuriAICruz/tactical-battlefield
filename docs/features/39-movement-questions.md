@@ -47,4 +47,6 @@ recommended"** and asked for recommended answers to be used and written here.
 | Q23 | 7 | Who helps with a heavy object? | Actors standing still beside it and facing it; their strength is added |
 | Q24 | 7 | Weight of a chain | That of its heaviest object; `SetMaxPushChain` already limits the length |
 | Q25 | 7 | Events on special cells | Push events carry the floor tag in `kind`; no extra registry |
+| Q26 | 7 | May a helper push from the side? | Yes: only the pusher's cell is behind the object, so helpers stand beside it |
+| Q27 | 7 | Where do helpers count? | Around the first object of a chain only |
 | Q19 | 5 | Order of targets | Facing cells nearest first, then own cell; on a cell: priority, then lowest id |
