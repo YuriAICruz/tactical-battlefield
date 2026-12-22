@@ -49,7 +49,8 @@ enum class EMoveResult : uint8
 	NotControllable, // Press only: not a player's actor
 	Locked,
 	Scripted, // a script that the player may not interrupt is running
-	Cancelled // ScriptFinished only: ended before its last step
+	Cancelled, // ScriptFinished only: ended before its last step
+	PushFailed // an object is in the way and cannot be pushed
 };
 
 // Why an actor may not move. Locks are counted: each Lock needs its own Unlock.
@@ -101,6 +102,8 @@ enum class EMovementEvent : uint8
 	MoveCancelled, // a step was cut by a teleport or a removal (an interrupted step reports MoveFinished)
 	Teleported,
 	ScriptFinished, // result: Started = walked to the end, else why it stopped
+	ObjectPushed, // target = the object, from/to = its cells, kind = the tag of the cell it lands on
+	PushFailed, // as ObjectPushed; result says why
 	InteractionStarted, // from = the actor's cell, to = the target's
 	InteractionFinished // result: Started = succeeded, Cancelled = failed or the target is gone
 };
@@ -122,6 +125,9 @@ struct FObjectDef
 	FThingId id = 0;
 	FCell cell;
 	bool blocking = true;
+	// Pushing (blocking objects only).
+	bool pushable = false; // a thing that is pushed: a crate, a boulder
+	bool movable = true; // false: stuck for now
 };
 
 struct FInteractionContext
@@ -173,4 +179,5 @@ struct FActorDef
 	EControl control = EControl::Player;
 	bool canMove = true; // false: never steps or teleports
 	int32 interactionRange = 1; // cells in the facing direction
+	bool canPush = true;
 };

@@ -35,6 +35,10 @@ public:
 	bool SetObjectBlocking(FThingId id, bool blocking);
 	bool GetObjectCell(FThingId id, FCell& cell) const;
 
+	// Pushing. An actor that may push and steps into a pushable object moves it one cell on; both are committed
+	// together, and the object's cell must be free. Refusals are reported with PushFailed.
+	bool SetObjectMovable(FThingId id, bool movable);
+
 	// Interaction. Any actor or object can get one. The target is looked for in the facing direction, up to the
 	// actor's range and not past a wall, then on the actor's own cell; on one cell the highest priority wins, then
 	// the lowest id. Every interaction stays open (one per actor and per target) until the client calls
@@ -110,6 +114,9 @@ private:
 	};
 
 	bool IsUsed(FThingId id) const;
+	FObject* BlockingObjectOn(FCell cell) const;
+	EMoveResult TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration);
+	void EmitPush(EMovementEvent type, const FActor& actor, FThingId object, FCell from, FCell to, EMoveResult result);
 	FThingId TargetOn(FCell cell, FThingId self, bool sameCell) const;
 	bool EndSession(FThingId actorId, bool succeeded);
 	void EndSessionsWith(FThingId id);

@@ -72,6 +72,9 @@ struct FMovementSystem::FObject
 	FObjectDef def;
 	FGridEntity entity; // on the grid only when def.blocking
 	FCell cell;
+	FCell from; // while pushed
+	int64 elapsed = 0;
+	int64 duration = 0; // 0 = at rest
 };
 
 struct FMovementSystem::FActor
