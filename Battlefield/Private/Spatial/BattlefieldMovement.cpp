@@ -104,21 +104,40 @@ std::vector<FMoveConflict> FBattlefield::PlaceMoves(const std::vector<FMoveOrder
 		}
 	}
 
-	for (const FMoveOrder& order : valid)
+	const auto mark = [&](const std::vector<FSpot>& cells, uint32 id)
 	{
-		for (const FSpot& cell : CellsOf(*GetUnit(order.unitId)))
+		for (const FSpot& cell : cells)
 		{
 			FState::FLayer& layer = mState->layers[cell.layer];
-			layer.occupant[layer.Index(cell.x, cell.y)] = 0;
+			layer.occupant[layer.Index(cell.x, cell.y)] = id;
 		}
-	}
-	std::set<uint32> stayed; // movers that were refused and are back where they stood
+	};
 	for (const FMoveOrder& order : valid)
 	{
-		FUnitRecord moved = *GetUnit(order.unitId);
-		moved.origin = order.destination;
-		if (!CanOccupy(moved))
+		mark(CellsOf(*GetUnit(order.unitId)), 0);
+	}
+	// A refused mover stays where it stood, which may block a move already accepted, so place them all again
+	// until nothing new is refused. The refused ones go back first.
+	std::set<uint32> stayed;
+	std::vector<FSpot> arrived;
+	for (bool again = true; again;)
+	{
+		again = false;
+		for (const FMoveOrder& order : valid)
 		{
+			if (stayed.contains(order.unitId))
+			{
+				continue;
+			}
+			FUnitRecord moved = *GetUnit(order.unitId);
+			moved.origin = order.destination;
+			if (CanOccupy(moved))
+			{
+				const std::vector<FSpot> cells = CellsOf(moved);
+				mark(cells, order.unitId);
+				arrived.insert(arrived.end(), cells.begin(), cells.end());
+				continue;
+			}
 			FMoveConflict conflict{EMoveConflict::Blocked, order.unitId, 0, order.destination};
 			for (const FSpot& cell : CellsOf(moved))
 			{
@@ -143,26 +162,27 @@ std::vector<FMoveConflict> FBattlefield::PlaceMoves(const std::vector<FMoveOrder
 				}
 			}
 			conflicts.push_back(conflict);
-			// It stays put, so later orders into its cells are reported too.
 			stayed.insert(order.unitId);
-			for (const FSpot& cell : CellsOf(*GetUnit(order.unitId)))
+			mark(arrived, 0);
+			arrived.clear();
+			for (const FMoveOrder& other : valid)
 			{
-				FState::FLayer& layer = mState->layers[cell.layer];
-				uint32& holder = layer.occupant[layer.Index(cell.x, cell.y)];
-				if (holder == 0)
+				if (stayed.contains(other.unitId))
 				{
-					holder = order.unitId;
+					mark(CellsOf(*GetUnit(other.unitId)), other.unitId);
 				}
 			}
-			continue;
+			again = true;
+			break;
 		}
-		for (const FSpot& cell : CellsOf(moved))
+	}
+	for (const FMoveOrder& order : valid)
+	{
+		if (!stayed.contains(order.unitId))
 		{
-			FState::FLayer& layer = mState->layers[cell.layer];
-			layer.occupant[layer.Index(cell.x, cell.y)] = order.unitId;
+			mState->units.at(order.unitId).origin = order.destination;
+			Publish(EBattlefieldChange::UnitMoved, order.unitId, order.destination);
 		}
-		mState->units.at(order.unitId).origin = order.destination;
-		Publish(EBattlefieldChange::UnitMoved, order.unitId, order.destination);
 	}
 	return conflicts;
 }

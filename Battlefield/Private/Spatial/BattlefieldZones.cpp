@@ -191,6 +191,10 @@ EDeployResult FBattlefield::CheckDeployment(const FUnitRecord& unit) const
 	{
 		return EDeployResult::OutOfBounds;
 	}
+	if (IsSplitByEdge(CellsOf(unit))) // the values are bounded now; outside cells are skipped
+	{
+		return EDeployResult::Impassable;
+	}
 	for (const FCoord& local : unit.footprint)
 	{
 		const FCoord offset = Rotate(local, unit.rotation);

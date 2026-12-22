@@ -101,6 +101,15 @@ bool FBattlefield::AddLink(const FLayerLink& link)
 	{
 		return false;
 	}
+	// A ramp's link belongs to the ramp until the ramp is removed.
+	if (std::ranges::any_of(mState->ramps, [&](const auto& entry)
+	{
+		const FRamp& ramp = entry.second;
+		return (link.from == ramp.from && link.to == ramp.to) || (link.from == ramp.to && link.to == ramp.from);
+	}))
+	{
+		return false;
+	}
 	RemoveLink(link.from, link.to);
 	mState->links.push_back(link);
 	mState->IndexLinks();

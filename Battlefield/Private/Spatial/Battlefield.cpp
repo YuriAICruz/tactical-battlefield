@@ -370,6 +370,23 @@ std::vector<FSpot> FBattlefield::CellsOf(const FUnitRecord& unit)
 	return cells;
 }
 
+bool FBattlefield::IsSplitByEdge(const std::vector<FSpot>& body) const
+{
+	// Only the sides the body's cells share with each other.
+	for (const FSpot& cell : body)
+	{
+		for (const FSpot& other : body)
+		{
+			if (std::abs(other.x - cell.x) + std::abs(other.y - cell.y) == 1 && IsValid(cell) && IsValid(other) &&
+				EdgesBlock(cell, other, false))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 {
 	// Far-out values are refused before CellsOf adds them up, so the sums cannot overflow.
@@ -382,17 +399,12 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 		return false;
 	}
 	const std::vector<FSpot> cells = CellsOf(unit);
+	if (IsSplitByEdge(cells))
+	{
+		return false;
+	}
 	for (const FSpot& cell : cells)
 	{
-		// A body cannot straddle a wall: check the sides it shares with its other cells.
-		for (const FSpot& other : cells)
-		{
-			if (std::abs(other.x - cell.x) + std::abs(other.y - cell.y) == 1 && IsValid(cell) && IsValid(other) &&
-				EdgesBlock(cell, other, false))
-			{
-				return false;
-			}
-		}
 		if (!IsOpenGround(cell) || IsRestricted(cell, false))
 		{
 			return false;
