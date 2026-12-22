@@ -17,6 +17,7 @@ add_library(Battlefield SHARED
   Private/Spatial/BattlefieldMovement.cpp
   Private/Spatial/BattlefieldStructures.cpp
   Private/Spatial/BattlefieldBuildings.cpp
+  Private/Spatial/BattlefieldCodec.cpp
   Private/Core/Campaign.cpp
   Private/Core/Conversation.cpp
   Private/Core/TeamSystem.cpp
