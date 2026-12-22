@@ -19,11 +19,11 @@ Claude answered each question with its recommended answer while the user was awa
 | Q10 | Does spending draw from all storages? | no, from the one named (an account id is its default storage) | predictable; `Move` gathers resources |
 | Q11 | Can a "must hold" requirement be met in part? | no, it refuses even a partial exchange, and must still be held after paying | it is a condition, not a cost |
 
-## Waiting for your yes: test changes
+## Changes to existing tests (approved)
 
 | File, test | Before → after | Why |
 |---|---|---|
-| `EconomyTransactionTests.cpp`, `RecordIdsAreUniqueTest` (E2) | `loaded.GetHistory()[2]` → `loaded.GetHistory()[1]` | wrong row: record 3 is the transfer of 4, the grant of 100 is record 2. It fails today; T46 is covered by the added `RecordKeepsAmountTest` |
+| `EconomyTransactionTests.cpp`, `RecordIdsAreUniqueTest` (E2) | `loaded.GetHistory()[2]` → `loaded.GetHistory()[1]` | wrong row: record 3 is the transfer of 4, the grant of 100 is record 2. Approved and applied on 2026-12-22 |
 
 ## Progress
 
@@ -35,8 +35,7 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 |---|---|
 | E1 | merged, 369 tests pass |
 | E1b | merged, 375 tests pass |
-| E2 | committed and reviewed on `feature/economy-e2`, **not merged**: 394 of 395 tests pass, the failure is the test row above |
-| E3 to E10 | not started: a phase that does not pass its tests stops the run |
+| E2 | merged, 395 tests pass |
 
 ## Review findings
 
