@@ -171,7 +171,7 @@ struct FActorState
 	int64 duration = 0; // 0 = standing
 	double speed = 1.0;
 	bool running = false;
-	std::array<uint32, kLockReasons> locks{};
+	std::array<uint32, kLockReasons> locks{}; // by reason; without the lock of an open interaction, which is not saved
 	std::vector<EDirection> script; // steps still to walk
 	bool scripted = false;
 	bool scriptInterruptible = false;
@@ -190,9 +190,14 @@ struct FObjectState
 	FThingId pushedBy = 0;
 };
 
+// Raised when the saved fields change; Load refuses any other version.
+constexpr int32 kSnapshotVersion = 1;
+
 struct FMovementSnapshot
 {
+	int32 version = kSnapshotVersion;
 	bool paused = false;
+	std::array<uint32, kLockReasons> locks{}; // LockAll counts
 	std::vector<FActorState> actors;
 	std::vector<FObjectState> objects;
 };

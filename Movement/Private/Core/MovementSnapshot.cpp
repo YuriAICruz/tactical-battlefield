@@ -9,6 +9,7 @@ FMovementSnapshot FMovementSystem::Save() const
 {
 	FMovementSnapshot snapshot;
 	snapshot.paused = mPaused;
+	std::copy(std::begin(mLocks), std::end(mLocks), snapshot.locks.begin());
 	for (const auto& [id, actor] : mActors)
 	{
 		FActorState state;
@@ -16,7 +17,7 @@ FMovementSnapshot FMovementSystem::Save() const
 		state.cell = actor->cell;
 		state.from = actor->from;
 		state.facing = actor->facing;
-		state.elapsed = actor->elapsed;
+		state.elapsed = actor->duration == 0 ? 0 : actor->elapsed; // a finished step leaves its time behind
 		state.duration = actor->duration;
 		state.speed = actor->speed;
 		state.running = actor->running;
@@ -33,7 +34,8 @@ FMovementSnapshot FMovementSystem::Save() const
 	}
 	for (const auto& [id, object] : mObjects)
 	{
-		snapshot.objects.push_back({id, object->cell, object->from, object->elapsed, object->duration,
+		snapshot.objects.push_back({id, object->cell, object->from,
+		                            object->duration == 0 ? 0 : object->elapsed, object->duration,
 		                            object->def.blocking, object->def.movable, object->def.locked, object->pushedBy});
 	}
 	return snapshot;
@@ -44,11 +46,17 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 	// Check everything first: a snapshot that does not fit changes nothing.
 	std::set<const FGridEntity*> listed;
 	std::set<FThingId> ids;
+	if (snapshot.version != kSnapshotVersion)
+	{
+		return false;
+	}
 	for (const FActorState& state : snapshot.actors)
 	{
 		const FActor* actor = Find(state.id);
 		if (actor == nullptr || !ids.insert(state.id).second || !Supports(actor->def.eightWayFacing, state.facing) ||
-			state.duration < 0 || state.elapsed < 0 || state.elapsed > state.duration || !(state.speed > 0.0))
+			state.duration < 0 || state.elapsed < 0 || state.elapsed > state.duration || !(state.speed > 0.0) || !std::isfinite(state.speed) ||
+			!std::all_of(state.script.begin(), state.script.end(),
+			             [&](EDirection step) { return Supports(actor->def.eightWayFacing, step); }))
 		{
 			return false;
 		}
@@ -118,7 +126,7 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 	{
 		FObject& object = *mObjects.at(state.id);
 		object.cell = state.cell;
-		object.from = state.from;
+		object.from = state.duration == 0 ? state.cell : state.from;
 		object.elapsed = state.elapsed;
 		object.duration = state.duration;
 		object.def.blocking = state.blocking;
@@ -131,6 +139,7 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 		}
 	}
 	mPaused = snapshot.paused;
+	std::copy(snapshot.locks.begin(), snapshot.locks.end(), std::begin(mLocks));
 	mEvents.clear();
 	return true;
 }
