@@ -46,7 +46,8 @@ bool Refused(FWorld& w, EMoveResult reason)
 	{
 		reported |= e.type == EMovementEvent::PushFailed && e.actor == 1 && e.target == kCrate && e.result == reason;
 	}
-	return result && reported && Occupancy(w) == before && w.At(1, 0, 0) && w.Count(EMovementEvent::ObjectPushed) == 0;
+	return result && reported && Occupancy(w) == before && w.At(1, 0, 0) && CrateAt(w, kCrate, 1, 0) &&
+		w.Count(EMovementEvent::ObjectPushed) == 0;
 }
 }
 
@@ -108,13 +109,14 @@ MOVE_TEST(Push, Permissions) // 88, 89
 	statue.Add(1, 0, 0);
 	Crate(statue, kCrate, 1, 0, false);
 	TestEqual(TEXT("not a pushed thing"), statue.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
-	TestEqual(TEXT("no push report"), statue.Count(EMovementEvent::PushFailed), 0);
+	TestEqual(TEXT("no push report"), statue.Count(EMovementEvent::PushFailed), 0); // nothing there to push
+	TestTrue(TEXT("statue stays"), CrateAt(statue, kCrate, 1, 0));
 
 	FWorld weak;
 	FActorDef def;
 	def.id = 1;
 	def.canPush = false;
-	weak.moves.AddActor(def);
+	TestTrue(TEXT("added"), weak.moves.AddActor(def));
 	Crate(weak, kCrate, 1, 0);
 	TestEqual(TEXT("actor cannot push"), weak.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
 	return true;
@@ -131,9 +133,22 @@ MOVE_TEST(Push, OneCoordinatedOperation) // 90
 	w.moves.GetVisualPosition(1, ax, ay);
 	w.moves.GetVisualPosition(kCrate, cx, cy);
 	TestTrue(TEXT("side by side"), ax == 0.5 && cx == 1.5);
+	TestEqual(TEXT("not landed yet"), w.Count(EMovementEvent::PushFinished), 0);
 	w.moves.Advance(0.2);
 	w.moves.GetVisualPosition(kCrate, cx, cy);
 	TestTrue(TEXT("arrive together"), cx == 2.0 && !w.moves.IsMoving(1));
+	TestTrue(TEXT("landed"), w.Heard(EMovementEvent::PushFinished, 1, {1, 0}, {2, 0}));
+	return true;
+}
+
+MOVE_TEST(Push, ObjectOnAWallStays) // 99
+{
+	FWorld w;
+	w.Add(1, 0, 0);
+	Crate(w, kCrate, 1, 0);
+	w.grid.SetTileWeight(1, 0, FGrid::kImpassableWeight);
+	TestEqual(TEXT("blocked"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
+	TestTrue(TEXT("nothing moved"), w.At(1, 0, 0) && CrateAt(w, kCrate, 1, 0));
 	return true;
 }
 
@@ -145,6 +160,8 @@ MOVE_TEST(Push, ObjectRemovedMidPush) // 114
 	w.moves.RequestMove(1, EDirection::Right);
 	TestTrue(TEXT("removed"), w.moves.RemoveObject(kCrate));
 	TestFalse(TEXT("cell freed"), w.grid.IsBlocked(2, 0));
+	FCell gone;
+	TestFalse(TEXT("object gone"), w.moves.GetObjectCell(kCrate, gone));
 	w.moves.Advance(1.0);
 	TestTrue(TEXT("actor finishes"), w.At(1, 1, 0) && !w.moves.IsMoving(1));
 	return true;
