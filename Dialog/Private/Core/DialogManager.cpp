@@ -90,6 +90,7 @@ void FDialogManager::Rewrap()
 {
 	FImpl* impl = mImpl.get();
 	impl->Do([impl] {
+		++impl->textStamp;
 		for (auto& [id, session] : impl->sessions)
 		{
 			if (session.IsActive())
@@ -102,7 +103,7 @@ void FDialogManager::Rewrap()
 	});
 }
 
-FDialogSessionId FDialogManager::Create(const FName& dialogId)
+FDialogSessionId FDialogManager::Create(const FName& dialogId, const FName& actorId)
 {
 	const auto found = mImpl->dialogs.find(dialogId);
 	if (found == mImpl->dialogs.end())
@@ -112,6 +113,7 @@ FDialogSessionId FDialogManager::Create(const FName& dialogId)
 	const FDialogSessionId id = ++mImpl->lastSession;
 	FDialogSession& session = mImpl->sessions[id];
 	session.id = id;
+	session.actor = actorId;
 	session.graph = found->second;
 	session.window = found->second->definition.window;
 	return id;
@@ -122,11 +124,13 @@ bool FDialogManager::Start(FDialogSessionId session)
 	FImpl* impl = mImpl.get();
 	return impl->Do([impl, session] {
 		FDialogSession* found = impl->Find(session);
-		if (!found || found->state != EDialogState::Created)
+		if (!found || found->state != EDialogState::Created || impl->ActorBusy(found->actor, session))
 		{
 			return false;
 		}
+		found->starting = false;
 		found->state = EDialogState::Waiting; // no second start from a listener
+		impl->Lock(*found);
 		impl->Emit(EDialogEvent::Started, *found);
 		impl->Enter(*found, 0);
 		return true;
@@ -166,11 +170,12 @@ bool FDialogManager::Remove(FDialogSessionId session)
 {
 	FImpl* impl = mImpl.get();
 	return impl->Do([impl, session] {
-		const FDialogSession* found = impl->Find(session);
+		FDialogSession* found = impl->Find(session);
 		if (!found)
 		{
 			return false;
 		}
+		impl->Unlock(*found);
 		const bool visible = found->shown.visible;
 		impl->sessions.erase(session);
 		if (visible && impl->presenter)
@@ -186,7 +191,7 @@ bool FDialogManager::Cancel(FDialogSessionId session)
 	FImpl* impl = mImpl.get();
 	return impl->Do([impl, session] {
 		FDialogSession* found = impl->Find(session);
-		if (!found || (!found->IsActive() && found->state != EDialogState::Waiting))
+		if (!found || (!found->IsRunning() && found->state != EDialogState::Suspended))
 		{
 			return false;
 		}
@@ -213,8 +218,11 @@ void FDialogManager::Tick(float seconds)
 			{
 				session.revealed = std::min<double>(session.pageLength,
 				                                    session.revealed + seconds * impl->SpeedOf(session));
+				impl->RepeatHeld(session, seconds);
+				continue; // the auto delay starts once the text is up
 			}
 			impl->RepeatHeld(session, seconds);
+			impl->AutoAdvance(session, seconds);
 		}
 		return true;
 	});

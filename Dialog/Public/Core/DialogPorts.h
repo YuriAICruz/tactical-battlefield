@@ -38,6 +38,16 @@ public:
 	virtual void Hide(uint32 session) = 0;
 };
 
+// The game's locks: "movement" or a system to pause. Each Acquire returns its own token, so releasing it leaves
+// locks held by others in place.
+class IDialogLocks
+{
+public:
+	virtual ~IDialogLocks() = default;
+	virtual uint64 Acquire(uint32 session, const FName& reason) = 0;
+	virtual void Release(uint64 token) = 0;
+};
+
 // Who is still there (actors, speakers).
 class IDialogWorld
 {

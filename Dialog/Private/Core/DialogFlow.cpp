@@ -26,6 +26,7 @@ void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target, size_t 
 		if (target < 0)
 		{
 			session.state = EDialogState::Finished;
+			Unlock(session);
 			Emit(EDialogEvent::Finished, session);
 			return;
 		}
@@ -158,7 +159,23 @@ void FDialogManager::FImpl::Cancel(FDialogSession& session)
 	session.state = EDialogState::Cancelled;
 	session.node = -1;
 	session.token = 0;
+	Unlock(session);
 	Emit(EDialogEvent::Cancelled, session);
+}
+
+void FDialogManager::FImpl::CheckSpeaker(FDialogSession& session)
+{
+	const FName& speakerId = session.Node().speakerId;
+	if (speakerId.empty() || (gone.count(speakerId) == 0 && (!world || world->IsAvailable(speakerId))))
+	{
+		return;
+	}
+	const int32 jump = SpeakerLeft(session);
+	if (jump >= 0)
+	{
+		Emit(EDialogEvent::LineFinished, session);
+		Enter(session, jump);
+	}
 }
 
 // Where the current node leads when no choice is involved.

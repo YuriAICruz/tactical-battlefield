@@ -61,7 +61,17 @@ struct FDialogSession
 	std::map<EDialogCommand, float> held; // command -> seconds until it repeats
 	bool inputEnabled = true;
 
+	FName actor; // who is talking, for exclusive sessions
+	std::vector<uint64> locks; // tokens of IDialogLocks
+	IDialogLocks* lockOwner = nullptr; // who issued them
+	bool starting = false; // Interact asked to start it, the call is still queued
+	double waited = 0.0; // seconds the page has been fully shown, for auto advance
+	EDialogState suspendedFrom = EDialogState::None;
+	bool completed = false; // the awaited action ended while suspended
+	uint32 textStamp = 0; // FImpl::textStamp when the line was loaded
+
 	bool IsActive() const { return state == EDialogState::Showing || state == EDialogState::Choosing; }
+	bool IsRunning() const { return IsActive() || state == EDialogState::Waiting; }
 	const FDialogNode& Node() const { return graph->definition.nodes[static_cast<size_t>(node)]; }
 };
 
@@ -95,6 +105,19 @@ struct FDialogManager::FImpl
 	std::deque<std::function<bool()>> queue; // calls made from a callback
 	bool busy = false;
 	IDialogPresenter* presenter = nullptr;
+	IDialogLocks* locks = nullptr;
+	bool exclusive = false;
+	float autoDelay = 2.0f; // for scripted lines without their own delay
+	std::map<FName, FName> interactions; // target -> dialogue
+	uint32 textStamp = 0; // bumped when lines have to be wrapped again
+
+	void Lock(FDialogSession& session);
+	void Unlock(FDialogSession& session);
+	bool ActorBusy(const FName& actorId, FDialogSessionId except) const;
+	void Proceed(FDialogSession& session);
+	bool Skip(FDialogSession& session);
+	void AutoAdvance(FDialogSession& session, float seconds);
+	void CheckSpeaker(FDialogSession& session); // handles a speaker who is gone
 
 	FDialogShown Signature(const FDialogSession& session) const;
 	void Present();
