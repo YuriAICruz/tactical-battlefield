@@ -519,10 +519,12 @@ public:
 
 	// Foundations. Adding, moving or removing is all or nothing. Adding fails when cells are not open ground, are
 	// founded already or hold a unit, reservation or object. Adding and moving fail when the new ground would break
-	// something (CheckTerrain) that was fine before. Removing leaves the ground as it is.
+	// something (CheckTerrain) that was fine before.
 	bool AddFoundation(const FFoundation& foundation);
 	bool SetFoundationElevation(int32 id, float elevation); // floors of its building move with it
-	bool RemoveFoundation(int32 id); // false while a building stands on it
+	// Puts the old ground back (corners changed since are left). False while a building stands on it, or when the
+	// old ground would break something.
+	bool RemoveFoundation(int32 id);
 	const FFoundation* GetFoundation(int32 id) const;
 	bool GetFoundationInfo(int32 id, FFoundationInfo& out) const;
 	// The height a foundation on these cells would take from the ground under it; 0 for no valid cell.
@@ -536,6 +538,10 @@ public:
 	// Buildings. Upper floors are new layers; join them with ramps or stairs.
 	EBuildingResult CheckBuilding(const FBuilding& building) const;
 	bool AddBuilding(const FBuilding& building);
+	// Demolishes: its storeys (with their walls, ramps and links) and its foundation go, and the ground returns.
+	// False while a unit, object, reservation, zone, restriction or foundation is on an upper floor. Layer numbers
+	// do not change: an emptied layer stays and the next AddLayer reuses it.
+	bool RemoveBuilding(int32 id);
 	// Layer of a storey (0 = ground floor); -1 when unknown.
 	int32 GetBuildingLayer(int32 id, int32 floor) const;
 	// Cells reachable from `spot` by side steps without crossing any edge (wall, door, window): its room.
@@ -659,6 +665,7 @@ private:
 	// Foundation and ramp parts of CheckTerrain; `heights` must fit the layer.
 	std::vector<FTerrainIssue> CheckStructures(int32 layer, const FHeightMap& heights) const;
 	void LevelGround(const FFoundation& foundation);
+	void RestoreGround(const FFoundation& foundation);
 	std::vector<FTerrainIssue> CurrentIssues() const; // CheckTerrain of every layer as it is
 	bool BreaksNothing(const std::vector<FTerrainIssue>& before) const; // no issue that was not there
 	bool IsInUse(const FSpot& spot) const; // a unit, reservation or object is there

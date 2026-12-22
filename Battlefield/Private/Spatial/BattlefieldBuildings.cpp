@@ -130,10 +130,124 @@ void FBattlefield::LevelGround(const FFoundation& foundation)
 			                  static_cast<int16>(std::lround(from + (top - from) * share)));
 		}
 	}
-	if (heights.GetCorners() != layer.heights.GetCorners())
+	if (heights.GetCorners() == layer.heights.GetCorners())
+	{
+		return;
+	}
+	auto& memory = mState->ground[foundation.id];
+	for (int32 y = 0; y <= heights.GetHeight(); ++y)
+	{
+		for (int32 x = 0; x <= heights.GetWidth(); ++x)
+		{
+			const int16 before = layer.heights.GetCorner(x, y);
+			const int16 after = heights.GetCorner(x, y);
+			if (before != after)
+			{
+				memory[{x, y}] = {before, after};
+			}
+		}
+	}
+	SetHeights(foundation.layer, heights);
+}
+
+void FBattlefield::RestoreGround(const FFoundation& foundation)
+{
+	const auto found = mState->ground.find(foundation.id);
+	if (found == mState->ground.end())
+	{
+		return;
+	}
+	FHeightMap heights = mState->layers[foundation.layer].heights;
+	for (const auto& [at, change] : found->second)
+	{
+		// Ground changed since (an edit, another foundation) is left as it is.
+		if (heights.GetCorner(at.first, at.second) != change.after)
+		{
+			continue;
+		}
+		// A corner another levelled foundation rests on stays; that one remembers the old ground from now on.
+		const auto holder = std::ranges::find_if(mState->foundations, [&](const auto& entry)
+		{
+			const FFoundation& other = entry.second;
+			return other.id != foundation.id && other.layer == foundation.layer &&
+				other.terrain != EFoundationTerrain::Keep && CornerSet(heights, other.cells).contains(at);
+		});
+		if (holder != mState->foundations.end())
+		{
+			mState->ground[holder->first].try_emplace(at, change);
+			continue;
+		}
+		heights.SetCorner(at.first, at.second, change.before);
+	}
+	mState->ground.erase(foundation.id);
+	if (heights.GetCorners() != mState->layers[foundation.layer].heights.GetCorners())
 	{
 		SetHeights(foundation.layer, heights);
 	}
+}
+
+bool FBattlefield::RemoveBuilding(int32 id)
+{
+	const auto found = mState->buildings.find(id);
+	if (found == mState->buildings.end())
+	{
+		return false;
+	}
+	const std::set<int32> storeys(found->second.layers.begin(), found->second.layers.end());
+	const auto upstairs = [&](int32 layer) { return storeys.contains(layer); };
+	// Like a terrain edit, demolition moves nobody: the caller clears the upper floors first.
+	const bool used =
+		std::ranges::any_of(mState->units, [&](const auto& e) { return upstairs(e.second.origin.layer); }) ||
+		std::ranges::any_of(mState->objects, [&](const auto& e) { return upstairs(e.second.origin.layer); }) ||
+		std::ranges::any_of(mState->reserved, [&](const auto& e) { return upstairs(std::get<0>(e.first)); }) ||
+		std::ranges::any_of(mState->zones, [&](const auto& e) { return upstairs(e.second.layer); }) ||
+		std::ranges::any_of(mState->restrictions, [&](const auto& e) { return upstairs(e.second.layer); }) ||
+		std::ranges::any_of(mState->foundations, [&](const auto& e) { return upstairs(e.second.layer); });
+	if (used)
+	{
+		return false;
+	}
+	return Transact([&](FBattlefield& field)
+	{
+		FState& state = *field.mState;
+		std::vector<int32> ramps;
+		for (const auto& [rampId, ramp] : state.ramps)
+		{
+			if (upstairs(ramp.from.layer) || upstairs(ramp.to.layer))
+			{
+				ramps.push_back(rampId);
+			}
+		}
+		for (const int32 rampId : ramps)
+		{
+			field.RemoveRamp(rampId);
+		}
+		std::erase_if(state.links, [&](const FLayerLink& link)
+		{
+			return upstairs(link.from.layer) || upstairs(link.to.layer);
+		});
+		state.IndexLinks();
+		std::erase_if(state.walls, [&](const auto& entry)
+		{
+			return upstairs(entry.second.segments.front().spot.layer);
+		});
+		// The layer of an edge key is in its top bits (see EdgeKey).
+		const auto keyUpstairs = [&](const auto& entry) { return upstairs(static_cast<int32>(entry.first >> 40)); };
+		std::erase_if(state.wallSides, keyUpstairs);
+		std::erase_if(state.edges, keyUpstairs);
+		for (const int32 storey : storeys)
+		{
+			// Layer numbers stay stable: the emptied layer is kept and reused.
+			FState::FLayer empty(field.GetWidth(), field.GetHeight());
+			empty.name.clear();
+			empty.surface.assign(empty.surface.size(), false);
+			state.ReplaceLayer(storey, empty);
+			state.freeLayers.insert(storey);
+			field.Publish(EBattlefieldChange::Layer, 0, {storey, 0, 0});
+		}
+		state.buildings.erase(id);
+		return field.RemoveFoundation(id);
+	});
 }
 
 std::vector<FTerrainIssue> FBattlefield::CurrentIssues() const
@@ -224,6 +338,8 @@ bool FBattlefield::SetFoundationElevation(int32 id, float elevation)
 		}
 		if (foundation.terrain != EFoundationTerrain::Keep)
 		{
+			// From the old ground, not from what the last height left behind.
+			field.RestoreGround(foundation);
 			field.LevelGround(foundation);
 		}
 		field.Publish(EBattlefieldChange::Structure, static_cast<uint32>(id),
@@ -234,12 +350,19 @@ bool FBattlefield::SetFoundationElevation(int32 id, float elevation)
 
 bool FBattlefield::RemoveFoundation(int32 id)
 {
-	if (mState->buildings.contains(id) || mState->foundations.erase(id) == 0)
+	if (mState->buildings.contains(id) || !mState->foundations.contains(id))
 	{
 		return false;
 	}
-	Publish(EBattlefieldChange::Structure, static_cast<uint32>(id), {});
-	return true;
+	const std::vector<FTerrainIssue> before = CurrentIssues();
+	return Transact([&](FBattlefield& field)
+	{
+		const FFoundation removed = field.mState->foundations.at(id);
+		field.mState->foundations.erase(id);
+		field.RestoreGround(removed);
+		field.Publish(EBattlefieldChange::Structure, static_cast<uint32>(id), {});
+		return field.BreaksNothing(before);
+	});
 }
 
 const FFoundation* FBattlefield::GetFoundation(int32 id) const
