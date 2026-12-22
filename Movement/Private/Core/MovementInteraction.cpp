@@ -33,6 +33,30 @@ bool FMovementSystem::RemoveObject(FThingId id)
 	return true;
 }
 
+bool FMovementSystem::SetObjectBlocking(FThingId id, bool blocking)
+{
+	const auto it = mObjects.find(id);
+	if (it == mObjects.end())
+	{
+		return false;
+	}
+	FObject& object = *it->second;
+	if (object.def.blocking == blocking)
+	{
+		return true;
+	}
+	if (!blocking)
+	{
+		mGrid.ForgetUnit(&object.entity);
+	}
+	else if (mGrid.IsBlocked(object.cell) || !mGrid.MoveUnitToTile(object.cell, &object.entity))
+	{
+		return false;
+	}
+	object.def.blocking = blocking;
+	return true;
+}
+
 bool FMovementSystem::GetObjectCell(FThingId id, FCell& cell) const
 {
 	const auto it = mObjects.find(id);
@@ -165,12 +189,18 @@ FInteractionResult FMovementSystem::Interact(FThingId actorId)
 	{
 		return {EInteractResult::UnknownActor, target};
 	}
-	mSessions[actorId] = {target, interaction.kind, interaction.requiresStationary};
-	if (interaction.requiresStationary)
+	// A handler that removed its target (something picked up) leaves nothing to stay open for.
+	const bool open = IsUsed(target);
+	mSessions[actorId] = {target, interaction.kind, open && interaction.requiresStationary};
+	if (open && interaction.requiresStationary)
 	{
 		Lock(actorId, ELockReason::Interaction);
 	}
 	EmitInteraction(EMovementEvent::InteractionStarted, *actor, target, interaction.kind, EMoveResult::Started);
+	if (!open)
+	{
+		EndSession(actorId, true);
+	}
 	Dispatch();
 	return {EInteractResult::Started, target};
 }

@@ -31,11 +31,14 @@ public:
 	// a sign on a wall) is only a position. Removing a thing also removes its interaction.
 	bool AddObject(const FObjectDef& def);
 	bool RemoveObject(FThingId id);
+	// Opens and closes a door and the like, keeping its interaction. False when the cell is taken.
+	bool SetObjectBlocking(FThingId id, bool blocking);
 	bool GetObjectCell(FThingId id, FCell& cell) const;
 
 	// Interaction. Any actor or object can get one. The target is looked for in the facing direction, up to the
 	// actor's range and not past a wall, then on the actor's own cell; on one cell the highest priority wins, then
-	// the lowest id. An interaction stays open (one per actor and per target) until FinishInteraction.
+	// the lowest id. Every interaction stays open (one per actor and per target) until the client calls
+	// FinishInteraction; only one whose handler removed the target finishes by itself.
 	bool SetInteraction(FThingId id, FInteractionDef interaction);
 	bool ClearInteraction(FThingId id);
 	FThingId FindInteractable(FThingId actorId) const; // 0 = nothing

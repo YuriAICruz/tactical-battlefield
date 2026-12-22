@@ -129,7 +129,7 @@ struct FInteractionContext
 	FThingId actor = 0;
 	FThingId target = 0;
 	int32 kind = 0;
-	const std::string& resource;
+	std::string resource;
 };
 
 struct FInteractionDef

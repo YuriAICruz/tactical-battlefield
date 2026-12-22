@@ -46,6 +46,7 @@ bool FMovementSystem::RemoveActor(FThingId id)
 		return false;
 	}
 	StopStep(*actor, EMovementEvent::MoveCancelled);
+	EndScript(*actor, EMoveResult::Cancelled);
 	EndSessionsWith(id);
 	mInteractions.erase(id);
 	mGrid.ForgetUnit(&actor->entity);
