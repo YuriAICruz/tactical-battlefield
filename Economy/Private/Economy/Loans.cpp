@@ -94,11 +94,16 @@ FEconomyResult FEconomy::Repay(const std::string& loanId, int64_t amount, const 
 		{
 			return {EEconomyError::NotAllowed};
 		}
+		// All or nothing, whatever the lender's overflow policy: what leaves the borrower is what is paid off.
+		if (RoomLocked(loan.lender, loan.resource, {}) < amount)
+		{
+			return {EEconomyError::OverCapacity};
+		}
 		result = MoveLocked(ETransactionType::LoanRepayment, loan.borrower, loan.lender, {{loan.resource, amount}},
 			requestKey, loanId);
 		if (result)
 		{
-			int64_t left = result.left.empty() ? amount : amount - result.left[0].amount;
+			int64_t left = amount;
 			const auto pay = [&left](int64_t& due)
 			{
 				const int64_t part = std::min(left, due);

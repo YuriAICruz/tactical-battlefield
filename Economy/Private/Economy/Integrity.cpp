@@ -3,6 +3,10 @@
 
 #include "Economy/Economy.h"
 
+#include <iterator>
+#include <map>
+#include <utility>
+
 #include "Economy/Util.h"
 
 uint64_t FEconomy::RecordHash(const FTransaction& transaction, uint64_t previous)
@@ -152,7 +156,9 @@ bool FEconomy::IsConsistent(const FEconomyState& state)
 	for (const auto& [id, loan] : state.loans)
 	{
 		if (!resource(loan.resource) || !storage(loan.lender) || !storage(loan.borrower) || loan.period <= 0 ||
-			loan.payments < 1 || loan.outstanding < 0 || loan.interest < 0 || loan.penalty < 0)
+			loan.payments < 1 || loan.outstanding < 0 || loan.interest < 0 || loan.penalty < 0 || loan.principal <= 0 ||
+			loan.rateBp < 0 || loan.rateBp > 10000 || loan.penaltyBp < 0 || loan.penaltyBp > 10000 ||
+			loan.penaltyFlat < 0 || loan.repaid < 0 || loan.accrued < 0 || loan.periods < 0)
 		{
 			return false;
 		}

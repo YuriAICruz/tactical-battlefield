@@ -181,7 +181,8 @@ EEconomyError FEconomy::AdvanceTo(int64_t tick)
 		for (auto& [id, loan] : mState.loans)
 		{
 			// Every period counts, up to a bound that no real game reaches in one step.
-			for (int i = 0; i < 10000 && loan.next <= tick && loan.outstanding + loan.interest + loan.penalty > 0; ++i)
+			for (int i = 0; i < 10000 && loan.next <= tick && (loan.outstanding > 0 || loan.interest > 0 || loan.penalty > 0);
+				++i)
 			{
 				runs.push_back({loan.next, loan.order, id, true});
 				loan.next = EconomyUtil::AddSaturated(loan.next, loan.period);
