@@ -173,16 +173,19 @@ Run the `Benchmark` tests with `--filter Benchmark` in a Release build. One run 
 
 | Case | Time each |
 |---|---|
-| Units in radius 10 (400 units, 200x200) | 16 us |
+| Units in radius 10 (400 units, 200x200) | 17 us |
 | Line of sight across the map | 0.16 ms |
 | Zones at a cell (200 zones) | 0.8 us |
-| Reachable cells, budget 12 | 0.48 ms |
-| **Path across the map** | **62 ms** |
-| Move a unit | 0.7 us |
-| **Flat 8x8 areas, whole map** | **138 ms** |
-| Copy / save / load (4000 objects) | 3.6 / 3.1 / 17 ms |
+| Reachable cells, budget 12 | 0.16 ms (was 0.48) |
+| **Path across the map** | **20 ms** (was 62) |
+| Move a unit | 0.6 us |
+| Flat 8x8 areas, whole map | 5 ms (was 138) |
+| Copy / save / load (4000 objects) | 3.7 / 3.1 / 17 ms |
 | Commit a 16-cell edit, 1024x1024 | 4.7 ms |
-| Compose 50 landforms, 256x256 | 67 ms |
-| Save / load 1024x1024 heights | 9 / 4.7 ms |
+| Compose 50 landforms, 256x256 | 1.3 ms (was 67) |
+| Save / load 1024x1024 heights | 10 / 4.9 ms |
 
-The bold ones are too slow to run every frame (see Q50).
+A path across a 200x200 map is still too slow to ask for every frame: ask once and keep the answer.
+
+Plans for later: [running the battle on the field](37-controller-wiring-plan.md) and
+[sight between floors](37-sight-between-floors-plan.md).

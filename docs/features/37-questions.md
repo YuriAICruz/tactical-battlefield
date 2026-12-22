@@ -85,6 +85,17 @@ All other answers were kept.
 | Q43 | Remember the ground under foundations. |
 | Q44 | Add building demolish. |
 
+## Done after your review
+
+| # | Result |
+|---|---|
+| Q9 | Plan written: [controller wiring](37-controller-wiring-plan.md). |
+| Q11 | Shape tests are in `GridTests`. |
+| Q16 | One byte per cell marks the restricted cells. |
+| Q21, Q38, Q42, Q50 | Path across the map 62 to 20 ms, composing 67 to 1.3 ms, flat areas 138 to 5 ms. |
+| Q28 | Plan written: [sight between floors](37-sight-between-floors-plan.md). |
+| Q43, Q44 | Done. |
+
 ## Follow-ups outside this job
 
 * Lua bindings and the game manual for `FBattlefield` (nothing here reaches the game yet).
