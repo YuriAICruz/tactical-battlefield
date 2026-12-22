@@ -1,6 +1,7 @@
 #pragma once
 #include "Core/DialogManager.h"
 
+#include <deque>
 #include <set>
 
 // The state behind FDialogManager. Its member functions are spread over the .cpp files by topic.
@@ -13,6 +14,7 @@ struct FDialogGraph
 
 struct FDialogSession
 {
+	FDialogSessionId id = 0;
 	std::shared_ptr<const FDialogGraph> graph;
 	EDialogState state = EDialogState::Created;
 	int32 node = -1;
@@ -29,6 +31,11 @@ struct FDialogSession
 	std::vector<bool> enabled; // per choice of the node, decided when the node is entered
 	int32 selected = 0;
 	std::vector<std::vector<std::string>> choiceLines; // wrapped labels, filled with the line's text
+
+	std::set<std::string> done; // actions that already ran
+	uint64 token = 0; // while Waiting
+	size_t resume = 0; // the action to go on with
+	int32 choice = -1; // the choice whose actions are running, -1 = the node's
 
 	std::map<FName, FDialogValue> locals;
 	std::vector<std::pair<FName, FName>> history; // (node, choice) in the order they were chosen
@@ -62,7 +69,18 @@ struct FDialogManager::FImpl
 	float repeatDelay = 0.0f;
 	float repeatInterval = 0.0f;
 
+	IDialogActions* actions = nullptr;
+	uint64 lastToken = 0;
+	std::map<uint32, FDialogListener> listeners;
+	uint32 lastListener = 0;
+	std::deque<std::function<bool()>> queue; // calls made from a callback
+	bool busy = false;
+
 	FDialogSession* Find(FDialogSessionId id);
+
+	bool Do(std::function<bool()> call);
+	void Emit(EDialogEvent type, const FDialogSession& session, const FName& choiceId = FName(),
+	          const std::string& message = std::string());
 
 	// Input.
 	void ForgetHeld();
@@ -78,15 +96,19 @@ struct FDialogManager::FImpl
 	bool PassesAll(const FDialogSession& session, const std::vector<FDialogCondition>& conditions) const;
 
 	// Flow. `target` is a node index, or -1 to end the dialogue.
-	void Enter(FDialogSession& session, int32 target);
+	// `from`: the first node action to run, when a wait ended.
+	void Enter(FDialogSession& session, int32 target, size_t from = 0);
+	void FinishChoice(FDialogSession& session, size_t from);
 	int32 Following(const FDialogSession& session) const;
 	bool Advance(FDialogSession& session);
 	void Cancel(FDialogSession& session);
+	void Fail(FDialogSession& session, const std::string& message); // Error, then Cancel
 	int32 SpeakerLeft(FDialogSession& session);
 	bool EnterChoices(FDialogSession& session);
 
 	// Variables, placeholders and history.
-	void RunActions(FDialogSession& session, const std::vector<FDialogAction>& actions);
+	bool RunActions(FDialogSession& session, const std::vector<FDialogAction>& list, const std::string& owner,
+	                size_t from);
 	std::string Fill(const FDialogSession& session, const std::string& raw) const;
 	bool Lookup(const FDialogSession& session, const FName& source, const FName& key, FDialogValue& out) const;
 

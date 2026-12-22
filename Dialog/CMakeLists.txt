@@ -2,6 +2,8 @@
 # It holds no text, keys or drawing: clients plug those in.
 
 add_library(Dialog SHARED
+  Private/Core/DialogActions.cpp
+  Private/Core/DialogEvents.cpp
   Private/Core/DialogFlow.cpp
   Private/Core/DialogInput.cpp
   Private/Core/DialogLine.cpp

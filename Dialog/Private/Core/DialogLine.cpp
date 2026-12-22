@@ -105,7 +105,8 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 
 	if (session.state == EDialogState::Choosing && IsRead(session))
 	{
-		for (size_t i = 0; i < node.choices.size(); ++i)
+		// Bounded by what is filled: a port may ask for the view while the line is being loaded.
+		for (size_t i = 0; i < std::min({node.choices.size(), session.enabled.size(), session.choiceLines.size()}); ++i)
 		{
 			const bool enabled = session.enabled[i];
 			if (!enabled && node.choices[i].hideWhenDisabled)

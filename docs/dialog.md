@@ -68,6 +68,15 @@ Actions `set_local`, `add_local`, `set_global`, `add_global` change variables: o
 Text, choice labels and speaker names may hold `{name}` (local, then global, then `Query("text", name)`) or
 `{source:key}`. `{{` is a literal brace; what cannot be resolved stays as written.
 
+## Events and actions
+
+`Subscribe` receives `Started`, `LineShown`, `LineFinished` (the player leaves a line), `ChoiceMade`, `Finished`,
+`Cancelled` and `Error`. Calls made from a listener or a port are queued and run after the current call. An exception
+from a listener is swallowed; one from an action raises `Error`, and cancels the session if it had to wait for it.
+
+Actions other than the variable ones go to `IDialogActions::Execute`, in order. Each runs once per session unless
+`everyVisit` is set. With `wait`, the session is `Waiting` (no window, no input) until `Complete(token)`.
+
 ## Validation
 
 | Issue | Level |

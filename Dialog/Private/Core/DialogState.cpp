@@ -1,8 +1,7 @@
-// Values: variables, the game's state, history, conditions, variable actions and {placeholders}.
+// Values: variables, the game's state, history, conditions and {placeholders}.
 #include "Core/DialogInternal.h"
 
 #include <algorithm>
-#include <limits>
 
 namespace
 {
@@ -90,34 +89,6 @@ bool FDialogManager::FImpl::PassesAll(const FDialogSession& session,
 {
 	return std::all_of(conditions.begin(), conditions.end(),
 	                   [&](const FDialogCondition& condition) { return Passes(session, condition); });
-}
-
-void FDialogManager::FImpl::RunActions(FDialogSession& session, const std::vector<FDialogAction>& actions)
-{
-	for (const FDialogAction& action : actions)
-	{
-		const bool local = action.type == "set_local" || action.type == "add_local";
-		const bool global = action.type == "set_global" || action.type == "add_global";
-		if (!local && !global)
-		{
-			continue;
-		}
-		FDialogValue& variable = (local ? session.locals : globals)[action.key];
-		if (action.type == "set_local" || action.type == "set_global")
-		{
-			variable = action.value;
-		}
-		else if (!variable.isText && !action.value.isText)
-		{
-			// Saturates: a counter must not wrap round.
-			const int64 add = action.value.number;
-			constexpr int64 high = std::numeric_limits<int64>::max();
-			constexpr int64 low = std::numeric_limits<int64>::min();
-			variable.number = add > 0 && variable.number > high - add ? high
-				                  : add < 0 && variable.number < low - add ? low
-				                                                           : variable.number + add;
-		}
-	}
 }
 
 // Replaces {name} and {source:key}. "{{" stands for "{". What cannot be resolved stays as written.
