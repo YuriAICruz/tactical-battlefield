@@ -1,0 +1,34 @@
+# 40 Dialog system: questions and decisions
+
+The work ran unattended, with the recommended answer used for every question (approved by the owner on 2026-12-22).
+Change any of them in a later task.
+
+## Asked before starting
+
+| # | Question | Answer used |
+|---|---|---|
+| 1 | `feature/economy` does not exist: where do phases merge? | `feature/dialog`; each phase on `feature/dialog-pN` |
+| 2 | Commits and merges without asking each time? | yes, only those; no push, PR or rebase |
+| 3 | Plan files are not committed | only plan 40 and its index row are committed |
+| 4 | Is the game integration (P9) included? | yes, in a separate git tree of `BattlefieldGame` |
+| 5 | An existing test must change? | do not change it; record it here |
+
+## From the plan
+
+| # | Question | Answer used |
+|---|---|---|
+| 6 | Replace `FConversation`? | later, in its own task |
+| 7 | Dialog data files | Lua, read by the game; the DLL has no parser |
+| 8 | Loops | allowed when the player can leave them |
+| 9 | How many phases | all |
+
+## Raised during the work
+
+| # | Question | Answer used |
+|---|---|---|
+| 10 | Test runner: DLL with a C API, like `GridTests`? | one plain executable; nothing hosts these tests from outside |
+| 11 | How many Haiku reviewers per phase? | two, sharing the seven review questions, to save plan usage |
+
+## Review findings
+
+One line per finding that was accepted or rejected, by phase.
