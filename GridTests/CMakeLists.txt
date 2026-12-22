@@ -7,6 +7,7 @@ add_library(GridTests SHARED
   Private/Tests/NeighbourTests.cpp
   Private/Tests/PathTests.cpp
   Private/Tests/SightTests.cpp
+  Private/Tests/ShapeTests.cpp
   Private/Tests/UnitTests.cpp
   Private/Tests/MathTests.cpp
   Private/Tests/LogTests.cpp
