@@ -8,6 +8,7 @@ add_library(MovementTests SHARED
   Private/Tests/EventTests.cpp
   Private/Tests/TimingTests.cpp
   Private/Tests/LifecycleTests.cpp
+  Private/Tests/InputTests.cpp
 )
 
 target_include_directories(MovementTests

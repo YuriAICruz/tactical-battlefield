@@ -39,7 +39,33 @@ enum class EMoveResult : uint8
 	OutOfBounds,
 	Blocked,
 	Detached, // the client moved or removed the actor's unit on the grid itself
-	Paused
+	Paused,
+	Held, // Press only: the direction is held; it walks by the input priority and the repeat timing
+	Throttled // Press only: too soon after the last step
+};
+
+enum class EInputMode : uint8
+{
+	Tap, // one step per press; a press during a step is dropped (Busy); Release does nothing
+	Hold // a held direction keeps walking; a press that cannot step yet (Busy, Throttled, Paused) still holds
+};
+
+// Which held direction walks.
+enum class EInputPriority : uint8
+{
+	Newest,
+	Oldest,
+	Vertical, // the newest vertical one, else the newest
+	Horizontal
+};
+
+struct FInputConfig
+{
+	EInputMode mode = EInputMode::Hold;
+	EInputPriority priority = EInputPriority::Newest;
+	double initialDelay = 0.25; // from a press to the first repeated step
+	double repeatDelay = 0.0; // from the start of one repeated step to the next; a step is never cut short
+	double minInterval = 0.05; // no two steps from input are closer than this
 };
 
 enum class EMovementEvent : uint8

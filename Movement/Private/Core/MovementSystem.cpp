@@ -1,48 +1,11 @@
-#include "Core/MovementSystem.h"
-#include "Core/GridEntity.h"
+#include "Core/MovementInternal.h"
 
-#include <algorithm>
-#include <cmath>
-#include <vector>
 #include <utility>
+
+using namespace MovementInternal;
 
 namespace
 {
-constexpr double kMicros = 1'000'000.0;
-
-bool IsDiagonal(EDirection direction)
-{
-	return static_cast<uint8>(direction) % 2 != 0;
-}
-
-FCell Step(EDirection direction)
-{
-	constexpr int32 kDx[] = {0, 1, 1, 1, 0, -1, -1, -1};
-	constexpr int32 kDy[] = {-1, -1, 0, 1, 1, 1, 0, -1};
-	const uint8 index = static_cast<uint8>(direction);
-	return FCell(kDx[index], kDy[index]);
-}
-
-bool Supports(bool eightWay, EDirection direction)
-{
-	return static_cast<uint8>(direction) <= static_cast<uint8>(EDirection::UpLeft) &&
-		(eightWay || !IsDiagonal(direction));
-}
-
-// Longest step, delay or single Advance: keeps the microsecond clock far from overflow.
-constexpr double kMaxSeconds = 3600.0;
-
-// 0 for anything that is not a positive number.
-int64 ToMicros(double seconds)
-{
-	return seconds > 0.0 ? std::llround(std::min(seconds, 1.0e12) * kMicros) : 0;
-}
-
-int64 ToDuration(double seconds)
-{
-	return ToMicros(std::min(seconds, kMaxSeconds));
-}
-
 // Clears the flag even when a listener throws.
 struct FFlag
 {
@@ -59,23 +22,6 @@ struct FFlag
 	}
 };
 }
-
-struct FMovementSystem::FActor
-{
-	explicit FActor(const FActorDef& def) : def(def), entity(def.id), facing(def.facing)
-	{
-	}
-
-	FActorDef def;
-	FGridEntity entity;
-	EDirection facing;
-	double speed = 1.0;
-	bool running = false;
-	FCell cell;
-	FCell from;
-	int64 elapsed = 0;
-	int64 duration = 0; // 0 = standing
-};
 
 FMovementSystem::FMovementSystem(FGrid& grid) : mGrid(grid)
 {
@@ -232,6 +178,14 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 	{
 		return EMoveResult::Busy;
 	}
+	const EMoveResult result = StepActor(*actor, direction);
+	Dispatch();
+	return result;
+}
+
+EMoveResult FMovementSystem::StepActor(FActor& stepping, EDirection direction)
+{
+	FActor* actor = &stepping;
 	if (!OnGrid(*actor))
 	{
 		return EMoveResult::Detached;
@@ -240,7 +194,7 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 
 	Turn(*actor, direction);
 	const FCell from = actor->cell;
-	const FCell to = from + Step(direction);
+	const FCell to = from + Offset(direction);
 	EMoveResult result = EMoveResult::Started;
 	if (!mGrid.IsValid(to))
 	{
@@ -260,6 +214,7 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 		actor->from = from;
 		actor->cell = to;
 		actor->elapsed = 0;
+		actor->lastStep = mClock;
 		actor->duration = ToDuration((actor->running ? actor->def.runDuration : actor->def.walkDuration) / actor->speed);
 		Emit(EMovementEvent::MoveStarted, *actor, from, to);
 		if (actor->duration == 0)
@@ -268,7 +223,6 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 			Emit(EMovementEvent::MoveFinished, *actor, from, to);
 		}
 	}
-	Dispatch();
 	return result;
 }
 
@@ -303,6 +257,7 @@ void FMovementSystem::Advance(double seconds)
 	// The total is rounded, not each call, so many small calls end where one large call ends.
 	mSeconds += std::min(seconds, kMaxSeconds);
 	const int64 target = ToMicros(mSeconds);
+	StepHeld();
 	while (mClock < target)
 	{
 		int64 slice = target - mClock;
@@ -311,6 +266,10 @@ void FMovementSystem::Advance(double seconds)
 			if (actor->duration != 0)
 			{
 				slice = std::min(slice, actor->duration - actor->elapsed);
+			}
+			else if (!actor->held.empty() && actor->nextStep > mClock)
+			{
+				slice = std::min(slice, actor->nextStep - mClock);
 			}
 		}
 		mClock += slice;
@@ -329,7 +288,8 @@ void FMovementSystem::Advance(double seconds)
 				Emit(EMovementEvent::MoveFinished, *actor, from, actor->cell);
 			}
 		}
-		Dispatch();
+		Dispatch(); // before the next held step, so a listener can still stop it
+		StepHeld();
 	}
 }
 

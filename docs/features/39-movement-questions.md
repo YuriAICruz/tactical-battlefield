@@ -29,3 +29,10 @@ recommended"** and asked for recommended answers to be used and written here.
 | Q4 | 1 | Huge or infinite times? | A step or one `Advance` is capped at one hour |
 | Q5 | 1 | "Movement" also names Battlefield's movement points. Rename? | No. `Movement.dll` is walking in free mode; battle movement points stay in `Battlefield` |
 | Q6 | 1 | Move the shared test shim out of `GridTests`? | Not now; `MovementTests` includes it from there |
+| Q7 | 2 | Which event does an interrupted step report? | `MoveFinished`: the actor did arrive. `MoveCancelled` is for teleport and removal |
+| Q8 | 2 | When does a speed change apply? | From the next step |
+| Q9 | 2 | Optional performance items (per-event allocation, scanning idle actors, private members in headers)? | Not done: negligible for a camp |
+| Q10 | 3 | Key held through a pause? | It walks after the pause, unless released first |
+| Q11 | 3 | Repeat timing | Counted from the start of a step, so by default walking has no gap |
+| Q12 | 3 | Held against a wall | `MoveBlocked` repeats at most 10 times a second |
+| Q13 | 3 | Tap mode, press during a step | Dropped, not queued |

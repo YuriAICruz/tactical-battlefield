@@ -27,6 +27,15 @@ public:
 	// One step. Turns the actor first, so a step refused by the map (Blocked, OutOfBounds) still changes the facing;
 	// Busy, Paused, Detached and Unsupported change nothing. A refused step is not queued.
 	EMoveResult RequestMove(FThingId id, EDirection direction);
+	// Input. The client sends presses and releases; Advance walks held directions. A front end that cannot see
+	// releases uses EInputMode::Tap. Changing to Tap releases everything.
+	void SetInputConfig(const FInputConfig& config);
+	const FInputConfig& GetInputConfig() const;
+	// Steps at once when it can. Held: nothing to do now (already held, or another direction has priority).
+	EMoveResult Press(FThingId id, EDirection direction);
+	void Release(FThingId id, EDirection direction);
+	void ReleaseAll(FThingId id);
+
 	// Turns without moving. False for an unknown actor or a direction the actor does not support.
 	bool Face(FThingId id, EDirection direction);
 
@@ -66,6 +75,10 @@ private:
 	// Ends the step where the grid already has the actor.
 	void StopStep(FActor& actor, EMovementEvent event);
 	bool OnGrid(const FActor& actor) const;
+	EMoveResult StepActor(FActor& actor, EDirection direction); // no checks of input or pause; no Dispatch
+	EDirection ActiveDirection(const FActor& actor) const;
+	int64 Period(double seconds) const;
+	void StepHeld();
 	void Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to,
 	          EMoveResult result = EMoveResult::Started);
 	void Dispatch();
@@ -77,6 +90,7 @@ private:
 	uint32 mNextListener = 1;
 	bool mDispatching = false;
 	bool mPaused = false;
+	FInputConfig mInput;
 	double mSeconds = 0.0; // total time given to Advance
 	int64 mClock = 0; // microseconds already simulated
 };
