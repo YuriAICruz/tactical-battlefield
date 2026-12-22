@@ -9,6 +9,7 @@ add_library(BattlefieldTests SHARED
   Private/Tests/BattlefieldQueryTests.cpp
   Private/Tests/CampaignTests.cpp
   Private/Tests/ConversationTests.cpp
+  Private/Tests/EconomyResourceTests.cpp
   Private/Tests/GridTests.cpp
   Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp
@@ -19,7 +20,7 @@ target_include_directories(BattlefieldTests
   PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/Public
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Private)
 
-target_link_libraries(BattlefieldTests PUBLIC Battlefield)
+target_link_libraries(BattlefieldTests PUBLIC Battlefield PRIVATE Economy)
 target_compile_definitions(BattlefieldTests PRIVATE BATTLEFIELDTESTS_EXPORTS)
 
 # C4100/C4189: the transpiled tests keep the original `Parameters` argument and a few unused locals.
