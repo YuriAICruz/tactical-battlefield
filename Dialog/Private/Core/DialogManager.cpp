@@ -126,34 +126,16 @@ bool FDialogManager::Next(FDialogSessionId session)
 bool FDialogManager::Confirm(FDialogSessionId session)
 {
 	FDialogSession* found = mImpl->Find(session);
-	if (!found || !found->IsActive())
-	{
-		return false;
-	}
-	if (mImpl->IsRevealing(*found))
-	{
-		found->revealed = found->pageLength;
-		return true;
-	}
-	return mImpl->Advance(*found);
+	return found && mImpl->Confirm(*found);
 }
 
 bool FDialogManager::Choose(FDialogSessionId session, int32 index)
 {
 	FDialogSession* found = mImpl->Find(session);
-	if (!found || found->state != EDialogState::Choosing || !mImpl->IsRead(*found))
-	{
-		return false;
-	}
-	const std::vector<FDialogChoice>& choices = found->Node().choices;
-	if (index < 0 || index >= static_cast<int32>(choices.size()))
-	{
-		return false;
-	}
-	const FName& next = choices[static_cast<size_t>(index)].next;
-	mImpl->Enter(*found, next.empty() ? -1 : found->graph->ids.at(next));
-	return true;
+	return found && mImpl->Choose(*found, index);
 }
+
+void FDialogManager::SetState(const IDialogState* state) { mImpl->state = state; }
 
 bool FDialogManager::Remove(FDialogSessionId session)
 {
@@ -173,6 +155,7 @@ void FDialogManager::Tick(float seconds)
 			session.revealed = std::min<double>(session.pageLength,
 			                                    session.revealed + seconds * mImpl->SpeedOf(session));
 		}
+		mImpl->RepeatHeld(session, seconds);
 	}
 }
 

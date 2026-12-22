@@ -23,6 +23,48 @@ void FDialogManager::FImpl::Enter(FDialogSession& session, int32 target, int32 j
 	    (gone.count(node.speakerId) > 0 || (world && !world->IsAvailable(node.speakerId))))
 	{
 		SpeakerLeft(session, jumps);
+		if (session.state != EDialogState::Choosing || session.node != target)
+		{
+			return; // cancelled or jumped away
+		}
+	}
+	if (session.state == EDialogState::Choosing)
+	{
+		EnterChoices(session, jumps);
+	}
+}
+
+// Decides which choices can be picked. With none, the node's fallback is taken.
+void FDialogManager::FImpl::EnterChoices(FDialogSession& session, int32 jumps)
+{
+	const FDialogNode& node = session.Node();
+	session.enabled.clear();
+	session.selected = -1;
+	for (const FDialogChoice& choice : node.choices)
+	{
+		session.enabled.push_back(PassesAll(session, choice.conditions));
+		if (session.enabled.back() && session.selected < 0)
+		{
+			session.selected = static_cast<int32>(session.enabled.size()) - 1;
+		}
+	}
+	if (session.selected < 0)
+	{
+		if (!node.fallback.empty() && jumps < 8)
+		{
+			Enter(session, session.graph->ids.at(node.fallback), jumps + 1);
+		}
+		else
+		{
+			Cancel(session);
+		}
+		return;
+	}
+	const int32 preferred = node.defaultChoice;
+	if (preferred >= 0 && preferred < static_cast<int32>(session.enabled.size()) &&
+	    session.enabled[static_cast<size_t>(preferred)])
+	{
+		session.selected = preferred;
 	}
 }
 
