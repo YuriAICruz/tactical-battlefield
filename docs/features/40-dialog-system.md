@@ -1,6 +1,7 @@
 # 40 Dialog system (`Dialog.dll`)
 
-Status: **planned, waiting for approval**. Nothing is implemented.
+Status: **implemented** (P1 to P8; P9 in part, see [40-dialog-questions.md](40-dialog-questions.md)). Usage:
+[dialog.md](../dialog.md).
 
 Numbers below are the 120 expected test ids, as they were given.
 
@@ -207,6 +208,8 @@ DLL tests use fakes for every port. The real keys, screen and movement lock are 
 | Manuals | both books |
 
 `BattlefieldEngine` story screens are a later, separate task there.
+
+The first integration did only part of this table: see "P9" in [40-dialog-questions.md](40-dialog-questions.md).
 
 ## Risks
 

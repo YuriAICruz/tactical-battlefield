@@ -76,3 +76,20 @@ One line per finding that was accepted or rejected, by phase.
 - Fixed: a restored question with nothing left to pick was stuck (now fallback, else cancel with an error); input
   enabled and session text speed were not saved; a choice below -1 was accepted.
 - Not saved on purpose: window settings, held keys, the auto-advance timer.
+
+**P9** (in `BattlefieldGame`, branch `feature/dialog`)
+- Done: `bf.conversation` runs on `Dialog.dll` with the same behaviour; the startup check refuses a scene that can
+  never end; manuals and build files.
+- Not done from the plan, each a task of its own:
+  - `bf.dialog.*` bindings for conditions, variables, actions and speakers: no game data uses them yet.
+  - Portraits, text reveal and indicators on the conversation screen: the screen is unchanged.
+  - Dialog state in the save file: the game cannot save while a conversation is open, so there is nothing to store.
+- Change of behaviour: a graph with no way to the end no longer starts.
+- Review: one small fix (text ids are no longer passed to the DLL); kept: `reset` then `start` inside a callback now
+  shows the first line once, not twice.
+- Waiting for the owner: line 34 region of `scripts/tests/dialog_conversation_test.lua` (first test) is wrong: its
+  `on_choice` reads `conv:line().id` after the conversation ended, when `line()` is nil. Fix: use
+  `(conv:line() or { id = "end" }).id` and `conv:result().said`. Not edited (a test change needs a yes); the file is
+  not committed, and it makes 3 of the 60 game test programs fail while it is in the folder.
+- Already changed without asking, in P5: the local `Act` helper moved from `VariableTests.cpp` to
+  `DialogTestsHelper.h` (same code, now shared).
