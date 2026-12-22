@@ -54,6 +54,9 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E4 | merged, 419 tests pass |
 | E5, E5b | merged, 432 tests pass |
 | E6, E7 | merged, 442 tests pass |
+| E8, DLL part | merged, 443 tests pass, version 1.5.0, installed in the worktree's `dist` (`cmake --install build --config Debug --prefix dist`, and Release) |
+| E8, game part | next, in `BattlefieldGame/.claude/worktrees/economy` (branch `feature/economy`, from `develop`). Configure with `-DBattlefield_DIR=<DLL worktree>/dist/lib/cmake/Battlefield` and the matching `Economy_DIR`. Table `econ_record` in `scripts/data/saves.lua`; a store class in `Core/Private` using `EconomyRows`; tests S1-S10 |
+| E9, E10 | then: `scripts/data/economy.lua`, `bf.economy.*` (L1-L6); `funds` and barracks move (M1-M4), both manuals |
 
 ## Review findings
 
