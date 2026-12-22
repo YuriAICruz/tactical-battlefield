@@ -21,4 +21,7 @@ struct FBattlefield::FState
 	std::vector<FLayer> layers;
 	std::map<int32, FTerrainType> terrainTypes{{0, FTerrainType{}}};
 	std::map<uint32, FUnitRecord> units;
+	std::map<int32, FDeploymentZone> zones;
+	std::map<int32, FRestrictedArea> restrictions;
+	EZoneOverlap zoneOverlap = EZoneOverlap::Allow;
 };

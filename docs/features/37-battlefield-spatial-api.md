@@ -34,3 +34,12 @@ FBattlefield ..> FGridShapes
 | Queries | `GetNeighbours` (4 or 8), `GetRegion`, `GetArea`, `GetUnitsInRadius`, `GetNearestUnits`, `GetUnitDistance`, `AreAdjacent`, `AreAligned`, `Overlaps` |
 | Shapes (Grid.dll) | `FGridShapes`: distance (Manhattan, Chebyshev, Euclidean), radius, rectangle, line, cone |
 | Notices | `Subscribe` / `Unsubscribe`; listeners must not change the battlefield |
+
+## Deployment zones and restricted areas (phase 2)
+
+| Topic | Calls |
+|---|---|
+| Zones | `AddZone` (teams, layer, cells), `RemoveZone`, `GetZonesAt`, `GetZonesOfTeam`; cells must be inside |
+| Overlap | `SetZoneOverlapRule`: `Allow` (default), `RejectDifferentTeams`, `Reject`; `GetZoneOverlap` |
+| Restricted | `AddRestriction`: `blocksDeployment` or `blocksPosition` (nothing may stand there) |
+| Deploy | `CheckDeployment` says why not; `Deploy` registers; `GetZoneOccupancy` lists free and occupied cells |

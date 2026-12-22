@@ -112,6 +112,21 @@ bool FBattlefield::Load(const FBattlefieldConfig& config, FBattlefield& out, std
 			return fail("unknown terrain id " + std::to_string(config.terrain[i]));
 		}
 	}
+	field.SetZoneOverlapRule(config.zoneOverlap);
+	for (const FDeploymentZone& zone : config.zones)
+	{
+		if (!field.AddZone(zone))
+		{
+			return fail("zone " + std::to_string(zone.id) + " is invalid");
+		}
+	}
+	for (const FRestrictedArea& area : config.restrictions)
+	{
+		if (!field.AddRestriction(area))
+		{
+			return fail("restricted area " + std::to_string(area.id) + " is invalid");
+		}
+	}
 	for (const FUnitRecord& unit : config.units)
 	{
 		if (!field.RegisterUnit(unit))
@@ -285,7 +300,8 @@ bool FBattlefield::CanOccupy(const FUnitRecord& unit) const
 	}
 	for (const FSpot& cell : CellsOf(unit))
 	{
-		if (!IsValid(cell) || mState->layers[cell.layer].grid.TryGetTile(cell.x, cell.y)->IsWeightBlocked())
+		if (!IsValid(cell) || mState->layers[cell.layer].grid.TryGetTile(cell.x, cell.y)->IsWeightBlocked() ||
+			IsRestricted(cell, false))
 		{
 			return false;
 		}
