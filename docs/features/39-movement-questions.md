@@ -52,3 +52,11 @@ recommended"** and asked for recommended answers to be used and written here.
 | Q28 | 8 | What is saved? | State only (cells, facing, step in progress, locks, scripts, pause); the client re-adds definitions, then loads |
 | Q29 | 8 | Keys and interactions after a load | Dropped |
 | Q19 | 5 | Order of targets | Facing cells nearest first, then own cell; on a cell: priority, then lowest id |
+| Q30 | 9 | Hold mode in the game? | No, also on Windows: one step per key press (key repeat gives walking). Recordings have no key releases |
+| Q31 | 9 | Where is the camp reached from? | A campaign of its own, `camp_demo`; the main campaign is unchanged |
+| Q32 | 9 | Is Hale's position saved? | No: a loaded night starts at the camp's player cell; the actions used are kept |
+| Q33 | 9 | Choices of two camp nights | Kept apart: `camp_<node>_<attr>` |
+| Q34 | 9 | A camp node entered a second time (a defeat route back) | Not handled: it goes straight to the letter. No campaign does this |
+| Q35 | 9 | Camp in a computer-only run | Skipped like text and conversations, so the run waits there |
+| Q36 | 9 | Story text | Placeholders; the real lines of camp.md are still to be written |
+| Q37 | 9 | Test key counts tied to the camp layout | Kept: the layout is part of what the tests check |
