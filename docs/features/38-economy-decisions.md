@@ -20,6 +20,8 @@ Claude answered each question with its recommended answer while the user was awa
 | Q11 | Can a "must hold" requirement be met in part? | no, it refuses even a partial exchange, and must still be held after paying | it is a condition, not a cost |
 | Q12 | How does demand price a trade of many units? | each unit at its own demand step; at most 100,000 units per trade; a merchant never pays more for a unit than it asks | one price for the whole trade let a buy and sell-back make money, forever |
 | Q13 | May discounts take a price below what the merchant pays back? | yes, down to the price line's `min` | a 100% discount is a valid setting; set `min` to stop resale of free goods |
+| Q14 | Does the DLL report every changed record? | no: a client reads new ledger records after the last id it wrote, and rewrites the small tables | one simple path, no second change feed to keep in step |
+| Q15 | How does a loan accrue? | at each period: a penalty if the previous installment is short, then interest; repayment pays penalty, interest, principal | matches the plan's order |
 
 ## Changes to existing tests (approved)
 
@@ -45,7 +47,8 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E1b | merged, 375 tests pass |
 | E2 | merged, 395 tests pass |
 | E3 | merged, 407 tests pass |
-| E4 | committed and reviewed on `feature/economy-e4`, **not merged**: 418 of 419 tests pass, see above |
+| E4 | merged, 419 tests pass |
+| E5, E5b | merged, 432 tests pass |
 
 ## Review findings
 
@@ -57,4 +60,5 @@ Findings the Haiku reviewers raised, checked in the code.
 | E1b | `GetBalances` and `GetStorages` visit only the account's own data; shared-room test added | "move into itself loses goods": already refused (test added); migrating E1 saves: none exist |
 | E3 | limits netted an exchange's two sides; period limits re-read the whole period each time; comments | each type has its own fee (an exchange is not a transfer); `Adjust` trusts its caller (documented); rates and fees are validated on import in E7; a refused correction or conversion may still create its empty system account |
 | E4 | buy then sell-back made money with demand pricing; refunds re-read the customer's history; unchecked customer storage | indexing discounts and prices; fixed discounts count once per trade; overflow saturates before the final check |
+| E5 | none needed | a movement with no region is not in a regional ban (callers pass the context); at most 1000 catch-up runs per schedule; debt is not capped; "catch-up records get the wrong tick" is not the case |
 | E2 | "keep" met by already spent goods; source cap doubled by two lines; hash counts; history paging; `Earn` under one lock; includes; hashing moved out of `ExchangeLocked` | exchange ignores the overflow policy (`partial` governs it); an empty exchange succeeds without a record; `Greater` is used by E3; more splitting of `ExchangeLocked`; caching account totals |
