@@ -23,6 +23,7 @@ cmake --build vs2022 --config %CONFIG% -- /m /nologo /v:m || exit /b 1
 if /i "%ACTION%"=="run" vs2022\bin\%CONFIG%\BattlefieldTestRunner.exe --quiet || exit /b 1
 if /i "%ACTION%"=="run" vs2022\bin\%CONFIG%\GridTestRunner.exe --quiet || exit /b 1
 if /i "%ACTION%"=="run" vs2022\bin\%CONFIG%\GridStandaloneTests.exe || exit /b 1
+if /i "%ACTION%"=="run" vs2022\bin\%CONFIG%\DialogTestRunner.exe --quiet || exit /b 1
 if /i "%ACTION%"=="install" cmake --install vs2022 --config %CONFIG% --prefix dist || exit /b 1
 exit /b 0
 

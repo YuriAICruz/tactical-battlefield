@@ -24,6 +24,9 @@ Outputs land in `build\bin\<Config>\`:
 | `Battlefield.dll` (+ `.pdb`, import lib in `build\lib`) | Battlefield |
 | `BattlefieldTests.dll` | BattlefieldTests |
 | `BattlefieldTestRunner.exe` | BattlefieldTests (console host) |
+| `Dialog.dll` (+ `.pdb`, import lib in `build\lib`) | Dialog (see [dialog.md](dialog.md); installs as `lib\cmake\Dialog`) |
+| `DialogTests.dll` | DialogTests (links Dialog only) |
+| `DialogTestRunner.exe` | DialogTests (console host) |
 
 All of them are written to the same folder so Windows resolves the DLLs without any `PATH` changes. Debug builds add the
 `d` postfix (`Gridd.dll`, `Battlefieldd.dll`).
