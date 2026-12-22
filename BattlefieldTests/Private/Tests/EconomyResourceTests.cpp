@@ -1,5 +1,6 @@
 // Phase E1: resource definitions, accounts and balances. T<n> is the requirement in docs/features/38-economy-system.md.
 
+#include <cstddef>
 #include <limits>
 
 #include "Tests/EconomyTestsHelper.h"
@@ -346,6 +347,67 @@ bool AccountHoldsManyResourcesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Zero or negative amounts are refused"),
 		economy.Grant("player", {{"coins", 0}}).error == EEconomyError::InvalidArgument &&
 		economy.Grant("player", {{"coins", -1}}).error == EEconomyError::InvalidArgument);
+	return true;
+}
+
+ECONOMY_TEST(RequestKeyAppliesOnceTest) // review
+bool RequestKeyAppliesOnceTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Setup(economy);
+	int notices = 0;
+	economy.OnTransaction = [&notices](const FTransaction&) { ++notices; };
+	const FEconomyResult first = economy.Grant("player", {{"coins", 5}}, "reward:1");
+	const FEconomyResult again = economy.Grant("player", {{"coins", 5}}, "reward:1");
+	TestTrue(TEXT("Both succeed"), bool(first) && bool(again));
+	TestTrue(TEXT("The second is a replay"), !first.replayed && again.replayed);
+	TestEqual(TEXT("Same record"), again.transactionId, first.transactionId);
+	TestEqual(TEXT("Paid once"), economy.GetBalance("player", "coins"), int64_t(5));
+	TestTrue(TEXT("Another amount under the same key"),
+		economy.Grant("player", {{"coins", 6}}, "reward:1").error == EEconomyError::DuplicateRequest);
+	TestTrue(TEXT("Another operation under the same key"),
+		economy.Consume("player", {{"coins", 5}}, "reward:1").error == EEconomyError::DuplicateRequest);
+	economy.Consume("player", {{"coins", 99}});
+	TestEqual(TEXT("A notice for the one movement only"), notices, 1);
+	FEconomy loaded;
+	loaded.Import(economy.Export());
+	TestTrue(TEXT("Still a replay after a load"), loaded.Grant("player", {{"coins", 5}}, "reward:1").replayed);
+	TestEqual(TEXT("Not paid again"), loaded.GetBalance("player", "coins"), int64_t(5));
+	return true;
+}
+
+ECONOMY_TEST(ExportImportAndBadInputTest) // review
+bool ExportImportAndBadInputTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Setup(economy);
+	economy.Grant("player", {{"coins", 5}}, "k");
+	FEconomyState state = economy.Export();
+	TestTrue(TEXT("Record kept"), state.ledger.size() == 1 && state.ledger[0].requestKey == "k" &&
+		state.ledger[0].postings.size() == 2);
+	state.ledger[0].id = 7;
+	FEconomy loaded;
+	loaded.RegisterResource(Resource("mine"));
+	TestTrue(TEXT("Bad ids refused"), loaded.Import(state) == EEconomyError::CorruptData);
+	TestTrue(TEXT("Nothing replaced"), loaded.FindResource("mine").has_value() && loaded.Export().ledger.empty());
+	TestTrue(TEXT("Empty list"), economy.Grant("player", {}).error == EEconomyError::InvalidArgument);
+	TestTrue(TEXT("Unknown account"), economy.Grant("nobody", {{"coins", 1}}).error == EEconomyError::UnknownAccount);
+	TestTrue(TEXT("System account"),
+		economy.Consume(EconomyAccounts::kSink, {{"coins", 1}}).error == EEconomyError::InvalidArgument);
+	return true;
+}
+
+ECONOMY_TEST(UpdateKeepsDisabledTest) // review
+bool UpdateKeepsDisabledTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Setup(economy);
+	economy.SetResourceEnabled("wood", false);
+	FResourceDef wood = *economy.FindResource("wood");
+	wood.enabled = true;
+	wood.name = "Timber";
+	TestTrue(TEXT("Update"), economy.UpdateResource(wood) == EEconomyError::None);
+	TestFalse(TEXT("Still disabled"), economy.FindResource("wood")->enabled);
 	return true;
 }
 
