@@ -8,6 +8,7 @@ void FDialogManager::FImpl::Lock(FDialogSession& session)
 		return;
 	}
 	const FDialogDefinition& definition = session.graph->definition;
+	session.lockOwner = locks;
 	if (definition.lockMovement)
 	{
 		session.locks.push_back(locks->Acquire(session.id, "movement"));
@@ -25,9 +26,9 @@ void FDialogManager::FImpl::Unlock(FDialogSession& session)
 	session.locks.clear();
 	for (const uint64 token : held)
 	{
-		if (locks && token != 0)
+		if (session.lockOwner && token != 0)
 		{
-			locks->Release(token);
+			session.lockOwner->Release(token);
 		}
 	}
 }
@@ -40,7 +41,7 @@ bool FDialogManager::FImpl::ActorBusy(const FName& actorId, FDialogSessionId exc
 	}
 	for (const auto& [id, session] : sessions)
 	{
-		if (id != except && session.actor == actorId && session.IsRunning())
+		if (id != except && session.actor == actorId && (session.IsRunning() || session.starting))
 		{
 			return true;
 		}
@@ -142,6 +143,11 @@ FDialogSessionId FDialogManager::Interact(const FName& targetId, const FName& ac
 	{
 		Remove(session);
 		return 0;
+	}
+	FDialogSession* started = mImpl->Find(session);
+	if (started && started->state == EDialogState::Created)
+	{
+		started->starting = true; // queued: the actor is taken already
 	}
 	return session;
 }

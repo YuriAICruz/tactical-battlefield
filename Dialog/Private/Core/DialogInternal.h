@@ -63,6 +63,8 @@ struct FDialogSession
 
 	FName actor; // who is talking, for exclusive sessions
 	std::vector<uint64> locks; // tokens of IDialogLocks
+	IDialogLocks* lockOwner = nullptr; // who issued them
+	bool starting = false; // Interact asked to start it, the call is still queued
 	double waited = 0.0; // seconds the page has been fully shown, for auto advance
 	EDialogState suspendedFrom = EDialogState::None;
 	bool completed = false; // the awaited action ended while suspended

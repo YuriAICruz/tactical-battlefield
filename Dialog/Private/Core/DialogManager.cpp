@@ -128,6 +128,7 @@ bool FDialogManager::Start(FDialogSessionId session)
 		{
 			return false;
 		}
+		found->starting = false;
 		found->state = EDialogState::Waiting; // no second start from a listener
 		impl->Lock(*found);
 		impl->Emit(EDialogEvent::Started, *found);
