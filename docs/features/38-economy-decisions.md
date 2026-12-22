@@ -58,6 +58,13 @@ Build: `cmake --build build --config Debug`, tests `build/bin/Debug/BattlefieldT
 | E8, game part | next, in `BattlefieldGame/.claude/worktrees/economy` (branch `feature/economy`, from `develop`). Configure with `-DBattlefield_DIR=<DLL worktree>/dist/lib/cmake/Battlefield` and the matching `Economy_DIR`. Table `econ_record` in `scripts/data/saves.lua`; a store class in `Core/Private` using `EconomyRows`; tests S1-S10 |
 | E9, E10 | then: `scripts/data/economy.lua`, `bf.economy.*` (L1-L6); `funds` and barracks move (M1-M4), both manuals |
 
+**E8 game design** (`Core/Private`): `scripts/data/saves.lua` gets the table `econ_record` (`book_id`, `kind`, `key` as the
+primary key, `data`) with `upsert_economy` and `select_economy`; no schema version change. `FSaveSession::RecordGroup`
+queues several rows and only then checks the 50-row auto flush, so a group is one SQLite transaction; a dropped-row
+counter makes the next save rewrite the whole book. There is no delete statement, so a removed record is written with
+empty `data` and skipped on load. `FEconomyStore` keeps what it last wrote, so a save queues only changed rows and new
+ledger rows (`EconomyRows::Write(state, lastId)`). Loading reads the rows without the 1,000-row limit of scripts.
+
 ## Review findings
 
 Findings the Haiku reviewers raised, checked in the code.
