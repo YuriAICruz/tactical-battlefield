@@ -25,3 +25,7 @@ recommended"** and asked for recommended answers to be used and written here.
 |---|---|---|---|
 | Q1 | 1 | Are calls made inside an event listener queued? | Calls run at once. **Events** are queued and delivered in order, after the state is updated |
 | Q2 | 1 | Which way is up? | `Up` is `y - 1`, like the map files |
+| Q3 | 1 | What if the client clears or moves an actor on the grid itself? | The step is refused with `Detached`; the destructor skips that actor |
+| Q4 | 1 | Huge or infinite times? | A step or one `Advance` is capped at one hour |
+| Q5 | 1 | "Movement" also names Battlefield's movement points. Rename? | No. `Movement.dll` is walking in free mode; battle movement points stay in `Battlefield` |
+| Q6 | 1 | Move the shared test shim out of `GridTests`? | Not now; `MovementTests` includes it from there |
