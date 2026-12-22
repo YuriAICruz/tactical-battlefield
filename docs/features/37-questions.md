@@ -41,6 +41,8 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q24 | 5 | Which sides of the target count against an attacker off axis? | The main side; both only on an exact diagonal. |
 | Q25 | 5 | Does the target's own cell give cover? | Yes, from every side. |
 | Q26 | 5 | Reviewer: one `G25` assert is too weak. | Test left unchanged (needs your yes); `G25_NeighbourGroundIsCover` checks the rule exactly. |
+| Q27 | 6 | Build layers as `FLayeredGrid` in Grid.dll (D2)? | Layers live inside `FBattlefield`, one `FGrid` each; `FGrid` is unchanged. |
+| Q28 | 6 | Sight between layers (balconies)? | None for now; no requirement asks for it. |
 
 ## Follow-ups outside this job
 
