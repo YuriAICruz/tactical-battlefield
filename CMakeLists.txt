@@ -28,11 +28,13 @@ option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll, GridTests.dll and th
 
 add_subdirectory(Grid)
 add_subdirectory(Battlefield)
+add_subdirectory(Movement)
 
 if(BATTLEFIELD_BUILD_TESTS)
   enable_testing()
   add_subdirectory(Grid/Tests)
   add_subdirectory(GridTests)
+  add_subdirectory(MovementTests)
   add_subdirectory(BattlefieldTests)
   # F5 in Visual Studio / Rider runs the tests under the debugger.
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT BattlefieldTestRunner)
