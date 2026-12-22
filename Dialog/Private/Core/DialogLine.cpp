@@ -29,7 +29,7 @@ std::string FDialogManager::FImpl::Resolve(const FName& textId, bool* missing) c
 void FDialogManager::FImpl::LoadText(FDialogSession& session)
 {
 	session.missingText = false;
-	session.lines = WrapDialogText(Resolve(session.Node().textId, &session.missingText), columns);
+	session.lines = WrapDialogText(Fill(session, Resolve(session.Node().textId, &session.missingText)), columns);
 	session.page = 0;
 	StartPage(session);
 }
@@ -109,7 +109,7 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 			}
 			const int32 index = static_cast<int32>(i);
 			view.choices.push_back({index, node.choices[i].id,
-			                        WrapDialogText(Resolve(node.choices[i].textId, nullptr), columns), enabled,
+			                        WrapDialogText(Fill(session, Resolve(node.choices[i].textId, nullptr)), columns), enabled,
 			                        index == session.selected});
 		}
 	}
@@ -125,7 +125,7 @@ FDialogView FDialogManager::FImpl::View(const FDialogSession& session) const
 		return view;
 	}
 	const FDialogSpeaker& speaker = found->second;
-	view.speakerName = speaker.nameId.empty() ? speaker.id : Resolve(speaker.nameId, nullptr);
+	view.speakerName = speaker.nameId.empty() ? speaker.id : Fill(session, Resolve(speaker.nameId, nullptr));
 
 	const EDialogSlot slot = node.slot == EDialogSlot::Default ? speaker.slot : node.slot;
 	auto portrait = speaker.portraits.find(node.expression);

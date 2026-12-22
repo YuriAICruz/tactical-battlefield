@@ -30,6 +30,7 @@ struct FDialogSession
 	int32 selected = 0;
 
 	std::map<FName, FDialogValue> locals;
+	std::vector<std::pair<FName, FName>> history; // (node, choice) in the order they were chosen
 	std::map<EDialogCommand, float> held; // command -> seconds until it repeats
 	bool inputEnabled = true;
 
@@ -55,6 +56,7 @@ struct FDialogManager::FImpl
 
 	const IDialogState* state = nullptr;
 	std::map<FName, FDialogValue> globals;
+	std::map<FName, FName> chosen; // "dialogId/nodeId" -> choice id, the latest one of any session
 	std::map<FName, EDialogCommand> bindings;
 	float repeatDelay = 0.0f;
 	float repeatInterval = 0.0f;
@@ -73,14 +75,19 @@ struct FDialogManager::FImpl
 	// Conditions.
 	bool Passes(const FDialogSession& session, const FDialogCondition& condition) const;
 	bool PassesAll(const FDialogSession& session, const std::vector<FDialogCondition>& conditions) const;
-	void EnterChoices(FDialogSession& session, int32 jumps);
 
 	// Flow. `target` is a node index, or -1 to end the dialogue.
-	void Enter(FDialogSession& session, int32 target, int32 jumps = 0);
+	void Enter(FDialogSession& session, int32 target);
 	int32 Following(const FDialogSession& session) const;
 	bool Advance(FDialogSession& session);
 	void Cancel(FDialogSession& session);
-	void SpeakerLeft(FDialogSession& session, int32 jumps);
+	int32 SpeakerLeft(FDialogSession& session);
+	bool EnterChoices(FDialogSession& session);
+
+	// Variables, placeholders and history.
+	void RunActions(FDialogSession& session, const std::vector<FDialogAction>& actions);
+	std::string Fill(const FDialogSession& session, const std::string& raw) const;
+	bool Lookup(const FDialogSession& session, const FName& source, const FName& key, FDialogValue& out) const;
 
 	// The current line.
 	std::string Resolve(const FName& textId, bool* missing) const;

@@ -1,4 +1,4 @@
-// Conditions: where a value comes from and how it is compared.
+// Values: variables, the game's state, history, conditions, variable actions and {placeholders}.
 #include "Core/DialogInternal.h"
 
 #include <algorithm>
@@ -33,33 +33,53 @@ bool Compare(const FDialogValue& actual, EDialogCompare compare, const FDialogVa
 		return false;
 	}
 }
+
+std::string ToText(const FDialogValue& value)
+{
+	return value.isText ? value.text : std::to_string(value.number);
+}
 }
 
-// A variable that was never set reads as 0, or "" when text is expected. A client value that is unknown fails.
+// "local" and "global" are variables, "choice" the history; anything else is asked to the game. False: no value.
+bool FDialogManager::FImpl::Lookup(const FDialogSession& session, const FName& source, const FName& key,
+                                   FDialogValue& out) const
+{
+	if (source == "local" || source == "global")
+	{
+		const std::map<FName, FDialogValue>& variables = source == "local" ? session.locals : globals;
+		const auto found = variables.find(key);
+		if (found == variables.end())
+		{
+			return false;
+		}
+		out = found->second;
+		return true;
+	}
+	if (source == "choice")
+	{
+		const auto found = chosen.find(key);
+		if (found == chosen.end())
+		{
+			return false;
+		}
+		out = FDialogValue::Text(found->second);
+		return true;
+	}
+	return state && state->Query(source, key, out);
+}
+
+// A variable or choice that was never set reads as 0, or "" when text is expected. An unknown game value fails.
 bool FDialogManager::FImpl::Passes(const FDialogSession& session, const FDialogCondition& condition) const
 {
-	const std::map<FName, FDialogValue>* variables = nullptr;
-	if (condition.source == "local")
+	const bool own = condition.source == "local" || condition.source == "global" || condition.source == "choice";
+	FDialogValue actual;
+	if (!Lookup(session, condition.source, condition.key, actual))
 	{
-		variables = &session.locals;
-	}
-	else if (condition.source == "global")
-	{
-		variables = &globals;
-	}
-
-	FDialogValue actual = condition.value.isText ? FDialogValue::Text("") : FDialogValue::Number(0);
-	if (variables)
-	{
-		const auto found = variables->find(condition.key);
-		if (found != variables->end())
+		if (!own)
 		{
-			actual = found->second;
+			return false;
 		}
-	}
-	else if (!state || !state->Query(condition.source, condition.key, actual))
-	{
-		return false;
+		actual = condition.value.isText ? FDialogValue::Text("") : FDialogValue::Number(0);
 	}
 	return Compare(actual, condition.compare, condition.value);
 }
@@ -69,6 +89,64 @@ bool FDialogManager::FImpl::PassesAll(const FDialogSession& session,
 {
 	return std::all_of(conditions.begin(), conditions.end(),
 	                   [&](const FDialogCondition& condition) { return Passes(session, condition); });
+}
+
+void FDialogManager::FImpl::RunActions(FDialogSession& session, const std::vector<FDialogAction>& actions)
+{
+	for (const FDialogAction& action : actions)
+	{
+		const bool local = action.type == "set_local" || action.type == "add_local";
+		const bool global = action.type == "set_global" || action.type == "add_global";
+		if (!local && !global)
+		{
+			continue;
+		}
+		FDialogValue& variable = (local ? session.locals : globals)[action.key];
+		if (action.type == "set_local" || action.type == "set_global")
+		{
+			variable = action.value;
+		}
+		else if (!variable.isText && !action.value.isText)
+		{
+			variable.number += action.value.number;
+		}
+	}
+}
+
+// Replaces {name} and {source:key}. "{{" stands for "{". What cannot be resolved stays as written.
+std::string FDialogManager::FImpl::Fill(const FDialogSession& session, const std::string& raw) const
+{
+	std::string out;
+	for (size_t i = 0; i < raw.size(); ++i)
+	{
+		if (raw[i] != '{')
+		{
+			out += raw[i];
+			continue;
+		}
+		if (i + 1 < raw.size() && raw[i + 1] == '{')
+		{
+			out += '{';
+			++i;
+			continue;
+		}
+		const size_t end = raw.find('}', i);
+		if (end == std::string::npos)
+		{
+			out += raw.substr(i);
+			break;
+		}
+		const std::string token = raw.substr(i + 1, end - i - 1);
+		const size_t colon = token.find(':');
+		FDialogValue value;
+		const bool found = colon != std::string::npos
+			                   ? Lookup(session, token.substr(0, colon), token.substr(colon + 1), value)
+			                   : Lookup(session, "local", token, value) || Lookup(session, "global", token, value) ||
+				                   Lookup(session, "text", token, value);
+		out += found ? ToText(value) : raw.substr(i, end - i + 1);
+		i = end;
+	}
+	return out;
 }
 
 bool FDialogManager::SetGlobal(const FName& name, const FDialogValue& value)
