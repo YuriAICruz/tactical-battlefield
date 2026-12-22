@@ -120,3 +120,8 @@ New tests use `GRID_TEST(Suite, Name) { … return true; }` from `Private/Tests/
 **Bug found by this suite:** `Distance.LargeGridDoesNotWrap` caught `FGrid::GetDistance` returning its result through
 the `uint16` search heuristic, so on a 65535 × 3 grid the corner-to-corner distance 65536 came back as 0. It now sums
 the two axes in `int32`.
+
+## Spatial tests
+
+`Hellmarch.Spatial.*` (`Spatial*Tests.cpp` in `BattlefieldTests`) cover `FBattlefield` and the new grid geometry.
+Each name starts with the requirement id of [feature 37](features/37-battlefield-spatial-roadmap.md).
