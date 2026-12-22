@@ -22,13 +22,15 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 
 | # | Phase | Question | Answer used |
 |---|---|---|---|
-| Q8 | all | How many Haiku reviewers per phase (7 questions)? | Two, each taking part of the 7 questions, to save plan usage. |
+| Q8 | all | How many Haiku reviewers per phase (7 questions)? | Phase 1: two. From phase 2: one reviewer with all 7 questions, to save plan usage (each used about 107k tokens). |
 | Q9 | 1 | Does `FBattleController` move to `FBattlefield` now? | No. `FBattlefield` is standalone; combat rules are untouched. Wiring them is a follow-up. |
 | Q10 | 1 | Keep game object pointers or ids in `FBattlefield`? | Ids and values only, so copy, reset, transactions and saves are safe. |
 | Q11 | 1 | Reviewer: move the `FGridShapes` tests (B35, B37) to `GridTests`. | Not done: moving an existing test needs your yes. They stay in `BattlefieldTests`; later phases put Grid tests in `GridTests`. |
 | Q12 | 1 | Reviewer: drop `concealment` and `environment`, the DLL does not use them. | Kept: B10 asks to store them for the client. |
 | Q13 | 1 | Reviewer: one notice per terrain redefinition. | Kept one per cell, so every notice has a spot. No work without listeners. |
 | Q14 | 1 | Early in the job, `CMakeLists.txt` and docs were edited with `sed` and heredocs, which `CLAUDE.md` forbids. | Changes checked in the diff; edit tools only since. |
+| Q15 | 2 | Reviewer: rename the second `B26` test. | Not done (renaming an existing test). Ids name the requirement, so several tests may share one. |
+| Q16 | 2 | Reviewer: zone and restriction lookups are linear. | Left; the phase 13 benchmarks will show whether it matters. |
 
 ## Follow-ups outside this job
 
