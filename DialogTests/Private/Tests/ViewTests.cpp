@@ -59,6 +59,43 @@ DIALOG_TEST(PresenterTest, "View.T081_T082_WindowShownAndHidden")
 	return true;
 }
 
+DIALOG_TEST(PresenterEdgeTest, "View.T081_LateAndBusyPresenters")
+{
+	FDialogManager manager;
+	manager.SetTextSpeed(1.0f);
+	const FDialogSessionId session = Run(manager, Dialog("a", {Line("one")}));
+	FUi ui;
+	manager.SetPresenter(&ui);
+	TestEqual(TEXT("a late presenter is told"), ui.presented, 1);
+	manager.SetSessionTextSpeed(session, 0.0f);
+	TestEqual(TEXT("told when the speed reveals all"), ui.presented, 2);
+
+	struct FBusyUi : IDialogPresenter
+	{
+		FDialogManager* manager = nullptr;
+		int32 presented = 0;
+		bool toggles = false;
+		void Present(uint32 id, const FDialogView& view) override
+		{
+			++presented;
+			manager->SetPortraitVisible(id, toggles ? !view.portraitVisible : true);
+			if (toggles)
+			{
+				manager->SetWindow(id, {"w" + std::to_string(presented)});
+			}
+		}
+		void Hide(uint32) override {}
+	};
+	FBusyUi busy;
+	busy.manager = &manager;
+	manager.SetPresenter(&busy);
+	TestEqual(TEXT("an unchanged value tells nothing"), busy.presented, 1);
+	busy.toggles = true;
+	manager.SetPortraitVisible(session, false);
+	TestTrue(TEXT("a presenter that always changes something is cut off"), busy.presented <= 16);
+	return true;
+}
+
 DIALOG_TEST(PortraitToggleTest, "View.T083_PortraitHiddenWithoutTheText")
 {
 	FUi ui;
