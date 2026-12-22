@@ -11,6 +11,11 @@ The grid is its own library, `Grid.dll` (`Grid/` folder). `Battlefield.dll` link
 `FBaseUnit` derives from `FGridEntity` and the controller and queries expose `FGrid`. `Grid.dll` depends on nothing.
 Classes marked **(Grid.dll)** below live there; their include paths did not change.
 
+`Movement.dll` (`Movement/` folder) is a third library for walking outside battle: it links `Grid.dll` only, never
+Battlefield. `FMovementSystem` moves actors cell by cell on a caller-owned `FGrid`, with facing, input, locks, scripts,
+interaction, pushing and save/load; the grid stays the only owner of walkability and occupancy. See
+[features/39-movement-system.md](features/39-movement-system.md).
+
 ## Classes
 
 | Class | File | Responsibility |
