@@ -57,6 +57,9 @@ Implementation ran unattended. Each row is a decision taken with the recommended
 | Q40 | 10 | Slope angles need a cell width. | A cell is 1 unit wide, as in the height map default. |
 | Q41 | 10 | **Needs your yes.** `Structures.C69_C89_SlopeLimitsBlockEdits` raises a whole cell, which leaves its slope unchanged, then reads an empty list: the debug build hangs. Change `session.Raise({{2, 1}}, 4)` to `{{3, 1}}`? | Test left unchanged; run the others individually. `C89_SteepeningEditIsRefused` covers the rule. |
 | Q42 | 10 | Reviewer: flat-area search re-checks cells for every origin. | Kept; prefix sums are a later optimisation if it measures slow. |
+| Q43 | 11 | Should removing a foundation restore the old ground? | No, the ground stays. |
+| Q44 | 11 | Demolishing buildings and removing layers? | Not asked for; not built. |
+| Q45 | 11 | Square or round ground blending around a foundation? | Round: `blend` is a true distance. |
 
 ## Follow-ups outside this job
 

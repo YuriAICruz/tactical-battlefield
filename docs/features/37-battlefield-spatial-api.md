@@ -140,3 +140,12 @@ their outline. Under `Latest` only neighbours in the order added can merge.
   `SetHeights` does not check.
 - `AddWall` builds a connected run of cell sides; `GetWallGeometry` returns each piece's feet and top on the current
   ground, with a top that follows, is level or is stepped. Sides of a wall can become doors or windows.
+
+## Foundations, ramps, buildings (phase 11)
+
+- `AddFoundation`: `Keep` leaves the ground, `Level` flattens it to the top, `LevelAndBlend` also eases the ground
+  around. `SetFoundationElevation`, `GetFoundationInfo`, `SuggestFoundationElevation`.
+- `AddRamp`: a ramp or stairs with a slope limit; adds a link. `CheckRamp` gives rise, run, slope and step count.
+- `AddBuilding`: a levelled ground floor plus one layer per storey. Moving its foundation moves the storeys and all
+  that stands on them. `GetRoom` returns the cells enclosed by walls, doors and windows.
+- `CheckTerrain` also reports broken or buried foundations and ramps made too steep.
