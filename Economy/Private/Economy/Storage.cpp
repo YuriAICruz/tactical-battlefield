@@ -81,13 +81,21 @@ std::optional<FStorage> FEconomy::FindStorage(const std::string& id) const
 std::vector<FStorage> FEconomy::GetStorages(const std::string& account) const
 {
 	std::lock_guard<std::mutex> lock(mMutex);
-	std::vector<FStorage> out;
-	for (const auto& [id, storage] : mState.storages)
+	std::vector<std::string> ids;
+	const auto own = mAccountStorages.find(account);
+	if (own != mAccountStorages.end())
 	{
-		if (storage.account == account)
-		{
-			out.push_back(storage);
-		}
+		ids = own->second;
+	}
+	if (mState.storages.count(account) != 0)
+	{
+		ids.push_back(account);
+	}
+	std::sort(ids.begin(), ids.end());
+	std::vector<FStorage> out;
+	for (const std::string& id : ids)
+	{
+		out.push_back(mState.storages.at(id));
 	}
 	return out;
 }

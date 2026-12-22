@@ -114,9 +114,27 @@ std::vector<FQuantity> FEconomy::GetBalances(const std::string& account) const
 	{
 		return out;
 	}
-	for (const auto& [id, definition] : mState.resources)
+	// Only the account's own balances are visited, however many resources and accounts there are.
+	std::map<std::string, int64_t> totals;
+	const auto add = [this, &totals](const std::string& storage)
 	{
-		const int64_t amount = AccountBalanceLocked(account, id);
+		for (auto it = mState.balances.lower_bound({storage, std::string()});
+			it != mState.balances.end() && it->first.first == storage; ++it)
+		{
+			totals[it->first.second] = EconomyUtil::AddSaturated(totals[it->first.second], it->second);
+		}
+	};
+	add(account);
+	const auto own = mAccountStorages.find(account);
+	if (own != mAccountStorages.end())
+	{
+		for (const std::string& storage : own->second)
+		{
+			add(storage);
+		}
+	}
+	for (const auto& [id, amount] : totals)
+	{
 		if (amount != 0)
 		{
 			out.push_back({id, amount});
