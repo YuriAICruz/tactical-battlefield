@@ -129,7 +129,7 @@ stop
 
 | # | Decision | Recommended | Why |
 |---|---|---|---|
-| D1 | Old `FConversation` | keep it until the game has moved, then remove in its own task | the game keeps working; removal is a breaking change |
+| D1 | Old `FConversation` | keep it until the game has moved, then remove in its own task | the game keeps working; removal is a breaking change. **Removed 2026-12-23** |
 | D2 | Data files (119) | Lua files, read by the game, passed to the DLL as definitions | same as talks today; the DLL needs no parser. 119 is then tested in the game |
 | D3 | Text | the DLL stores ids, asks `IDialogText`, then fills `{placeholders}` | languages stay client data (responsibility 15) |
 | D4 | Long text (30) | the DLL wraps and pages with a columns and rows limit the UI gives; width = UTF-8 code points | testable without a screen |

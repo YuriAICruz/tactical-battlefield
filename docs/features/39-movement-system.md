@@ -56,7 +56,7 @@ package "BattlefieldGame" {
 package "BattlefieldCpp" {
   component "Movement.dll (new)" as M
   component "Grid.dll" as G
-  component "Battlefield.dll\n(FConversation)" as B
+  component "Dialog.dll" as B
 }
 T --> C : GameApi.h
 C --> L : hooks

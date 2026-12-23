@@ -38,7 +38,7 @@ Change any of them in a later task.
 | 3 | Kept: only plan 40 | none |
 | 4 | Kept: the game integration stays | none |
 | 5 | **Changed:** in unattended runs, fix tests and report each change | none for this work |
-| 6 | Kept: replace `FConversation` later | later task |
+| 6 | **Changed** (2026-12-23): remove `FConversation` now | done: its data types moved into the game |
 | 7 | Kept: Lua in the game | none |
 | 8 | Kept: loops with a way out | none |
 | 9 | Unfinished P9 items are done later | [handoff](40-dialog-handoff-conversation-boxes.md) |
