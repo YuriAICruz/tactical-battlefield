@@ -87,7 +87,7 @@ find_package(Battlefield CONFIG REQUIRED)          # with -DBattlefield_DIR=<dis
 target_link_libraries(MyGame PRIVATE Battlefield::Battlefield)   # include path + dllimport come along
 ```
 
-Copy the DLLs of the configuration you build (`Battlefield.dll` and `Grid.dll`, or `Battlefieldd.dll` and `Gridd.dll` for Debug) next to your executable; the sample does this in a post-build step with `$<TARGET_FILE:Battlefield::Battlefield>` and `$<TARGET_FILE:Grid::Grid>`. A project that only needs the grid can use `find_package(Grid CONFIG REQUIRED)` and link `Grid::Grid`. Debug carries a `d` postfix (`DEBUG_POSTFIX`) precisely so both configurations can live in one `dist`: without it the second install overwrote the first.
+Copy the DLLs of the configuration you build (`Battlefield.dll` and `Grid.dll`, or `Battlefieldd.dll` and `Gridd.dll` for Debug) next to your executable; the sample does this in a post-build step with `$<TARGET_FILE:Battlefield::Battlefield>` and `$<TARGET_FILE:Grid::Grid>`. A project that only needs the grid can use `find_package(Grid CONFIG REQUIRED)` and link `Grid::Grid`. Free walking comes from a third package in the same `dist`: `find_package(Movement CONFIG REQUIRED)`, link `Movement::Movement`, and copy `Movement.dll` (`Movementd.dll`) next to the executable as well. Debug carries a `d` postfix (`DEBUG_POSTFIX`) precisely so both configurations can live in one `dist`: without it the second install overwrote the first.
 
 ## ABI notes
 

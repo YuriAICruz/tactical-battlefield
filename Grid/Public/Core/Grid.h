@@ -119,6 +119,9 @@ public:
 	void RemoveUnitFromTile(const FGridEntity* target);
 	// Drops every unit from the grid (tiles and position map). Tile weights are kept.
 	void ClearUnits();
+	// Drops one unit completely: its tile (if it points at it) and its position record. Use it before destroying an
+	// entity; RemoveUnitFromTile keeps the record. Null or unknown units are ignored.
+	void ForgetUnit(const FGridEntity* target);
 	// State history: the position the grid has recorded for `actor`, without logging when there is none. Returns
 	// false when the actor has no record. The tile at `position` may not point back at the actor.
 	bool TryGetRecordedPosition(const FGridEntity* actor, FGridCoordinate& position) const;
