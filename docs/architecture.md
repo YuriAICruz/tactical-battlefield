@@ -11,6 +11,11 @@ The grid is its own library, `Grid.dll` (`Grid/` folder). `Battlefield.dll` link
 `FBaseUnit` derives from `FGridEntity` and the controller and queries expose `FGrid`. `Grid.dll` depends on nothing.
 Classes marked **(Grid.dll)** below live there; their include paths did not change.
 
+`Movement.dll` (`Movement/` folder) is a third library for walking outside battle: it links `Grid.dll` only, never
+Battlefield. `FMovementSystem` moves actors cell by cell on a caller-owned `FGrid`, with facing, input, locks, scripts,
+interaction, pushing and save/load; the grid stays the only owner of walkability and occupancy. See
+[features/39-movement-system.md](features/39-movement-system.md).
+
 ## Classes
 
 | Class | File | Responsibility |
@@ -79,6 +84,8 @@ All events are `std::function` members that may be left empty.
   shared target in CMake, so a client that wants everything static compiles `Grid/Private` too and defines both. The
   fixed-width aliases (`int32`, `uint8`…) and the C4251 pragma are defined once, in `GridTypes.h`.
 * A client needs both DLLs next to its executable (`Battlefield.dll` and `Grid.dll`).
+* `Dialog.dll` (`Dialog/` folder, [dialog.md](dialog.md)) is separate: it depends on neither, and a client that runs
+  conversations copies it too.
 * The API is a C++ API (classes with STL members), so client and DLL must be built with the same compiler and
   the same (dynamic) C runtime. Warning C4251 is silenced for that reason.
 * The tests DLL, by contrast, exposes a flat **C** API (see [testing.md](testing.md)) that any language can call.

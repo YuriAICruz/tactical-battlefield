@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BattlefieldCpp VERSION 1.4.0 LANGUAGES CXX)
+project(BattlefieldCpp VERSION 1.5.0 LANGUAGES CXX)
 
 # Group the projects nicely in the IDE solution explorer.
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
@@ -28,11 +28,15 @@ option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll, GridTests.dll and th
 
 add_subdirectory(Grid)
 add_subdirectory(Battlefield)
+add_subdirectory(Movement)
+add_subdirectory(Dialog)
 
 if(BATTLEFIELD_BUILD_TESTS)
   enable_testing()
+  add_subdirectory(DialogTests)
   add_subdirectory(Grid/Tests)
   add_subdirectory(GridTests)
+  add_subdirectory(MovementTests)
   add_subdirectory(BattlefieldTests)
   # F5 in Visual Studio / Rider runs the tests under the debugger.
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT BattlefieldTestRunner)

@@ -30,7 +30,8 @@ build\bin\Debug\BattlefieldTestRunner.exe --quiet               # only failures 
 build\bin\Debug\BattlefieldTestRunner.exe --verbose             # also print Battlefield's internal error log
 build\bin\Debug\GridTestRunner.exe --quiet                      # GridTests.dll (same flags as above)
 build\bin\Debug\GridStandaloneTests.exe                         # the Grid.dll-only checks
-ctest --test-dir build -C Debug --output-on-failure             # all three through CTest
+build\bin\Debug\DialogTestRunner.exe --quiet                    # DialogTests.dll (--filter, --list, --quiet)
+ctest --test-dir build -C Debug --output-on-failure             # all four through CTest
 ```
 
 The exit code is the number of failed tests (`0` = success, `2` = the filter matched nothing).
@@ -93,6 +94,22 @@ order of their full name.
 
 `TestsHelper` provides the base stats/resources/weapon constants, `CreateTestGrid(w, h)` (default 10 × 10),
 `CreateController(&grid)` and `ContainsTile(list, coord)`.
+
+## MovementTests.dll (Movement.dll)
+
+`MovementTests/` tests `Movement.dll`, with the same layout and runner flags as `GridTests` (it reuses its
+`AutomationShim.h`): 98 tests for walking, facing, events, timing, input, locks and scripts, interaction, pushing and
+save/load.
+
+```powershell
+build\bin\Debug\MovementTestRunner.exe --quiet
+```
+
+## DialogTests.dll (Dialog.dll on its own)
+
+`DialogTests/` is a test DLL with the same layout, linking `Dialog.dll` only. The C API is in
+`DialogTests/Public/DialogTests.h` with a `DT_` prefix (`DT_GetTestCount`, `DT_GetTestName`, `DT_RunTests`; there is no
+log to switch on), and `DialogTestRunner.exe` is its console host. See [dialog.md](dialog.md).
 
 ## GridTests.dll (Grid.dll on its own)
 
