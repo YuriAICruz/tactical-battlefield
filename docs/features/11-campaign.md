@@ -46,7 +46,7 @@ Several nodes of the same kind in a row (4 and 5, 7 and 8) need no special case:
 | `ECampaignNodeKind` | DLL | `Text`, `Conversation`, `Skirmish`, `Custom` (the client may add its own kinds through `Custom` + `params`). The DLL only stores it, except that it knows a `Skirmish` ends with a win or a loss. |
 | `ECampaignOutcome` | DLL | `Completed` (Text, Conversation, Custom), `Victory`, `Defeat` (Skirmish). |
 | `FCampaign` | DLL | The sequencer: node list, current node, state, callbacks. Owns no grid and no battle. |
-| Node content | client | Story text, dialogue, map layout and units, looked up by `resource`. A `Text` node is run with [`FTextSequence`](09-text-mode.md) and a `Conversation` node with [`FConversation`](10-conversation-mode.md) (the client creates them when the node is entered and calls `CompleteNode(Completed)` from their `OnFinished`; the conversation result can be copied into the campaign attributes). |
+| Node content | client | Story text, dialogue, map layout and units, looked up by `resource`. A `Text` node is run with [`FTextSequence`](09-text-mode.md) and a `Conversation` node with [`Dialog.dll`](../dialog.md) (the client creates them when the node is entered and calls `CompleteNode(Completed)` from their `OnFinished`; the conversation result can be copied into the campaign attributes). |
 | Skirmish battle | `FBattleController` | The existing controller. The client builds one per skirmish node and forwards `OnWinnerDeclared` to `FCampaign::CompleteNode`. |
 | Campaign state | DLL + client | Current node id, completed ids and an attribute bag (`std::map<FName, int32>`) for the client's own flags (route, gold, survivors...). |
 

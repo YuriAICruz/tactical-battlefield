@@ -23,7 +23,7 @@ Finished features (01 to 08) live in [`finished/`](finished/). Open designs stay
 | 07 | [Custom action registry](finished/07-action-registry.md) | 04, 05 | M |
 | 08 | [Release: tests, docs, install](finished/08-release.md) | all | S |
 | 09 | [Text mode](09-text-mode.md) | none (DLL side implemented) | S |
-| 10 | [Conversation mode](10-conversation-mode.md) | none (DLL side implemented) | M |
+| 10 | [Conversation mode](10-conversation-mode.md) | removed, see [40](40-dialog-system.md) | M |
 | 11 | [Campaign: sequence of game events](11-campaign.md) | 09, 10 (DLL side implemented) | M |
 | 12 | [Battle state history (rewind)](12-battle-state-history.md) | none (DLL side implemented) | M |
 | 13 | [Line of fire: sight-blocking tiles](13-line-of-fire.md) | 12 (implemented) | M |

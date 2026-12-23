@@ -42,7 +42,7 @@ BattlefieldCpp/
 ├─ BattlefieldTests/           PROJECT 2 – the tests DLL
 │  ├─ Public/BattlefieldTests.h   C API of the DLL
 │  ├─ Private/Framework/          automation-test shim + exported entry points
-│  ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Conversation, Campaign, History and Flow tests
+│  ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Campaign, History and Flow tests
 │  └─ Runner/main.cpp             console host for the DLL
 └─ GridTests/                  PROJECT 3 – the Grid tests DLL (links Grid only)
    ├─ Public/GridTests.h          C API of the DLL (GT_*)

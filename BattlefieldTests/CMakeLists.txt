@@ -8,7 +8,6 @@ add_library(BattlefieldTests SHARED
   Private/Tests/BattlefieldFlowTests.cpp
   Private/Tests/BattlefieldQueryTests.cpp
   Private/Tests/CampaignTests.cpp
-  Private/Tests/ConversationTests.cpp
   Private/Tests/GridTests.cpp
   Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp
