@@ -56,6 +56,7 @@ gives the order, decisions and phase rules. Tests for these tasks go to `GridTes
 | 32 | [Grid resizing](32-grid-resizing.md) | 18, 24 | M |
 | 33 | [Grid save and load](33-grid-serialization.md) | 24, 28, 30 | M |
 | 34 | [Benchmark and stress tests](34-grid-benchmark.md) | 24 | M |
+| 37 | [Battlefield spatial and terrain roadmap](37-battlefield-spatial-roadmap.md) ([API](37-battlefield-spatial-api.md), [questions](37-questions.md)) | 16 | L |
 
 ### Dialog
 

@@ -7,9 +7,15 @@ add_library(GridTests SHARED
   Private/Tests/NeighbourTests.cpp
   Private/Tests/PathTests.cpp
   Private/Tests/SightTests.cpp
+  Private/Tests/ShapeTests.cpp
   Private/Tests/UnitTests.cpp
   Private/Tests/MathTests.cpp
   Private/Tests/LogTests.cpp
+  Private/Tests/HeightTests.cpp
+  Private/Tests/TerrainEditTests.cpp
+  Private/Tests/LandformTests.cpp
+  Private/Tests/TerrainCodecTests.cpp
+  Private/Tests/TerrainBenchmarkTests.cpp
 )
 
 target_include_directories(GridTests

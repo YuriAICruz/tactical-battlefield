@@ -5,7 +5,12 @@ add_library(Grid SHARED
   Private/Platform/GridLog.cpp
   Private/Core/Grid.cpp
   Private/Core/GridEntity.cpp
+  Private/Core/HeightMap.cpp
+  Private/Core/TerrainEdit.cpp
+  Private/Core/Landforms.cpp
+  Private/Core/TerrainCodec.cpp
   Private/Math/GridMath.cpp
+  Private/Math/GridShapes.cpp
 )
 add_library(Grid::Grid ALIAS Grid)
 

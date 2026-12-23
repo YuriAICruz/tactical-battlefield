@@ -8,6 +8,16 @@ add_library(Battlefield SHARED
   Private/Core/BattleStateCodec.cpp
   Private/Core/BattleQueries.cpp
   Private/Core/BattlefieldData.cpp
+  Private/Spatial/Battlefield.cpp
+  Private/Spatial/BattlefieldZones.cpp
+  Private/Spatial/BattlefieldElevation.cpp
+  Private/Spatial/BattlefieldObjects.cpp
+  Private/Spatial/BattlefieldCover.cpp
+  Private/Spatial/BattlefieldLayers.cpp
+  Private/Spatial/BattlefieldMovement.cpp
+  Private/Spatial/BattlefieldStructures.cpp
+  Private/Spatial/BattlefieldBuildings.cpp
+  Private/Spatial/BattlefieldCodec.cpp
   Private/Core/Campaign.cpp
   Private/Core/Conversation.cpp
   Private/Core/TeamSystem.cpp

@@ -13,6 +13,19 @@ add_library(BattlefieldTests SHARED
   Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp
   Private/Tests/TextSequenceTests.cpp
+  Private/Tests/SpatialCoreTests.cpp
+  Private/Tests/SpatialZoneTests.cpp
+  Private/Tests/SpatialElevationTests.cpp
+  Private/Tests/SpatialObjectTests.cpp
+  Private/Tests/SpatialCoverTests.cpp
+  Private/Tests/SpatialLayerTests.cpp
+  Private/Tests/SpatialMovementTests.cpp
+  Private/Tests/SpatialTerrainEditTests.cpp
+  Private/Tests/SpatialStructureTests.cpp
+  Private/Tests/SpatialBuildingTests.cpp
+  Private/Tests/SpatialCodecTests.cpp
+  Private/Tests/SpatialBenchmarkTests.cpp
+  Private/Tests/SpatialReviewTests.cpp
 )
 
 target_include_directories(BattlefieldTests
