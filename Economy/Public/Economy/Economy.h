@@ -159,6 +159,9 @@ public:
 
 	// Schedules: income, expenses, wages and, with `upTo`, regeneration.
 	EEconomyError AddSchedule(const FSchedule& schedule);
+	/** New terms for a schedule that runs: its next tick, its pause, its place in the order and, while it still keeps
+	 * debts, what it owes all stay. InvalidArgument for an id that does not run. */
+	EEconomyError ReplaceSchedule(const FSchedule& schedule);
 	EEconomyError CancelSchedule(const std::string& id);
 	EEconomyError PauseSchedule(const std::string& id);
 	EEconomyError ResumeSchedule(const std::string& id);
@@ -228,6 +231,10 @@ private:
 	EEconomyError CheckLocked(ETransactionType type, const std::vector<FPosting>& postings, FChanges& changes) const;
 	/** Gives the record its id and tick and writes it. */
 	FEconomyResult AppendLocked(FTransaction transaction);
+	/** The most that can be sent when the fee for sending it also comes out of `available`. */
+	int64_t MostSendableLocked(ETransactionType type, const std::string& resource, int64_t available) const;
+	/** Whether a schedule's terms name things that exist. */
+	EEconomyError CheckScheduleLocked(const FSchedule& schedule) const;
 	/** Adds the fee postings for what `payer` sends out. */
 	EEconomyError AddFeesLocked(FTransaction& transaction, const std::string& payer) const;
 	/** What the account has sent out in the current window of `period` ticks, for the period limits. */

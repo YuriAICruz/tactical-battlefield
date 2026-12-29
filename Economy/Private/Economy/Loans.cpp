@@ -37,6 +37,10 @@ FEconomyResult FEconomy::CreateLoan(const FLoan& loan, const std::string& reques
 		{
 			return {EEconomyError::DuplicateId};
 		}
+		if (used == mRequests.end() && mState.resources.count(loan.resource) == 0)
+		{
+			return {EEconomyError::UnknownResource};
+		}
 		const auto lender = mState.storages.find(loan.lender);
 		const auto borrower = mState.storages.find(loan.borrower);
 		if (lender != mState.storages.end() && borrower != mState.storages.end())
