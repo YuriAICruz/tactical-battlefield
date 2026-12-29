@@ -368,3 +368,43 @@ bool AdminAdjustmentTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Loads"), bool(loaded.Adjust("player", {{"coins", 1}}, "gm", "again")));
 	return true;
 }
+
+ECONOMY_TEST(PartialExchangeKeepsTheFeeTest) // review: partial and fees
+bool PartialExchangeKeepsTheFeeTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Valued(economy);
+	economy.Consume("player", {{"coins", Held(economy, "coins") - 10}});
+	economy.SetFee(Fee(ETransactionType::Trade, 1, 1000));
+	FExchange request{"player", "", {{{{{"coins", 6}}}}, {{{{"coins", 6}}}}}};
+	request.partial = true;
+	const FEconomyResult result = economy.Exchange(request);
+	TestTrue(TEXT("Not refused"), bool(result));
+	// 8 go out and cost a fee of 1 + 1; 9 would cost 2 and need 11.
+	TestEqual(TEXT("All used"), Held(economy, "coins"), int64_t(0));
+	TestTrue(TEXT("Rest reported"), result.left.size() == 1 && result.left[0].amount == 4);
+	TestEqual(TEXT("Sum"), Sum(economy, "coins"), int64_t(0));
+	economy.Grant("player", {{"coins", 1}});
+	FExchange small{"player", "", {{{{{"coins", 5}}}}}};
+	small.partial = true;
+	TestTrue(TEXT("A fee that takes everything"), bool(economy.Exchange(small)));
+	TestEqual(TEXT("Nothing sent, nothing charged"), Held(economy, "coins"), int64_t(1));
+	return true;
+}
+
+ECONOMY_TEST(RepeatedTransferAfterARestrictionTest) // review: replay
+bool RepeatedTransferAfterARestrictionTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Valued(economy);
+	TestTrue(TEXT("Sent"), bool(economy.Transfer("player", "bank", {{"coins", 5}}, "t1")));
+	economy.SetUnavailable("coins");
+	const FEconomyResult again = economy.Transfer("player", "bank", {{"coins", 5}}, "t1");
+	TestTrue(TEXT("The first result"), bool(again) && again.replayed);
+	TestTrue(TEXT("Other request, same key"),
+		economy.Transfer("player", "bank", {{"coins", 6}}, "t1").error == EEconomyError::DuplicateRequest);
+	TestTrue(TEXT("A new one is refused"),
+		economy.Transfer("player", "bank", {{"coins", 5}}, "t2").error == EEconomyError::NotAllowed);
+	TestEqual(TEXT("Once"), economy.GetBalance("bank", "coins"), int64_t(5));
+	return true;
+}
