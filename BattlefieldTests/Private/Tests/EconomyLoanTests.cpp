@@ -176,3 +176,15 @@ bool DebtIsNotDuplicatedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Still a repeat after a load"), loaded.Repay("loan", 1100, "r1").replayed);
 	return true;
 }
+
+ECONOMY_TEST(LoanOfAnUnknownResourceTest) // review
+bool LoanOfAnUnknownResourceTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Bank(economy);
+	FLoan loan = Lend();
+	loan.resource = "gems";
+	TestTrue(TEXT("Refused"), economy.CreateLoan(loan).error == EEconomyError::UnknownResource);
+	TestTrue(TEXT("No loan"), !economy.FindLoan("loan"));
+	return true;
+}

@@ -29,7 +29,10 @@ W --> S : (kind, key, data) rows
 ## Rules
 
 * Every change is atomic: all of it happens or none of it.
-* A request key makes a change happen once; the same key for another request is `DuplicateRequest`.
+* A request key makes a change happen once; the same key for another request is `DuplicateRequest`. A repeat gets the
+  first result even if a rule added since would refuse it.
+* A partial exchange pays as much as it can while leaving room for the fee, and reports the rest.
+* `ReplaceSchedule` changes a running schedule's terms and keeps its next tick, pause, order and debts.
 * A refusal is an `EEconomyError`, never an exception.
 * Beside grants and transfers: sources with a limit, freezing, limits per transaction and per period, fees, admin
   adjustment, conversion at a fair rate, merchants with stepped demand pricing, discounts, taxes, refunds, scheduled

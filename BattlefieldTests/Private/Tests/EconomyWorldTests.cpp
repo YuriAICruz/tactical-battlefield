@@ -198,6 +198,36 @@ bool NpcEconomyRunsWithoutPlayerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(ReplacedScheduleKeepsItsStateTest) // review: a new revision
+bool ReplacedScheduleKeepsItsStateTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	World(economy);
+	FSchedule wage = Every("wage", "worker", "player", 30);
+	wage.unpaid = EUnpaidPolicy::Debt;
+	TestTrue(TEXT("Not running"), economy.ReplaceSchedule(wage) == EEconomyError::InvalidArgument);
+	economy.AddSchedule(wage);
+	economy.AdvanceTo(10);
+	economy.PauseSchedule("wage");
+	const FSchedule before = *economy.FindSchedule("wage");
+	TestEqual(TEXT("It owes"), before.owed, int64_t(30));
+	FSchedule raised = wage;
+	raised.amount = 50;
+	raised.next = 999;
+	TestTrue(TEXT("Replaced"), economy.ReplaceSchedule(raised) == EEconomyError::None);
+	FSchedule after = *economy.FindSchedule("wage");
+	TestEqual(TEXT("New terms"), after.amount, int64_t(50));
+	TestTrue(TEXT("Same state"), after.owed == 30 && after.paused && after.next == before.next &&
+		after.order == before.order);
+	raised.to = "ghost";
+	TestTrue(TEXT("Checked"), economy.ReplaceSchedule(raised) == EEconomyError::UnknownAccount);
+	raised.to = "player";
+	raised.unpaid = EUnpaidPolicy::Skip;
+	economy.ReplaceSchedule(raised);
+	TestEqual(TEXT("No debts kept without them"), economy.FindSchedule("wage")->owed, int64_t(0));
+	return true;
+}
+
 ECONOMY_TEST(CraftingAndProductionTest) // T121, T122
 bool CraftingAndProductionTest::RunTest(const FString& Parameters)
 {

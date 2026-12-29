@@ -23,14 +23,13 @@ FEconomyResult FEconomy::Transfer(const std::string& from, const std::string& to
 		{
 			return {EEconomyError::InvalidArgument};
 		}
+		// A key already used is answered by MoveLocked: a rule added since does not undo what happened.
+		const bool used = !requestKey.empty() && mRequests.count(requestKey) != 0;
 		for (const FQuantity& quantity : amounts)
 		{
 			const auto resource = mState.resources.find(quantity.resource);
-			if (resource != mState.resources.end() && !resource->second.transferable)
-			{
-				return {EEconomyError::NotAllowed};
-			}
-			if (!IsAllowedLocked(quantity.resource, context))
+			if (!used && ((resource != mState.resources.end() && !resource->second.transferable) ||
+					!IsAllowedLocked(quantity.resource, context)))
 			{
 				return {EEconomyError::NotAllowed};
 			}
@@ -317,7 +316,17 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 				continue;
 			}
 			const int64_t amount = CostLocked(request.storage, cost);
-			const int64_t paid = std::min(amount, SpendableLocked(request.storage, account, cost.resource, pending));
+			int64_t spendable = SpendableLocked(request.storage, account, cost.resource, pending);
+			if (request.partial)
+			{
+				// The fee comes out of the same goods: send only what leaves room for it.
+				const auto planned = pending.find({request.storage, cost.resource});
+				const int64_t already = planned == pending.end() ? 0 : -planned->second;
+				const int64_t most = MostSendableLocked(transaction.type, cost.resource,
+					EconomyUtil::AddSaturated(spendable, already));
+				spendable = std::max<int64_t>(most - already, 0);
+			}
+			const int64_t paid = std::min(amount, spendable);
 			if (paid < amount)
 			{
 				left.push_back({cost.resource, amount - paid});

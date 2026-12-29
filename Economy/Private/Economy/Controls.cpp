@@ -8,6 +8,47 @@
 #include "Economy/Math.h"
 #include "Economy/Util.h"
 
+namespace
+{
+/** What sending `amount` costs under the rule; nullopt when it does not fit. */
+std::optional<int64_t> FeeFor(const FFeeRule& rule, int64_t amount)
+{
+	// The percentage part is at most the amount itself, so it always fits.
+	int64_t fee = EconomyMath::MulDiv(amount, rule.rateBp, EconomyMath::kBasisPoints, true).value_or(amount);
+	if (!EconomyUtil::AddChecked(fee, rule.flat, fee))
+	{
+		return std::nullopt;
+	}
+	return fee;
+}
+}
+
+int64_t FEconomy::MostSendableLocked(ETransactionType type, const std::string& resource, int64_t available) const
+{
+	const auto found = mState.fees.find({type, resource});
+	if (found == mState.fees.end() || available <= 0)
+	{
+		return std::max<int64_t>(available, 0);
+	}
+	// Amount plus fee only grows with the amount.
+	int64_t low = 0;
+	int64_t high = available;
+	while (low < high)
+	{
+		const int64_t middle = high - (high - low) / 2;
+		const std::optional<int64_t> fee = FeeFor(found->second, middle);
+		if (fee && *fee <= available - middle)
+		{
+			low = middle;
+		}
+		else
+		{
+			high = middle - 1;
+		}
+	}
+	return low;
+}
+
 FEconomyResult FEconomy::SetFrozen(const std::string& account, EFreeze freeze, const std::string& actor,
 	const std::string& reason, const std::string& requestKey)
 {
@@ -141,12 +182,12 @@ EEconomyError FEconomy::AddFeesLocked(FTransaction& transaction, const std::stri
 			continue;
 		}
 		const FFeeRule& rule = found->second;
-		// The percentage part is at most the amount itself, so it always fits.
-		int64_t fee = EconomyMath::MulDiv(amount, rule.rateBp, EconomyMath::kBasisPoints, true).value_or(amount);
-		if (!EconomyUtil::AddChecked(fee, rule.flat, fee))
+		const std::optional<int64_t> charged = FeeFor(rule, amount);
+		if (!charged)
 		{
 			return EEconomyError::Overflow;
 		}
+		const int64_t fee = *charged;
 		transaction.postings.push_back({payer, account, resource, -fee});
 		if (rule.shares.empty())
 		{

@@ -7,20 +7,19 @@
 
 #include "Economy/Util.h"
 
-EEconomyError FEconomy::AddSchedule(const FSchedule& schedule)
+namespace
 {
-	if (!EconomyUtil::IsValidId(schedule.id) || schedule.amount <= 0 || schedule.next < 0 || schedule.every < 0 ||
-		schedule.upTo < 0 || schedule.maxCatchUp < 1 || schedule.maxCatchUp > 1000 || schedule.from == schedule.to ||
-		(schedule.every == 0 && schedule.unpaid == EUnpaidPolicy::Debt) || EconomyUtil::IsSystemId(schedule.from) ||
-		EconomyUtil::IsSystemId(schedule.to))
-	{
-		return EEconomyError::InvalidArgument;
-	}
-	std::lock_guard<std::mutex> lock(mMutex);
-	if (mState.schedules.count(schedule.id) != 0)
-	{
-		return EEconomyError::DuplicateId;
-	}
+bool HasValidTerms(const FSchedule& schedule)
+{
+	return EconomyUtil::IsValidId(schedule.id) && schedule.amount > 0 && schedule.next >= 0 && schedule.every >= 0 &&
+		schedule.upTo >= 0 && schedule.maxCatchUp >= 1 && schedule.maxCatchUp <= 1000 && schedule.from != schedule.to &&
+		(schedule.every != 0 || schedule.unpaid != EUnpaidPolicy::Debt) && !EconomyUtil::IsSystemId(schedule.from) &&
+		!EconomyUtil::IsSystemId(schedule.to);
+}
+}
+
+EEconomyError FEconomy::CheckScheduleLocked(const FSchedule& schedule) const
+{
 	for (const std::string* storage : {&schedule.from, &schedule.to})
 	{
 		if (!storage->empty() && mState.storages.count(*storage) == 0)
@@ -33,10 +32,53 @@ EEconomyError FEconomy::AddSchedule(const FSchedule& schedule)
 	{
 		return EEconomyError::UnknownResource;
 	}
+	return EEconomyError::None;
+}
+
+EEconomyError FEconomy::AddSchedule(const FSchedule& schedule)
+{
+	if (!HasValidTerms(schedule))
+	{
+		return EEconomyError::InvalidArgument;
+	}
+	std::lock_guard<std::mutex> lock(mMutex);
+	if (mState.schedules.count(schedule.id) != 0)
+	{
+		return EEconomyError::DuplicateId;
+	}
+	if (const EEconomyError error = CheckScheduleLocked(schedule); error != EEconomyError::None)
+	{
+		return error;
+	}
 	FSchedule added = schedule;
 	added.owed = 0;
 	added.order = ++mState.nextScheduleOrder;
 	mState.schedules[added.id] = added;
+	return EEconomyError::None;
+}
+
+EEconomyError FEconomy::ReplaceSchedule(const FSchedule& schedule)
+{
+	if (!HasValidTerms(schedule))
+	{
+		return EEconomyError::InvalidArgument;
+	}
+	std::lock_guard<std::mutex> lock(mMutex);
+	const auto found = mState.schedules.find(schedule.id);
+	if (found == mState.schedules.end())
+	{
+		return EEconomyError::InvalidArgument;
+	}
+	if (const EEconomyError error = CheckScheduleLocked(schedule); error != EEconomyError::None)
+	{
+		return error;
+	}
+	FSchedule replaced = schedule;
+	replaced.next = found->second.next;
+	replaced.paused = found->second.paused;
+	replaced.order = found->second.order;
+	replaced.owed = schedule.unpaid == EUnpaidPolicy::Debt ? found->second.owed : 0;
+	found->second = replaced;
 	return EEconomyError::None;
 }
 
