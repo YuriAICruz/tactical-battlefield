@@ -1,11 +1,20 @@
-// Saving and restoring the state of actors and objects.
+// Saving and restoring actors, objects and interactions.
 #include "Core/MovementInternal.h"
 
 #include <set>
 
 using namespace MovementInternal;
 
-FMovementSnapshot FMovementSystem::Save() const
+namespace
+{
+bool Valid(const FActorDef& def, double speed)
+{
+	return IsStepTime(def.walkDuration) && IsStepTime(def.runDuration) && InRange(def.walkDuration / speed) &&
+		InRange(def.runDuration / speed);
+}
+}
+
+FMovementSnapshot FMovementCore::Save() const
 {
 	FMovementSnapshot snapshot;
 	snapshot.paused = mPaused;
@@ -13,6 +22,8 @@ FMovementSnapshot FMovementSystem::Save() const
 	for (const auto& [id, actor] : mActors)
 	{
 		FActorState state;
+		state.def = actor->def;
+		state.def.cell = actor->cell;
 		state.id = id;
 		state.cell = actor->cell;
 		state.from = actor->from;
@@ -34,17 +45,26 @@ FMovementSnapshot FMovementSystem::Save() const
 	}
 	for (const auto& [id, object] : mObjects)
 	{
-		snapshot.objects.push_back({id, object->cell, object->from,
-		                            object->duration == 0 ? 0 : object->elapsed, object->duration,
-		                            object->def.blocking, object->def.movable, object->def.locked, object->pushedBy});
+		FObjectState state{id, object->cell, object->from, object->duration == 0 ? 0 : object->elapsed,
+		                   object->duration, object->def.blocking, object->def.movable, object->def.locked,
+		                   object->pushedBy, object->def};
+		state.def.cell = object->cell;
+		state.def.condition = nullptr;
+		snapshot.objects.push_back(std::move(state));
+	}
+	for (const auto& [id, interaction] : mInteractions)
+	{
+		FInteractionState state{id, interaction};
+		state.def.handler = nullptr;
+		snapshot.interactions.push_back(std::move(state));
 	}
 	return snapshot;
 }
 
-bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
+bool FMovementCore::Load(const FMovementSnapshot& snapshot)
 {
 	// Check everything first: a snapshot that does not fit changes nothing.
-	std::set<const FGridEntity*> listed;
+	std::set<const FGridEntity*> listed; // those already in the system
 	std::set<FThingId> ids;
 	if (snapshot.version != kSnapshotVersion)
 	{
@@ -52,25 +72,40 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 	}
 	for (const FActorState& state : snapshot.actors)
 	{
-		const FActor* actor = Find(state.id);
-		if (actor == nullptr || !ids.insert(state.id).second || !Supports(actor->def.eightWayFacing, state.facing) ||
-			state.duration < 0 || state.elapsed < 0 || state.elapsed > state.duration || !(state.speed > 0.0) || !std::isfinite(state.speed) ||
+		const FActorDef& def = state.def;
+		if (state.id == 0 || def.id != state.id || !ids.insert(state.id).second || mObjects.contains(state.id) ||
+			!Supports(def.eightWayFacing, state.facing) || state.duration < 0 || state.elapsed < 0 ||
+			state.elapsed > state.duration || !(state.speed > 0.0) || !std::isfinite(state.speed) ||
+			!Valid(def, state.speed) ||
 			!std::all_of(state.script.begin(), state.script.end(),
-			             [&](EDirection step) { return Supports(actor->def.eightWayFacing, step); }))
+			             [&](EDirection step) { return Supports(def.eightWayFacing, step); }))
 		{
 			return false;
 		}
-		listed.insert(&actor->entity);
+		if (const FActor* actor = Find(state.id))
+		{
+			listed.insert(&actor->entity);
+		}
 	}
 	for (const FObjectState& state : snapshot.objects)
 	{
-		const auto it = mObjects.find(state.id);
-		if (it == mObjects.end() || !ids.insert(state.id).second || state.duration < 0 || state.elapsed < 0 ||
-			state.elapsed > state.duration)
+		if (state.id == 0 || state.def.id != state.id || !ids.insert(state.id).second || mActors.contains(state.id) ||
+			state.duration < 0 || state.elapsed < 0 || state.elapsed > state.duration)
 		{
 			return false;
 		}
-		listed.insert(&it->second->entity);
+		const auto it = mObjects.find(state.id);
+		if (it != mObjects.end())
+		{
+			listed.insert(&it->second->entity);
+		}
+	}
+	for (const FInteractionState& state : snapshot.interactions)
+	{
+		if (!ids.contains(state.id))
+		{
+			return false;
+		}
 	}
 	std::set<std::pair<int32, int32>> taken;
 	const auto Fits = [&](FCell cell, bool occupies)
@@ -104,7 +139,12 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 	}
 	for (const FActorState& state : snapshot.actors)
 	{
+		if (Find(state.id) == nullptr)
+		{
+			mActors.emplace(state.id, std::make_unique<FActor>(state.def));
+		}
 		FActor& actor = *Find(state.id);
+		actor.def = state.def;
 		mSessions.erase(state.id);
 		mGrid.MoveUnitToTile(state.cell, &actor.entity);
 		actor.cell = state.cell;
@@ -119,12 +159,21 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 		actor.scripted = state.scripted;
 		actor.scriptInterruptible = state.scriptInterruptible;
 		actor.held.clear(); // no key is down after a load
+		actor.queued.reset();
 		actor.lastStep = kNever;
 		actor.nextStep = 0;
 	}
 	for (const FObjectState& state : snapshot.objects)
 	{
-		FObject& object = *mObjects.at(state.id);
+		const auto [it, added] = mObjects.try_emplace(state.id);
+		if (added)
+		{
+			it->second = std::make_unique<FObject>(state.def);
+		}
+		FObject& object = *it->second;
+		auto condition = std::move(object.def.condition); // the client's function stays
+		object.def = state.def;
+		object.def.condition = std::move(condition);
 		object.cell = state.cell;
 		object.from = state.duration == 0 ? state.cell : state.from;
 		object.elapsed = state.elapsed;
@@ -137,6 +186,15 @@ bool FMovementSystem::Load(const FMovementSnapshot& snapshot)
 		{
 			mGrid.MoveUnitToTile(state.cell, &object.entity);
 		}
+	}
+	// A saved interaction replaces the data of the thing's own; its handler stays. One the save does not have is
+	// left alone: a load never takes away a client's function.
+	for (const FInteractionState& state : snapshot.interactions)
+	{
+		FInteractionDef& interaction = mInteractions[state.id];
+		auto handler = std::move(interaction.handler);
+		interaction = state.def;
+		interaction.handler = std::move(handler);
 	}
 	mPaused = snapshot.paused;
 	std::copy(snapshot.locks.begin(), snapshot.locks.end(), std::begin(mLocks));

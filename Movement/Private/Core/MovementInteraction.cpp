@@ -3,7 +3,7 @@
 
 using namespace MovementInternal;
 
-bool FMovementSystem::AddObject(const FObjectDef& def)
+bool FMovementCore::AddObject(const FObjectDef& def)
 {
 	if (def.id == 0 || IsUsed(def.id) || !mGrid.IsValid(def.cell) || (def.blocking && mGrid.IsBlocked(def.cell)))
 	{
@@ -18,7 +18,7 @@ bool FMovementSystem::AddObject(const FObjectDef& def)
 	return true;
 }
 
-bool FMovementSystem::RemoveObject(FThingId id)
+bool FMovementCore::RemoveObject(FThingId id)
 {
 	const auto it = mObjects.find(id);
 	if (it == mObjects.end())
@@ -33,7 +33,7 @@ bool FMovementSystem::RemoveObject(FThingId id)
 	return true;
 }
 
-bool FMovementSystem::SetObjectBlocking(FThingId id, bool blocking)
+bool FMovementCore::SetObjectBlocking(FThingId id, bool blocking)
 {
 	const auto it = mObjects.find(id);
 	if (it == mObjects.end())
@@ -57,7 +57,7 @@ bool FMovementSystem::SetObjectBlocking(FThingId id, bool blocking)
 	return true;
 }
 
-bool FMovementSystem::GetObjectCell(FThingId id, FCell& cell) const
+bool FMovementCore::GetObjectCell(FThingId id, FCell& cell) const
 {
 	const auto it = mObjects.find(id);
 	if (it == mObjects.end())
@@ -68,12 +68,12 @@ bool FMovementSystem::GetObjectCell(FThingId id, FCell& cell) const
 	return true;
 }
 
-bool FMovementSystem::IsUsed(FThingId id) const
+bool FMovementCore::IsUsed(FThingId id) const
 {
 	return mActors.contains(id) || mObjects.contains(id);
 }
 
-bool FMovementSystem::SetInteraction(FThingId id, FInteractionDef def)
+bool FMovementCore::SetInteraction(FThingId id, FInteractionDef def)
 {
 	if (!IsUsed(id))
 	{
@@ -83,13 +83,13 @@ bool FMovementSystem::SetInteraction(FThingId id, FInteractionDef def)
 	return true;
 }
 
-bool FMovementSystem::ClearInteraction(FThingId id)
+bool FMovementCore::ClearInteraction(FThingId id)
 {
 	return mInteractions.erase(id) != 0;
 }
 
 // The best target on one cell: highest priority, then lowest id. 0 when there is none.
-FThingId FMovementSystem::TargetOn(FCell cell, FThingId self, bool sameCell) const
+FThingId FMovementCore::TargetOn(FCell cell, FThingId self, bool sameCell) const
 {
 	FThingId best = 0;
 	int32 bestPriority = 0;
@@ -111,7 +111,7 @@ FThingId FMovementSystem::TargetOn(FCell cell, FThingId self, bool sameCell) con
 }
 
 // The facing cells, nearest first, then the actor's own cell.
-FThingId FMovementSystem::FindInteractable(FThingId actorId) const
+FThingId FMovementCore::FindInteractable(FThingId actorId) const
 {
 	const FActor* actor = Find(actorId);
 	if (actor == nullptr)
@@ -139,7 +139,7 @@ FThingId FMovementSystem::FindInteractable(FThingId actorId) const
 	return TargetOn(actor->cell, actorId, true);
 }
 
-FInteractionResult FMovementSystem::Interact(FThingId actorId)
+FInteractionResult FMovementCore::Interact(FThingId actorId)
 {
 	const FActor* actor = Find(actorId);
 	if (actor == nullptr)
@@ -165,7 +165,7 @@ FInteractionResult FMovementSystem::Interact(FThingId actorId)
 	const FThingId target = FindInteractable(actorId);
 	if (target == 0)
 	{
-		return {EInteractResult::NothingFound, 0};
+		return PushAhead(*Find(actorId));
 	}
 	for (const auto& [other, session] : mSessions)
 	{
@@ -205,19 +205,19 @@ FInteractionResult FMovementSystem::Interact(FThingId actorId)
 	return {EInteractResult::Started, target};
 }
 
-bool FMovementSystem::FinishInteraction(FThingId actorId, bool succeeded)
+bool FMovementCore::FinishInteraction(FThingId actorId, bool succeeded)
 {
 	const bool ended = EndSession(actorId, succeeded);
 	Dispatch();
 	return ended;
 }
 
-bool FMovementSystem::IsInteracting(FThingId actorId) const
+bool FMovementCore::IsInteracting(FThingId actorId) const
 {
 	return mSessions.contains(actorId);
 }
 
-bool FMovementSystem::EndSession(FThingId actorId, bool succeeded)
+bool FMovementCore::EndSession(FThingId actorId, bool succeeded)
 {
 	const auto it = mSessions.find(actorId);
 	if (it == mSessions.end())
@@ -239,7 +239,7 @@ bool FMovementSystem::EndSession(FThingId actorId, bool succeeded)
 }
 
 // A removed thing ends the sessions it takes part in, as failed.
-void FMovementSystem::EndSessionsWith(FThingId id)
+void FMovementCore::EndSessionsWith(FThingId id)
 {
 	std::vector<FThingId> actors;
 	for (const auto& [actorId, session] : mSessions)
@@ -255,7 +255,7 @@ void FMovementSystem::EndSessionsWith(FThingId id)
 	}
 }
 
-void FMovementSystem::EmitInteraction(EMovementEvent type, const FActor& actor, FThingId target, int32 kind,
+void FMovementCore::EmitInteraction(EMovementEvent type, const FActor& actor, FThingId target, int32 kind,
                                       EMoveResult result)
 {
 	FCell at = actor.cell;

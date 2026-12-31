@@ -1,6 +1,6 @@
 # 39 Movement system (free walking, interaction, pushing)
 
-Status: **implemented** (1.5.0). First user: camp mode (`BattlefieldGame/docs/hellmarch-zero/camp.md`). The API is in
+Status: **implemented** (1.5.0; behaviour revised in 1.6.0, see the second round in the questions file; the package accepts only the same minor version, so a 1.5 user does not get 1.6). First user: camp mode (`BattlefieldGame/docs/hellmarch-zero/camp.md`). The API is in
 `Movement/Public/Core` (`MovementSystem.h`, `MovementTypes.h`), the tests in `MovementTests`, and the choices made while
 building in [39-movement-questions.md](39-movement-questions.md). The plan below is kept as written.
 
@@ -12,6 +12,7 @@ building in [39-movement-questions.md](39-movement-questions.md). The plan below
 | Camp movement | free walking, cell by cell, like an old JRPG: no turns, no movement limit, hold a direction to keep walking |
 | Pushing | the DLL must support it (P6, P7, tests 81-100); the game uses it in a later feature |
 | POSIX terminal | one step per key press; the system's key repeat keeps walking |
+| Pushing, since 1.6.0 | with `Interact`, not by walking into the object; a row weighs the sum of its objects |
 
 ## Responsibilities
 

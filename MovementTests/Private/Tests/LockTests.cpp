@@ -146,8 +146,8 @@ MOVE_TEST(Lock, PressDetails) // 52, 58
 	config.mode = EInputMode::Tap;
 	w.moves.SetInputConfig(config);
 	w.moves.RunScript(1, {EDirection::Right, EDirection::Right}, true);
-	TestEqual(TEXT("tap mid-step"), w.moves.Press(1, EDirection::Down), EMoveResult::Busy);
-	TestTrue(TEXT("a dropped tap leaves the script"), w.moves.IsScripted(1));
+	TestEqual(TEXT("tap mid-step"), w.moves.Press(1, EDirection::Down), EMoveResult::Queued);
+	TestFalse(TEXT("a kept tap ends the script"), w.moves.IsScripted(1));
 
 	config.mode = EInputMode::Hold;
 	w.moves.SetInputConfig(config);
@@ -158,6 +158,7 @@ MOVE_TEST(Lock, PressDetails) // 52, 58
 			w.moves.Lock(1, ELockReason::Dialog);
 		}
 	});
+	w.moves.RunScript(1, {EDirection::Right, EDirection::Right}, true);
 	TestEqual(TEXT("a lock from the listener counts"), w.moves.Press(1, EDirection::Down), EMoveResult::Locked);
 	return true;
 }

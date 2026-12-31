@@ -216,7 +216,7 @@ MOVE_TEST(Input, PauseAndListeners) // 23, 40
 	kept.moves.Press(1, EDirection::Right);
 	kept.moves.SetPaused(false);
 	kept.moves.Advance(0.05);
-	TestEqual(TEXT("still held: walks"), kept.X(), 1);
+	TestEqual(TEXT("still held: press again"), kept.X(), 0);
 
 	w.moves.Subscribe([&](const FMovementEvent& e)
 	{

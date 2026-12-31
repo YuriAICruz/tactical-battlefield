@@ -76,7 +76,7 @@ MOVE_TEST(Timing, SpeedPerActorAndChangeable) // 35, 36, 38
 
 	w.moves.SetSpeedScale(1, 2.0);
 	w.moves.Advance(0.199);
-	TestTrue(TEXT("change waits for the next step"), w.moves.IsMoving(1));
+	TestFalse(TEXT("change applies to this step"), w.moves.IsMoving(1));
 	w.moves.Advance(0.001);
 	w.moves.RequestMove(1, EDirection::Right);
 	w.moves.Advance(0.2);
@@ -90,7 +90,7 @@ MOVE_TEST(Timing, SpeedPerActorAndChangeable) // 35, 36, 38
 	w.moves.RequestMove(1, EDirection::Right);
 	TestTrue(TEXT("run mode"), w.moves.SetRunning(1, true));
 	w.moves.Advance(0.399);
-	TestTrue(TEXT("this step still walks, scale unchanged"), w.moves.IsMoving(1));
+	TestFalse(TEXT("this step already runs"), w.moves.IsMoving(1));
 	w.moves.Advance(0.001);
 	w.moves.RequestMove(1, EDirection::Down);
 	w.moves.Advance(0.1);

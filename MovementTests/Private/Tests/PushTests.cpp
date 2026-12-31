@@ -36,11 +36,18 @@ std::vector<uint32> Occupancy(const FWorld& w)
 	return ids;
 }
 
+// The actor turns that way and uses the interact button, which pushes.
+EInteractResult Push(FWorld& w, EDirection direction = EDirection::Right)
+{
+	w.moves.Face(1, direction);
+	return w.moves.Interact(1).result;
+}
+
 // The push to the right from (0,0) is refused with `reason`, and nothing changes.
 bool Refused(FWorld& w, EMoveResult reason)
 {
 	const std::vector<uint32> before = Occupancy(w);
-	const bool result = w.moves.RequestMove(1, EDirection::Right) == EMoveResult::PushFailed;
+	const bool result = Push(w) == EInteractResult::PushFailed;
 	bool reported = false;
 	for (const FMovementEvent& e : w.events)
 	{
@@ -56,7 +63,7 @@ MOVE_TEST(Push, OneCellAndFollow) // 81, 82, 83, 100, 107
 	FWorld w;
 	w.Add(1, 0, 0);
 	Crate(w, kCrate, 1, 0);
-	TestEqual(TEXT("step"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Started);
+	TestEqual(TEXT("step"), Push(w), EInteractResult::Pushed);
 	TestTrue(TEXT("crate on"), CrateAt(w, kCrate, 2, 0));
 	TestTrue(TEXT("actor follows"), w.At(1, 1, 0));
 	TestFalse(TEXT("old cell free"), w.grid.IsBlocked(0, 0));
@@ -75,7 +82,7 @@ MOVE_TEST(Push, NotIntoWallOrOutside) // 84, 85, 99, 108
 	FWorld edge;
 	edge.Add(1, 3, 0);
 	Crate(edge, kCrate, 4, 0);
-	TestEqual(TEXT("edge"), edge.moves.RequestMove(1, EDirection::Right), EMoveResult::PushFailed);
+	TestEqual(TEXT("edge"), Push(edge), EInteractResult::PushFailed);
 	TestTrue(TEXT("unmoved"), edge.At(1, 3, 0) && CrateAt(edge, kCrate, 4, 0));
 	return true;
 }
@@ -103,12 +110,13 @@ MOVE_TEST(Push, Permissions) // 88, 89
 	Crate(w, kCrate, 1, 0, true, false);
 	TestTrue(TEXT("immovable"), Refused(w, EMoveResult::Immovable));
 	w.moves.SetObjectMovable(kCrate, true);
-	TestEqual(TEXT("movable now"), w.moves.RequestMove(1, EDirection::Right), EMoveResult::Started);
+	TestEqual(TEXT("movable now"), Push(w), EInteractResult::Pushed);
 
 	FWorld statue;
 	statue.Add(1, 0, 0);
 	Crate(statue, kCrate, 1, 0, false);
 	TestEqual(TEXT("not a pushed thing"), statue.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
+	TestEqual(TEXT("nothing to push"), Push(statue), EInteractResult::NothingFound);
 	TestEqual(TEXT("no push report"), statue.Count(EMovementEvent::PushFailed), 0); // nothing there to push
 	TestTrue(TEXT("statue stays"), CrateAt(statue, kCrate, 1, 0));
 
@@ -119,6 +127,7 @@ MOVE_TEST(Push, Permissions) // 88, 89
 	TestTrue(TEXT("added"), weak.moves.AddActor(def));
 	Crate(weak, kCrate, 1, 0);
 	TestEqual(TEXT("actor cannot push"), weak.moves.RequestMove(1, EDirection::Right), EMoveResult::Blocked);
+	TestEqual(TEXT("nor with the button"), Push(weak), EInteractResult::NothingFound);
 	return true;
 }
 
@@ -127,7 +136,7 @@ MOVE_TEST(Push, OneCoordinatedOperation) // 90
 	FWorld w;
 	w.Add(1, 0, 0, 0.4);
 	Crate(w, kCrate, 1, 0);
-	w.moves.RequestMove(1, EDirection::Right);
+	Push(w);
 	w.moves.Advance(0.2);
 	double ax = 0, ay = 0, cx = 0, cy = 0;
 	w.moves.GetVisualPosition(1, ax, ay);
@@ -157,7 +166,7 @@ MOVE_TEST(Push, ObjectRemovedMidPush) // 114
 	FWorld w;
 	w.Add(1, 0, 0, 0.4);
 	Crate(w, kCrate, 1, 0);
-	w.moves.RequestMove(1, EDirection::Right);
+	Push(w);
 	TestTrue(TEXT("removed"), w.moves.RemoveObject(kCrate));
 	TestFalse(TEXT("cell freed"), w.grid.IsBlocked(2, 0));
 	FCell gone;
