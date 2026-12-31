@@ -102,8 +102,9 @@ public:
 	FEconomyResult Earn(const std::string& storage, const std::string& source, const std::vector<FQuantity>& amounts,
 		const std::string& requestKey = {});
 
-	/** Several costs and rewards as one record: all of them, or (when partial) as much of each as possible. A refusal
-	 * for lack of resources lists what is missing in `left`. */
+	/** Several costs and rewards as one record: all of them, or (when partial) as much of each cost as possible, with
+	 * every reward cut to the paid share of the least paid cost resource, rounded down. What was not paid or given, and
+	 * what a refusal for lack of resources is missing, is listed in `left`. */
 	FEconomyResult Exchange(const FExchange& request);
 
 	// Controls. Frozen state changes and corrections need who and why, and are recorded.
@@ -193,7 +194,9 @@ public:
 	static std::optional<int64_t> ParseAmount(const FResourceDef& definition, const std::string& text);
 
 	// Records
-	FEconomyState Export() const;
+	/** A copy of everything. With `afterId`, its ledger holds only the records after that id, so a store that already
+	 * has the earlier ones does not copy them again; Import refuses such a part. */
+	FEconomyState Export(int64_t afterId = 0) const;
 	/** Replaces everything. CorruptData, with nothing changed, for records that contradict each other: an unknown
 	 * version, a broken hash chain, balances that are not the sum of the ledger, or a reference to nothing. */
 	EEconomyError Import(const FEconomyState& state);
@@ -252,7 +255,7 @@ private:
 	void Notify(const FEconomyResult& result);
 
 	mutable std::mutex mMutex;
-	FEconomyState mState;
+	mutable FEconomyState mState; // Export() sets the older history aside while it copies, under the lock
 	std::map<std::string, int64_t> mRequests; // request key -> transaction id
 	std::map<std::string, std::vector<size_t>> mHistory; // account -> ledger positions
 	std::map<int64_t, int64_t> mRefunded; // purchase id -> quantity already refunded

@@ -198,6 +198,7 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 	transaction.requestKey = request.requestKey;
 	transaction.requestHash = hash;
 	std::vector<FQuantity> left;
+	std::map<std::string, std::pair<int64_t, int64_t>> shares; // cost resource -> (paid, asked)
 	FChanges pending; // what this request has planned so far
 
 	const auto move = [&](const std::string& from, const std::string& to, const std::string& resource, int64_t amount)
@@ -327,6 +328,9 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 				spendable = std::max<int64_t>(most - already, 0);
 			}
 			const int64_t paid = std::min(amount, spendable);
+			std::pair<int64_t, int64_t>& share = shares[cost.resource];
+			share.first = EconomyUtil::AddSaturated(share.first, paid);
+			share.second = EconomyUtil::AddSaturated(share.second, amount);
 			if (paid < amount)
 			{
 				left.push_back({cost.resource, amount - paid});
@@ -360,6 +364,14 @@ FEconomyResult FEconomy::ExchangeLocked(const FExchange& request)
 		int64_t given = reward.amount;
 		if (request.partial)
 		{
+			for (const auto& [resource, share] : shares) // as much as the least paid cost earns, rounded down
+			{
+				if (share.first < share.second)
+				{
+					given = std::min(given,
+						EconomyMath::MulDiv(reward.amount, share.first, share.second).value_or(0));
+				}
+			}
 			given = std::min(given, RoomLocked(request.storage, reward.resource, pending));
 			if (!request.counterparty.empty())
 			{

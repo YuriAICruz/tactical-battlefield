@@ -284,10 +284,23 @@ int64_t FEconomy::GetTick() const
 	return mState.tick;
 }
 
-FEconomyState FEconomy::Export() const
+FEconomyState FEconomy::Export(int64_t afterId) const
 {
 	std::lock_guard<std::mutex> lock(mMutex);
-	return mState;
+	const size_t skip = std::min(static_cast<size_t>(std::max<int64_t>(afterId, 0)), mState.ledger.size());
+	/** Holds the history out of the state while the rest is copied; puts it back even if the copy throws. */
+	struct FAside
+	{
+		std::vector<FTransaction>& live;
+		std::vector<FTransaction> held;
+		explicit FAside(std::vector<FTransaction>& ledger) : live(ledger) { live.swap(held); }
+		~FAside() { live.swap(held); }
+	};
+	const FAside aside(mState.ledger);
+	FEconomyState state = mState;
+	// A record's id is its position plus one (Import refuses anything else), so `skip` leaves out the ids up to afterId.
+	state.ledger.assign(aside.held.begin() + static_cast<std::ptrdiff_t>(skip), aside.held.end());
+	return state;
 }
 
 EEconomyError FEconomy::Import(const FEconomyState& state)
