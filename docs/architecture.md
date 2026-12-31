@@ -7,8 +7,8 @@ plantuml file `architecture.puml` (first diagram: layering; second diagram: the 
 Dependencies only point downwards: `FGrid` knows nothing about battles, `FBaseUnit` knows nothing about
 the controller, and the controller is the only place where the pieces are combined.
 
-The economy is a third library, `Economy.dll` (`Economy/` folder), which nothing here depends on: see
-[economy.md](economy.md).
+Two libraries stand alone, and nothing here depends on them: `Economy.dll` (`Economy/` folder, [economy.md](economy.md))
+and `Dialog.dll` (`Dialog/` folder, [dialog.md](dialog.md)).
 
 The grid is its own library, `Grid.dll` (`Grid/` folder). `Battlefield.dll` links it publicly, because
 `FBaseUnit` derives from `FGridEntity` and the controller and queries expose `FGrid`. `Grid.dll` depends on nothing.
@@ -84,9 +84,8 @@ All events are `std::function` members that may be left empty.
   `GRID_EXPORTS` while building it, `GRID_STATIC` to compile it in. `BATTLEFIELD_STATIC` does not imply it: Grid is a
   shared target in CMake, so a client that wants everything static compiles `Grid/Private` too and defines both. The
   fixed-width aliases (`int32`, `uint8`…) and the C4251 pragma are defined once, in `GridTypes.h`.
-* A client needs both DLLs next to its executable (`Battlefield.dll` and `Grid.dll`).
-* `Dialog.dll` (`Dialog/` folder, [dialog.md](dialog.md)) is separate: it depends on neither, and a client that runs
-  conversations copies it too.
+* A client of the battle needs `Battlefield.dll` and `Grid.dll` next to its executable.
+* `Movement.dll`, `Dialog.dll` and `Economy.dll` are separate: a client copies the ones it links.
 * The API is a C++ API (classes with STL members), so client and DLL must be built with the same compiler and
   the same (dynamic) C runtime. Warning C4251 is silenced for that reason.
 * The tests DLL, by contrast, exposes a flat **C** API (see [testing.md](testing.md)) that any language can call.
