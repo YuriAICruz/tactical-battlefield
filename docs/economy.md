@@ -31,7 +31,9 @@ W --> S : (kind, key, data) rows
 * Every change is atomic: all of it happens or none of it.
 * A request key makes a change happen once; the same key for another request is `DuplicateRequest`. A repeat gets the
   first result even if a rule added since would refuse it.
-* A partial exchange pays as much as it can while leaving room for the fee, and reports the rest.
+* A partial exchange pays as much of each cost as it can while leaving room for the fee, cuts every reward to the paid
+  share of the least paid cost (rounded down), and reports the rest.
+* A discount never takes a price below what the merchant pays back for the same goods, or below the line's `min`.
 * `ReplaceSchedule` changes a running schedule's terms and keeps its next tick, pause, order and debts.
 * A refusal is an `EEconomyError`, never an exception.
 * Beside grants and transfers: sources with a limit, freezing, limits per transaction and per period, fees, admin
@@ -50,7 +52,8 @@ The game keeps them in the table `econ_record` of its save.
 
 * Time is in ticks the client advances; there is no wall clock.
 * At most 1,000 catch-up runs of a schedule per advance.
-* An `Export` copies the whole ledger.
+* `Export()` copies the whole ledger. A store that already has the older records passes the last id it wrote,
+  `Export(afterId)`, and gets only the newer ones; such a part cannot be imported.
 
 The design and the decisions taken are in [features/38-economy-system.md](features/38-economy-system.md) and
 [features/38-economy-decisions.md](features/38-economy-decisions.md).
