@@ -32,21 +32,32 @@ EMoveResult Why(const FWorld& w)
 	return reason;
 }
 
-EMoveResult Right(FWorld& w)
+// The actor turns that way and uses the interact button, which pushes.
+EInteractResult Push(FWorld& w, FThingId actor, EDirection direction)
 {
-	return w.moves.RequestMove(1, EDirection::Right);
+	w.moves.Face(actor, direction);
+	return w.moves.Interact(actor).result;
+}
+
+EInteractResult Right(FWorld& w)
+{
+	return Push(w, 1, EDirection::Right);
 }
 }
 
 MOVE_TEST(AdvancedPush, Chain) // 91
 {
 	FWorld w;
-	w.Add(1, 0, 0);
+	FActorDef strong;
+	strong.id = 1;
+	strong.cell = FCell(0, 0);
+	strong.strength = 2; // a row weighs the sum of its objects
+	w.moves.AddActor(strong);
 	w.moves.AddObject(Block(10, 1, 0));
 	w.moves.AddObject(Block(11, 2, 0));
-	TestEqual(TEXT("off by default"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("off by default"), Right(w), EInteractResult::PushFailed);
 	w.moves.SetMaxPushChain(2);
-	TestEqual(TEXT("two"), Right(w), EMoveResult::Started);
+	TestEqual(TEXT("two"), Right(w), EInteractResult::Pushed);
 	TestTrue(TEXT("all moved"), w.At(1, 1, 0) && ObjectAt(w, 10, 2, 0) && ObjectAt(w, 11, 3, 0));
 	TestEqual(TEXT("an event each"), w.Count(EMovementEvent::ObjectPushed), 2);
 	return true;
@@ -61,13 +72,13 @@ MOVE_TEST(AdvancedPush, ChainAllOrNothing) // 92
 	FObjectDef stuck = Block(11, 2, 0);
 	stuck.movable = false;
 	w.moves.AddObject(stuck);
-	TestEqual(TEXT("second stuck"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("second stuck"), Right(w), EInteractResult::PushFailed);
 	TestEqual(TEXT("why"), Why(w), EMoveResult::Immovable);
 	TestTrue(TEXT("nothing moved"), w.At(1, 0, 0) && ObjectAt(w, 10, 1, 0) && ObjectAt(w, 11, 2, 0));
 	w.moves.SetObjectMovable(11, true);
 	w.moves.AddObject(Block(12, 3, 0));
 	w.moves.AddObject(Block(13, 4, 0));
-	TestEqual(TEXT("too long"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("too long"), Right(w), EInteractResult::PushFailed);
 	TestEqual(TEXT("blocked"), Why(w), EMoveResult::Blocked);
 	TestTrue(TEXT("still nothing"), ObjectAt(w, 10, 1, 0) && ObjectAt(w, 12, 3, 0));
 	return true;
@@ -80,13 +91,13 @@ MOVE_TEST(AdvancedPush, HeavyNeedsStrengthOrHelp) // 93, 96
 	FObjectDef boulder = Block(10, 1, 1);
 	boulder.weight = 2;
 	w.moves.AddObject(boulder);
-	TestEqual(TEXT("alone"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("alone"), Right(w), EInteractResult::PushFailed);
 	TestEqual(TEXT("why"), Why(w), EMoveResult::TooHeavy);
 	w.Add(2, 1, 0); // above the boulder, facing down
 	w.moves.Lock(2, ELockReason::Dialog);
-	TestEqual(TEXT("a busy helper does not count"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("a busy helper does not count"), Right(w), EInteractResult::PushFailed);
 	w.moves.Unlock(2, ELockReason::Dialog);
-	TestEqual(TEXT("with help"), Right(w), EMoveResult::Started);
+	TestEqual(TEXT("with help"), Right(w), EInteractResult::Pushed);
 	TestTrue(TEXT("moved"), ObjectAt(w, 10, 2, 1) && w.At(2, 1, 0));
 	return true;
 }
@@ -98,21 +109,21 @@ MOVE_TEST(AdvancedPush, DirectionAndFloor) // 94, 95
 	FObjectDef cart = Block(10, 1, 0);
 	cart.pushDirections = DirectionBit(EDirection::Down);
 	w.moves.AddObject(cart);
-	TestEqual(TEXT("wrong side"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("wrong side"), Right(w), EInteractResult::PushFailed);
 	TestEqual(TEXT("why"), Why(w), EMoveResult::NotAllowed);
 	w.moves.RemoveObject(10);
 
 	FObjectDef raft = Block(11, 1, 0);
 	raft.allowedTags = {7};
 	w.moves.AddObject(raft);
-	TestEqual(TEXT("dry floor"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("dry floor"), Right(w), EInteractResult::PushFailed);
 	w.grid.SetTileTag(2, 0, 7);
-	TestEqual(TEXT("water"), Right(w), EMoveResult::Started);
+	TestEqual(TEXT("water"), Right(w), EInteractResult::Pushed);
 	TestTrue(TEXT("on the water"), ObjectAt(w, 11, 2, 0));
 	cart.cell = FCell(1, 1);
 	w.moves.AddObject(cart);
 	w.moves.Teleport(1, FCell(1, 0));
-	TestEqual(TEXT("allowed side"), w.moves.RequestMove(1, EDirection::Down), EMoveResult::Started);
+	TestEqual(TEXT("allowed side"), Push(w, 1, EDirection::Down), EInteractResult::Pushed);
 	TestTrue(TEXT("cart down"), ObjectAt(w, 10, 1, 2));
 	return true;
 }
@@ -126,13 +137,13 @@ MOVE_TEST(AdvancedPush, LockedAndCondition) // 96, 97
 	block.locked = true;
 	block.condition = [&](const FPushContext& c) { return open && c.actor == 1 && c.to == FCell(2, 0); };
 	w.moves.AddObject(block);
-	TestEqual(TEXT("locked"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("locked"), Right(w), EInteractResult::PushFailed);
 	TestEqual(TEXT("why locked"), Why(w), EMoveResult::Locked);
 	w.moves.SetObjectLocked(10, false);
-	TestEqual(TEXT("condition"), Right(w), EMoveResult::PushFailed);
+	TestEqual(TEXT("condition"), Right(w), EInteractResult::PushFailed);
 	TestEqual(TEXT("why refused"), Why(w), EMoveResult::NotAllowed);
 	open = true;
-	TestEqual(TEXT("open"), Right(w), EMoveResult::Started);
+	TestEqual(TEXT("open"), Right(w), EInteractResult::Pushed);
 	TestTrue(TEXT("pushed"), ObjectAt(w, 10, 2, 0));
 	return true;
 }
@@ -152,8 +163,8 @@ MOVE_TEST(AdvancedPush, TwoPushersAndStrength) // 93
 	right.weight = 3;
 	w.moves.AddObject(left);
 	w.moves.AddObject(right);
-	TestEqual(TEXT("weak one"), w.moves.RequestMove(2, EDirection::Right), EMoveResult::PushFailed);
-	TestEqual(TEXT("strong one"), Right(w), EMoveResult::Started);
+	TestEqual(TEXT("weak one"), Push(w, 2, EDirection::Right), EInteractResult::PushFailed);
+	TestEqual(TEXT("strong one"), Right(w), EInteractResult::Pushed);
 	TestTrue(TEXT("only his"), ObjectAt(w, 10, 2, 0) && ObjectAt(w, 11, 1, 2));
 	return true;
 }

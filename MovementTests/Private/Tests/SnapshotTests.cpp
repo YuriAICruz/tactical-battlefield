@@ -30,7 +30,8 @@ MOVE_TEST(Snapshot, PositionFacingAndMotion) // 118
 {
 	FScene a;
 	a.moves.Face(2, EDirection::Left);
-	a.moves.RequestMove(1, EDirection::Right); // pushes the crate
+	a.moves.Face(1, EDirection::Right);
+	a.moves.Interact(1); // pushes the crate
 	a.moves.Advance(0.1);
 	const FMovementSnapshot saved = a.moves.Save();
 
