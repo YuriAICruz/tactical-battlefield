@@ -116,6 +116,34 @@ bool CorruptDataDetectedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(ExportOfTheNewRecordsTest) // decision 14
+bool ExportOfTheNewRecordsTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Busy(economy);
+	const FEconomyState whole = economy.Export();
+	const int64_t last = whole.ledger.back().id;
+	const FEconomyState part = economy.Export(last - 2);
+	TestTrue(TEXT("Only the newer records"), part.ledger.size() == 2 && part.ledger.front().id == last - 1 &&
+		part.ledger.back().id == last);
+	TestTrue(TEXT("Everything else"), part.balances == whole.balances && part.tick == whole.tick &&
+		part.loans.size() == whole.loans.size() && part.schedules.size() == whole.schedules.size() &&
+		part.marketSeed == whole.marketSeed);
+	TestTrue(TEXT("Nothing newer"), economy.Export(last).ledger.empty() && economy.Export(last + 5).ledger.empty());
+	TestEqual(TEXT("From the start"), economy.Export(-1).ledger.size(), whole.ledger.size());
+	const std::vector<FEconomyRow> fromPart = EconomyRows::Write(part, last - 2);
+	const std::vector<FEconomyRow> fromWhole = EconomyRows::Write(whole, last - 2);
+	bool same = fromPart.size() == fromWhole.size();
+	for (size_t i = 0; same && i < fromPart.size(); ++i)
+	{
+		same = fromPart[i].key == fromWhole[i].key && fromPart[i].data == fromWhole[i].data;
+	}
+	TestTrue(TEXT("The same rows"), same);
+	FEconomy target;
+	TestTrue(TEXT("A part does not load"), target.Import(part) == EEconomyError::CorruptData);
+	return true;
+}
+
 ECONOMY_TEST(RowsRoundTripTest) // T77 as rows, for a store
 bool RowsRoundTripTest::RunTest(const FString& Parameters)
 {

@@ -115,12 +115,12 @@ bool DiscountsTest::RunTest(const FString& Parameters)
 	economy.SetDiscount(Discount("half", 0));
 	TestEqual(TEXT("0%"), Cost(economy), int64_t(10));
 	economy.SetDiscount(Discount("half", 10000));
-	TestEqual(TEXT("100%"), Cost(economy), int64_t(0));
+	TestEqual(TEXT("100%, held at what the smith pays"), Cost(economy), int64_t(4));
 	economy.RemoveDiscount("half");
 	economy.SetDiscount(Discount("coupon", 0, 3));
 	TestEqual(TEXT("Fixed"), Cost(economy, 2), int64_t(17));
 	economy.SetDiscount(Discount("coupon", 0, 99));
-	TestEqual(TEXT("Never below 0"), Cost(economy), int64_t(0));
+	TestEqual(TEXT("Never below what the smith pays"), Cost(economy), int64_t(4));
 	FDiscount other = Discount("coupon", 0, 3);
 	other.customer = "someone";
 	economy.SetDiscount(other);
@@ -157,6 +157,32 @@ bool DiscountRespectsMinimumTest::RunTest(const FString& Parameters)
 		economy.Grant("player", {{"sword", 1}});
 	}
 	TestEqual(TEXT("Held at the minimum"), Cost(economy), int64_t(6));
+	return true;
+}
+
+ECONOMY_TEST(DiscountNeverBeatsTheBuyBackTest) // decision 13
+bool DiscountNeverBeatsTheBuyBackTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	FPrice price;
+	Shop(economy, &price);
+	economy.SetDiscount(Discount("free", 10000));
+	TestEqual(TEXT("Held at what the smith pays"), Cost(economy), int64_t(4));
+	TestEqual(TEXT("For several"), Cost(economy, 3), int64_t(12));
+
+	price.buy = {{"coins", 10}};
+	price.sell = {{"coins", 8}};
+	price.stepBp = 1000;
+	economy.SetPrice(price);
+	TestEqual(TEXT("Each step: 8 + 8 + 9"), Cost(economy, 3), int64_t(25));
+	TestTrue(TEXT("Bought"), bool(economy.Purchase("player", "smith", "sword", 3)));
+	TestTrue(TEXT("Sold back"), bool(economy.Sell("player", "smith", "sword", 3)));
+	TestEqual(TEXT("Nothing gained"), Held(economy, "player"), int64_t(100));
+
+	price.sell.clear();
+	price.stepBp = 0;
+	economy.SetPrice(price);
+	TestEqual(TEXT("Nothing is bought back, so free"), Cost(economy), int64_t(0));
 	return true;
 }
 
