@@ -8,6 +8,14 @@ add_library(BattlefieldTests SHARED
   Private/Tests/BattlefieldFlowTests.cpp
   Private/Tests/BattlefieldQueryTests.cpp
   Private/Tests/CampaignTests.cpp
+  Private/Tests/EconomyControlTests.cpp
+  Private/Tests/EconomyLoanTests.cpp
+  Private/Tests/EconomyMarketTests.cpp
+  Private/Tests/EconomyRecordTests.cpp
+  Private/Tests/EconomyResourceTests.cpp
+  Private/Tests/EconomyStorageTests.cpp
+  Private/Tests/EconomyTransactionTests.cpp
+  Private/Tests/EconomyWorldTests.cpp
   Private/Tests/GridTests.cpp
   Private/Tests/LogTests.cpp
   Private/Tests/TeamTests.cpp
@@ -31,7 +39,8 @@ target_include_directories(BattlefieldTests
   PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/Public
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Private)
 
-target_link_libraries(BattlefieldTests PUBLIC Battlefield)
+find_package(Threads REQUIRED) # the economy's concurrency test
+target_link_libraries(BattlefieldTests PUBLIC Battlefield PRIVATE Economy Threads::Threads)
 target_compile_definitions(BattlefieldTests PRIVATE BATTLEFIELDTESTS_EXPORTS)
 
 # C4100/C4189: the transpiled tests keep the original `Parameters` argument and a few unused locals.

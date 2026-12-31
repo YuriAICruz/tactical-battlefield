@@ -16,8 +16,13 @@ libraries on other platforms) without Unreal installed.
 |---|---|---|
 | [`Grid/`](../Grid) | `Grid.dll` (+ `GridStandaloneTests.exe`) | The tile grid on its own: tiles, pathing, line of sight and fire, unit placement, `FGridEntity`, `ETeams`, grid↔world maths and a log sink. No dependency on Battlefield. |
 | [`Battlefield/`](../Battlefield) | `Battlefield.dll` | The game core: units, teams, battle controller, queries, events. Links `Grid.dll`. |
-| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | The 339 automation tests (166 transpiled from `Source/Battlefield/Private/Tests` + the tests added per feature, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
-| [`GridTests/`](../GridTests) | `GridTests.dll` (+ `GridTestRunner.exe`) | The automation tests of `Grid.dll` alone (93 tests, links `Grid` only, see [testing.md](testing.md)), same C API shape and runner flags as `BattlefieldTests`. |
+| [`BattlefieldTests/`](../BattlefieldTests) | `BattlefieldTests.dll` (+ `BattlefieldTestRunner.exe`) | 566 automation tests (the 166 transpiled from `Source/Battlefield/Private/Tests`, the tests added per feature and those of `Economy.dll`, see [testing.md](testing.md)), exposed through a small C API, plus a console host that runs them. |
+| [`GridTests/`](../GridTests) | `GridTests.dll` (+ `GridTestRunner.exe`) | The automation tests of `Grid.dll` alone (143 tests, links `Grid` only, see [testing.md](testing.md)), same C API shape and runner flags as `BattlefieldTests`. |
+| [`Movement/`](../Movement) | `Movement.dll` | Free walking outside battle. Links `Grid.dll` only. |
+| [`MovementTests/`](../MovementTests) | `MovementTests.dll` (+ `MovementTestRunner.exe`) | 98 tests of `Movement.dll`. |
+| [`Dialog/`](../Dialog) | `Dialog.dll` | Conversations, see [dialog.md](dialog.md). Depends on nothing. |
+| [`DialogTests/`](../DialogTests) | `DialogTests.dll` (+ `DialogTestRunner.exe`) | 94 tests of `Dialog.dll`. |
+| [`Economy/`](../Economy) | `Economy.dll` | Resources, accounts and a ledger, see [economy.md](economy.md). Depends on nothing. Its tests are in `BattlefieldTests`. |
 
 ```
 BattlefieldCpp/
@@ -39,10 +44,13 @@ BattlefieldCpp/
 │  │  ├─ Enums/                EBattleAction
 │  │  └─ Events/               event payload structs
 │  └─ Private/                 implementation files
+├─ Movement/, MovementTests/   Movement.dll and its tests
+├─ Dialog/, DialogTests/       Dialog.dll and its tests
+├─ Economy/                    Economy.dll (tested by BattlefieldTests)
 ├─ BattlefieldTests/           PROJECT 2 – the tests DLL
 │  ├─ Public/BattlefieldTests.h   C API of the DLL
 │  ├─ Private/Framework/          automation-test shim + exported entry points
-│  ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Campaign, History and Flow tests
+│  ├─ Private/Tests/              Actor, Team, Grid, Controller, Query, Text, Campaign, History, Flow, Spatial and Economy tests
 │  └─ Runner/main.cpp             console host for the DLL
 └─ GridTests/                  PROJECT 3 – the Grid tests DLL (links Grid only)
    ├─ Public/GridTests.h          C API of the DLL (GT_*)
