@@ -14,6 +14,7 @@ add_library(MovementTests SHARED
   Private/Tests/PushTests.cpp
   Private/Tests/AdvancedPushTests.cpp
   Private/Tests/SnapshotTests.cpp
+  Private/Tests/AnswerTests.cpp
 )
 
 target_include_directories(MovementTests

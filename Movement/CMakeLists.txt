@@ -2,6 +2,7 @@
 # Battlefield.
 
 add_library(Movement SHARED
+  Private/Core/MovementFacade.cpp
   Private/Core/MovementSystem.cpp
   Private/Core/MovementInput.cpp
   Private/Core/MovementScript.cpp
