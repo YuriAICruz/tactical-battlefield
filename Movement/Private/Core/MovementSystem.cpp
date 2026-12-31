@@ -192,7 +192,7 @@ const FMovementCore::FActor* FMovementCore::Find(FThingId id) const
 bool FMovementCore::AddActor(const FActorDef& def)
 {
 	if (def.id == 0 || IsUsed(def.id) ||!Supports(def.eightWayFacing, def.facing) ||
-		!InRange(def.walkDuration) || !InRange(def.runDuration) ||
+		!IsStepTime(def.walkDuration) || !IsStepTime(def.runDuration) ||
 		!mGrid.IsValid(def.cell) || mGrid.IsBlocked(def.cell))
 	{
 		return false;

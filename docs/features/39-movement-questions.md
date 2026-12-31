@@ -29,7 +29,7 @@ recommendation; the rest were kept.
 | Q1 | 1 | Are calls made inside an event listener queued? | Calls run at once. **Events** are queued and delivered in order, after the state is updated |
 | Q2 | 1 | Which way is up? | `Up` is `y - 1`, like the map files |
 | Q3 | 1 | What if the client clears or moves an actor on the grid itself? | The step is refused with `Detached`; the destructor skips that actor |
-| Q4 | 1 | Huge or infinite times? | **changed (1.6.0):** a time over one hour, or infinite, is rejected: `Advance`, `SetDurations`, `SetSpeedScale`, `SetInputConfig` and `AddActor` return false |
+| Q4 | 1 | Huge or infinite times? | **changed (1.6.0):** a time over one hour, or infinite, is rejected, and so is a negative walk or run time: `Advance`, `SetDurations`, `SetSpeedScale`, `SetInputConfig` and `AddActor` return false |
 | Q5 | 1 | "Movement" also names Battlefield's movement points. Rename? | No. `Movement.dll` is walking in free mode; battle movement points stay in `Battlefield` |
 | Q6 | 1 | Move the shared test shim out of `GridTests`? | Not now; `MovementTests` includes it from there |
 | Q7 | 2 | Which event does an interrupted step report? | `MoveFinished`: the actor did arrive. `MoveCancelled` is for teleport and removal |
@@ -52,7 +52,7 @@ recommendation; the rest were kept.
 | Q25 | 7 | Events on special cells | Push events carry the floor tag in `kind`; no extra registry |
 | Q26 | 7 | May a helper push from the side? | Yes: only the pusher's cell is behind the object, so helpers stand beside it |
 | Q27 | 7 | Where do helpers count? | Around the first object of a chain only |
-| Q28 | 8 | What is saved? | **changed (1.6.0):** state and definitions of things and interactions (snapshot version 2); functions are not saved |
+| Q28 | 8 | What is saved? | **changed (1.6.0):** state and definitions of things and interactions (snapshot version 2); functions are not saved, and an interaction the snapshot does not have is left as it is |
 | Q29 | 8 | Keys and interactions after a load | Dropped |
 | Q19 | 5 | Order of targets | Facing cells nearest first, then own cell; on a cell: priority, then lowest id |
 | Q30 | 9 | Hold mode in the game? | **changed (game):** hold mode on Windows. A recording keeps the steps taken, not the keys, so a replay needs no releases or timing |

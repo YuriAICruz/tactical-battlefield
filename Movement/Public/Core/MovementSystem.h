@@ -62,8 +62,9 @@ public:
 
 	// Save and restore. Load adds the saved things that are missing and replaces the definitions and interactions of
 	// those already here, keeping their functions (condition, handler); add a thing before Load, or SetInteraction
-	// after it, to give it one. The saved cells must be free of other things, or it returns false and changes nothing.
-	// Held keys and open interactions are dropped, and no event is sent. Things not in the snapshot are left alone.
+	// after it, to give it one. An interaction the snapshot does not have is
+	// left as it is. The saved cells must be free of other things, or it returns false and changes nothing. Held keys and
+	// open interactions are dropped, and no event is sent. Things not in the snapshot are left alone.
 	FMovementSnapshot Save() const;
 	bool Load(const FMovementSnapshot& snapshot);
 
@@ -108,7 +109,7 @@ public:
 	void SetPaused(bool paused);
 	bool IsPaused() const;
 
-	// Moves time forward. False, and no time passes, for a negative value, NaN or more than an hour (kMaxDuration).
+	// Moves time forward. False, and no time passes, for a negative value, NaN or more than an hour.
 	bool Advance(double seconds);
 
 	bool GetCell(FThingId id, FCell& cell) const;

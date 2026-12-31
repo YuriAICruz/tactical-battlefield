@@ -9,7 +9,7 @@ namespace
 {
 bool Valid(const FActorDef& def, double speed)
 {
-	return InRange(def.walkDuration) && InRange(def.runDuration) && InRange(def.walkDuration / speed) &&
+	return IsStepTime(def.walkDuration) && IsStepTime(def.runDuration) && InRange(def.walkDuration / speed) &&
 		InRange(def.runDuration / speed);
 }
 }
@@ -187,22 +187,14 @@ bool FMovementCore::Load(const FMovementSnapshot& snapshot)
 			mGrid.MoveUnitToTile(state.cell, &object.entity);
 		}
 	}
-	// The saved interactions replace those of the listed things; their handlers stay.
-	std::map<FThingId, std::function<bool(const FInteractionContext&)>> handlers;
-	for (const FThingId id : ids)
-	{
-		const auto it = mInteractions.find(id);
-		if (it != mInteractions.end())
-		{
-			handlers[id] = std::move(it->second.handler);
-			mInteractions.erase(it);
-		}
-	}
+	// A saved interaction replaces the data of the thing's own; its handler stays. One the save does not have is
+	// left alone: a load never takes away a client's function.
 	for (const FInteractionState& state : snapshot.interactions)
 	{
 		FInteractionDef& interaction = mInteractions[state.id];
+		auto handler = std::move(interaction.handler);
 		interaction = state.def;
-		interaction.handler = std::move(handlers[state.id]);
+		interaction.handler = std::move(handler);
 	}
 	mPaused = snapshot.paused;
 	std::copy(snapshot.locks.begin(), snapshot.locks.end(), std::begin(mLocks));

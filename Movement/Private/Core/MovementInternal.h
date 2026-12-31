@@ -34,6 +34,12 @@ inline bool InRange(double seconds)
 	return seconds <= kMaxSeconds;
 }
 
+// A walk or run time. False for a negative one and for NaN.
+inline bool IsStepTime(double seconds)
+{
+	return seconds >= 0.0 && InRange(seconds);
+}
+
 inline bool IsDiagonal(EDirection direction)
 {
 	return static_cast<uint8>(direction) % 2 != 0;

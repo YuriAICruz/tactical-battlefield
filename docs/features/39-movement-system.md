@@ -1,6 +1,6 @@
 # 39 Movement system (free walking, interaction, pushing)
 
-Status: **implemented** (1.5.0; behaviour revised in 1.6.0, see the second round in the questions file). First user: camp mode (`BattlefieldGame/docs/hellmarch-zero/camp.md`). The API is in
+Status: **implemented** (1.5.0; behaviour revised in 1.6.0, see the second round in the questions file; the package accepts only the same minor version, so a 1.5 user does not get 1.6). First user: camp mode (`BattlefieldGame/docs/hellmarch-zero/camp.md`). The API is in
 `Movement/Public/Core` (`MovementSystem.h`, `MovementTypes.h`), the tests in `MovementTests`, and the choices made while
 building in [39-movement-questions.md](39-movement-questions.md). The plan below is kept as written.
 
