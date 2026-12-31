@@ -148,6 +148,82 @@ MOVE_TEST(Answers, ASaveWithBadDefinitionsChangesNothing) // Q28
 	return true;
 }
 
+MOVE_TEST(Answers, NegativeStepTimesAreRejected) // Q4
+{
+	FWorld w;
+	FActorDef def;
+	def.id = 1;
+	def.walkDuration = -1.0;
+	TestFalse(TEXT("walk"), w.moves.AddActor(def));
+	def.walkDuration = 0.1;
+	def.runDuration = -1.0;
+	TestFalse(TEXT("run"), w.moves.AddActor(def));
+	def.runDuration = 0.1;
+	TestTrue(TEXT("added"), w.moves.AddActor(def));
+	FMovementSnapshot saved = w.moves.Save();
+	saved.actors.front().def.walkDuration = -1.0;
+	FWorld other;
+	TestFalse(TEXT("nor from a save"), other.moves.Load(saved));
+	return true;
+}
+
+MOVE_TEST(Answers, ALoadKeepsAnInteractionTheSaveDoesNotHave) // Q28
+{
+	FWorld w;
+	w.Add(1, 0, 0);
+	Crate(w, 10, 1, 0);
+	const FMovementSnapshot saved = w.moves.Save(); // before the crate could talk
+	int calls = 0;
+	FInteractionDef sign;
+	sign.handler = [&calls](const FInteractionContext&)
+	{
+		++calls;
+		return true;
+	};
+	w.moves.SetInteraction(10, sign);
+	TestTrue(TEXT("load"), w.moves.Load(saved));
+	w.moves.Face(1, EDirection::Right);
+	TestEqual(TEXT("still talks"), w.moves.Interact(1).result, EInteractResult::Started);
+	TestEqual(TEXT("handler kept"), calls, 1);
+	return true;
+}
+
+MOVE_TEST(Answers, SpeedAlsoAppliesToAPushedObject) // Q8
+{
+	FWorld w;
+	w.Add(1, 0, 0, 1.0);
+	Crate(w, 10, 1, 0);
+	w.moves.Face(1, EDirection::Right);
+	w.moves.Interact(1);
+	w.moves.Advance(0.5);
+	w.moves.SetSpeedScale(1, 2.0);
+	double x = 0.0;
+	double y = 0.0;
+	w.moves.GetVisualPosition(10, x, y);
+	TestEqual(TEXT("no jump"), x, 1.5);
+	w.moves.Advance(0.25);
+	w.moves.GetVisualPosition(10, x, y);
+	TestEqual(TEXT("arrived with the actor"), x, 2.0);
+	TestEqual(TEXT("and said so"), w.Count(EMovementEvent::PushFinished), 1);
+	return true;
+}
+
+MOVE_TEST(Answers, ALoadKeepsAnObjectsCondition) // Q28
+{
+	FWorld w;
+	w.Add(1, 0, 0);
+	FObjectDef def;
+	def.id = 10;
+	def.cell = FCell(1, 0);
+	def.pushable = true;
+	def.condition = [](const FPushContext&) { return false; };
+	w.moves.AddObject(def);
+	TestTrue(TEXT("load"), w.moves.Load(w.moves.Save()));
+	w.moves.Face(1, EDirection::Right);
+	TestEqual(TEXT("still refuses"), w.moves.Interact(1).result, EInteractResult::PushFailed);
+	return true;
+}
+
 MOVE_TEST(Answers, HugeTimesAreRejected) // Q4
 {
 	FWorld w;
