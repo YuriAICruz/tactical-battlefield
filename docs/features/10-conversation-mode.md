@@ -1,6 +1,7 @@
 # 10 Conversation mode
 
-Status: **implemented** (DLL side). Only the game-side task below is open.
+Status: **removed** from `Battlefield.dll` (2026-12-23). Conversations run on `Dialog.dll`, see [40](40-dialog-system.md)
+and [dialog.md](../dialog.md). The text below describes the old class and is kept as history.
 
 Conversation mode runs a dialogue between characters: lines said by a speaker, optionally with choices for the player. Used by the `Conversation` node of the [campaign](11-campaign.md), but it works alone. It differs from [text mode](09-text-mode.md) in having a speaker per line and branching.
 

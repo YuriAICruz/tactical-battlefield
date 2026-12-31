@@ -23,7 +23,7 @@ Finished features (01 to 08) live in [`finished/`](finished/). Open designs stay
 | 07 | [Custom action registry](finished/07-action-registry.md) | 04, 05 | M |
 | 08 | [Release: tests, docs, install](finished/08-release.md) | all | S |
 | 09 | [Text mode](09-text-mode.md) | none (DLL side implemented) | S |
-| 10 | [Conversation mode](10-conversation-mode.md) | none (DLL side implemented) | M |
+| 10 | [Conversation mode](10-conversation-mode.md) | removed, see [40](40-dialog-system.md) | M |
 | 11 | [Campaign: sequence of game events](11-campaign.md) | 09, 10 (DLL side implemented) | M |
 | 12 | [Battle state history (rewind)](12-battle-state-history.md) | none (DLL side implemented) | M |
 | 13 | [Line of fire: sight-blocking tiles](13-line-of-fire.md) | 12 (implemented) | M |
@@ -56,6 +56,13 @@ gives the order, decisions and phase rules. Tests for these tasks go to `GridTes
 | 32 | [Grid resizing](32-grid-resizing.md) | 18, 24 | M |
 | 33 | [Grid save and load](33-grid-serialization.md) | 24, 28, 30 | M |
 | 34 | [Benchmark and stress tests](34-grid-benchmark.md) | 24 | M |
+| 37 | [Battlefield spatial and terrain roadmap](37-battlefield-spatial-roadmap.md) ([API](37-battlefield-spatial-api.md), [questions](37-questions.md)) | 16 | L |
+
+### Dialog
+
+| # | Feature | Depends on | Size |
+|---|---------|------------|------|
+| 40 | [Dialog system](40-dialog-system.md): a new `Dialog.dll`, phases P1 to P9 ([questions and decisions](40-dialog-questions.md)) | 10 | L |
 
 ### Gameplay rework (asked for by the game)
 
@@ -64,6 +71,12 @@ gives the order, decisions and phase rules. Tests for these tasks go to `GridTes
 | 35 | [Occlusion: units in the line of fire, and the stray hit](35-occlusion-and-stray-hit.md) | 06, 13 (implemented) | S |
 | 36 | [Reaction attack: a shot outside the unit's turn](36-reaction-attack.md) | 06, 13, 15 (implemented) | S |
 | 38 | [Economy system: generic resources and a ledger](38-economy-system.md) (implemented, [Economy.dll](../economy.md)) | none | L |
+
+### Movement.dll
+
+| # | Feature | Depends on | Size |
+|---|---------|------------|------|
+| 39 | [Movement system: free walking, interaction, pushing](39-movement-system.md) (implemented; [questions](39-movement-questions.md)) | 18 | L |
 
 01 to 04 are independent and can be done in any order. The game project can start its non-DLL work (Lua host, terminal, renderer) in parallel; it needs 08 before it can use the new APIs.
 

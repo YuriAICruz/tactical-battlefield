@@ -4,7 +4,7 @@
 
 `BattlefieldTests.dll` contains the 166 automation tests of the Unreal module, transpiled from
 `Source/Battlefield/Private/Tests` (the bodies are the originals; only the framework underneath changed), plus the
-12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 15 for `features/10-conversation-mode.md` 26 for `features/11-campaign.md` 19 for `features/12-battle-state-history.md` 9 for `features/13-line-of-fire.md` and 3 for `features/14-withdraw.md`, plus 8 for the Grid.dll split (339 in total): five grid tests for the position-record API (`RecordedPositionTest`, `RestoreUnitPositionTest`, `RestoreUnitPositionMovesTest`, `RestoreUnitPositionOccupiedTest`, `RemoveUnitFromTileKeepsRecordTest`), two history tests (`WithdrawnUnitKeepsRecordOnlyPositionTest`, `NonSquareGridRoundTripTest`) and one log test (`SinkIsSharedWithGridTest`), spread over the suites below. `GridStandaloneTests.exe` (`Grid/Tests/main.cpp`) is separate: 50 plain checks that link `Grid.dll` only, to prove it works without Battlefield (bounds, pathing around a wall, unit placement and team pass-through with exact distances, line of fire, recorded positions and the restore contract, grid↔world maths, the grid log sink).
+12 tests added for `features/finished/01-bugfixes.md`, 7 for `features/finished/02-unit-attributes.md`, 6 for `features/finished/03-tile-tags.md`, 10 for `features/finished/04-unit-turn-state.md`, 18 for `features/finished/05-weapon-definitions.md`, 11 for `features/finished/06-attack-resolve-hook.md` 13 for `features/finished/07-action-registry.md`, 10 for `features/09-text-mode.md`, 26 for `features/11-campaign.md` 19 for `features/12-battle-state-history.md` 9 for `features/13-line-of-fire.md` and 3 for `features/14-withdraw.md`, plus 8 for the Grid.dll split (324 in total; the 15 tests of the removed conversation mode are gone): five grid tests for the position-record API (`RecordedPositionTest`, `RestoreUnitPositionTest`, `RestoreUnitPositionMovesTest`, `RestoreUnitPositionOccupiedTest`, `RemoveUnitFromTileKeepsRecordTest`), two history tests (`WithdrawnUnitKeepsRecordOnlyPositionTest`, `NonSquareGridRoundTripTest`) and one log test (`SinkIsSharedWithGridTest`), spread over the suites below. `GridStandaloneTests.exe` (`Grid/Tests/main.cpp`) is separate: 50 plain checks that link `Grid.dll` only, to prove it works without Battlefield (bounds, pathing around a wall, unit placement and team pass-through with exact distances, line of fire, recorded positions and the restore contract, grid↔world maths, the grid log sink).
 
 | Suite (name prefix) | Source file | Tests | Covers |
 |---|---|---|---|
@@ -14,7 +14,6 @@
 | `Hellmarch.Battlefield.Controller.*` | `BattlefieldControllerTests.cpp` | 59 | spawn (incl. name/attribute/weapon copy), move, attack (incl. range bands, resolve hook, preview, action registry), stray hit, reaction attack, end turn, death removal, victory |
 | `Hellmarch.Battlefield.Query.*` | `BattlefieldQueryTests.cpp` | 35 | movement area, targets, attack area, available actions, visibility, line of sight, valid actions, winner |
 | `Hellmarch.Battlefield.Text.*` | `TextSequenceTests.cpp` | 10 | text mode: page order and index, params copy, finish once, skip, rejected calls, queued calls from callbacks, reset and second run |
-| `Hellmarch.Battlefield.Conversation.*` | `ConversationTests.cpp` | 15 | conversation mode: list order and explicit jumps, choices and recorded result, ending choice, rejected calls, `AddLine`/`Start` validation incl. graph check, skip, loops, queued calls from callbacks, reset |
 | `Hellmarch.Battlefield.Campaign.*` | `CampaignTests.cpp` | 26 | campaign: the nine-node flow, defeat with and without `onDefeat`, `onVictory` branches, outcome rules per node kind, `AddNode`/`Start` validation, calls before `Start` and after the end, `GotoNode`, callback order and state, queued calls and `Reset` inside callbacks, attribute bag, `Save`/`Restore` round trips and corrupt snapshots, a real `FBattleController` skirmish driving a node |
 | `Hellmarch.Battlefield.History.*` | `BattleHistoryTests.cpp` | 21 | battle state history: capture/restore round trip of every recorded field, canonical hash (same state same bytes, any change a new hash, client data excluded), `RewindTo`/`Truncate`/record cap and pool release, pool de-duplication, a 20-unit size budget, units spawned after a record removed and destroyed units recreated with their ids, dead units, status ticks, client status effects (kept, rebuilt by `OnRestoreStatusEffect`, refused without it), rejected restores that change nothing (bad index, grid size, inside callbacks), client blob, `OnStateRestored` as the only event, replay after a rewind reaching the same hash, turn determinism (the same record replayed 10 times from a Player and an Enemy phase, and in fresh controllers, gives the same result hash and the same event sequence; restores in any order land on their record and recapture to the same bytes) |
 | `Hellmarch.Battlefield.Log.*` | `LogTests.cpp` | 1 | one log sink for both DLLs: `FBattlefieldLog::SetSink` reaches the grid's errors, `FGridLog::SetSink` changes what `FBattlefieldLog::GetSink` returns |
@@ -30,7 +29,8 @@ build\bin\Debug\BattlefieldTestRunner.exe --quiet               # only failures 
 build\bin\Debug\BattlefieldTestRunner.exe --verbose             # also print Battlefield's internal error log
 build\bin\Debug\GridTestRunner.exe --quiet                      # GridTests.dll (same flags as above)
 build\bin\Debug\GridStandaloneTests.exe                         # the Grid.dll-only checks
-ctest --test-dir build -C Debug --output-on-failure             # all three through CTest
+build\bin\Debug\DialogTestRunner.exe --quiet                    # DialogTests.dll (--filter, --list, --quiet)
+ctest --test-dir build -C Debug --output-on-failure             # all four through CTest
 ```
 
 The exit code is the number of failed tests (`0` = success, `2` = the filter matched nothing).
@@ -94,6 +94,22 @@ order of their full name.
 `TestsHelper` provides the base stats/resources/weapon constants, `CreateTestGrid(w, h)` (default 10 × 10),
 `CreateController(&grid)` and `ContainsTile(list, coord)`.
 
+## MovementTests.dll (Movement.dll)
+
+`MovementTests/` tests `Movement.dll`, with the same layout and runner flags as `GridTests` (it reuses its
+`AutomationShim.h`): 98 tests for walking, facing, events, timing, input, locks and scripts, interaction, pushing and
+save/load.
+
+```powershell
+build\bin\Debug\MovementTestRunner.exe --quiet
+```
+
+## DialogTests.dll (Dialog.dll on its own)
+
+`DialogTests/` is a test DLL with the same layout, linking `Dialog.dll` only. The C API is in
+`DialogTests/Public/DialogTests.h` with a `DT_` prefix (`DT_GetTestCount`, `DT_GetTestName`, `DT_RunTests`; there is no
+log to switch on), and `DialogTestRunner.exe` is its console host. See [dialog.md](dialog.md).
+
 ## GridTests.dll (Grid.dll on its own)
 
 `GridTests/` is a second test DLL with the same layout as `BattlefieldTests`, but it links `Grid.dll` only. Its shim
@@ -120,3 +136,8 @@ New tests use `GRID_TEST(Suite, Name) { … return true; }` from `Private/Tests/
 **Bug found by this suite:** `Distance.LargeGridDoesNotWrap` caught `FGrid::GetDistance` returning its result through
 the `uint16` search heuristic, so on a 65535 × 3 grid the corner-to-corner distance 65536 came back as 0. It now sums
 the two axes in `int32`.
+
+## Spatial tests
+
+`Hellmarch.Spatial.*` (`Spatial*Tests.cpp` in `BattlefieldTests`) cover `FBattlefield` and the new grid geometry.
+Each name starts with the requirement id of [feature 37](features/37-battlefield-spatial-roadmap.md).

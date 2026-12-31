@@ -14,6 +14,11 @@ The grid is its own library, `Grid.dll` (`Grid/` folder). `Battlefield.dll` link
 `FBaseUnit` derives from `FGridEntity` and the controller and queries expose `FGrid`. `Grid.dll` depends on nothing.
 Classes marked **(Grid.dll)** below live there; their include paths did not change.
 
+`Movement.dll` (`Movement/` folder) is a third library for walking outside battle: it links `Grid.dll` only, never
+Battlefield. `FMovementSystem` moves actors cell by cell on a caller-owned `FGrid`, with facing, input, locks, scripts,
+interaction, pushing and save/load; the grid stays the only owner of walkability and occupancy. See
+[features/39-movement-system.md](features/39-movement-system.md).
+
 ## Classes
 
 | Class | File | Responsibility |
@@ -29,7 +34,6 @@ Classes marked **(Grid.dll)** below live there; their include paths did not chan
 | `FAttackResult` | `Events/AttackResult.h` | `{damage, hit, critical, userValue}` returned by the client's `FBattleController::OnResolveAttack` hook; also what `PreviewAttack` returns. |
 | `FActionDef` | `Core/Action.h` | Client-defined action: id, name, `apCost`, `endsUnitTurn` and optional `canUse` / `getTargets` / `execute` callbacks. Registered with `FBattleController::RegisterAction`, listed by `FBattleQueries::GetAvailableActions`, run by `PerformAction`. |
 | `FTextSequence` / `FTextPage` | `Core/TextSequence.h` | Text mode: an ordered list of pages (`textId` + opaque `params`) the player advances (`Start`, `Advance`, `Skip`, `Reset`). States `NotStarted`/`Showing`/`Finished`. Standalone: knows nothing about the battle, never stores or renders text. |
-| `FConversation` / `FConversationLine` / `FConversationChoice` | `Core/Conversation.h` | Conversation mode: a dialogue graph of lines (`speakerId`, `textId`, optional `next`, optional choices, opaque `params`). The client drives it with `Advance`/`Choose`/`Skip`; chosen choices record attributes in `GetResult()`. States `NotStarted`/`Showing`/`Finished`. Standalone, never stores or renders text. |
 | `FCampaign` / `FCampaignNode` | `Core/Campaign.h` | Campaign: an ordered list of nodes (`id`, `kind` Text/Conversation/Skirmish/Custom, client `resource` id, opaque `params`, optional `onVictory`/`onDefeat` routes). The client reports each node's outcome with `CompleteNode`; the DLL applies the next-node rule, tracks completed ids and an attribute bag, and exposes `Save`/`Restore` plain data. States `NotStarted`/`InNode`/`Finished`/`Failed`. Standalone: owns no grid and no battle, never looks inside a node. |
 | `FBattleHistory` / `FBattleStateRecord` | `Core/BattleHistory.h` | State history for rewind: `Capture` packs the controller's state into a compact record (a few hundred bytes for 20 units) plus a 64-bit hash; `Restore`/`RewindTo` put it back. Data that rarely changes (unit profiles, attribute maps, weapon lists, tile layer, client blobs) lives once in a de-duplicated, reference-counted pool. Owns no battle. See [features/12-battle-state-history.md](features/12-battle-state-history.md). |
 | `FBattleStateCodec` | `Private/Core/BattleStateCodec.h` (internal) | Canonical varint encoding of a battle state, its FNV-1a 64 hash, and validate-then-apply restore. Friend of the controller, units, status effects, team system and troupes, so the public classes have no extra setters. It reaches the grid (which lives in Grid.dll) only through its public API. |
@@ -68,7 +72,6 @@ All events are `std::function` members that may be left empty.
 | Controller | `OnStateRestored` | turn, team (fired once after `FBattleHistory::Restore`; no per-unit event fires during a restore) |
 | Controller | `OnRestoreStatusEffect` (factory hook) | unit, status type, ticks → a new client status effect (only for client types the unit no longer has) |
 | Text sequence | `OnPageShown`, `OnFinished` | page + index / none (fire after the state update; `Advance`/`Skip` called inside are queued) |
-| Conversation | `OnLineShown`, `OnChoiceMade`, `OnFinished` | line / line + choice index / none (fire after the state update; `Advance`/`Choose`/`Skip` called inside are queued) |
 | Campaign | `OnNodeEntered`, `OnNodeCompleted`, `OnCampaignFinished`, `OnCampaignFailed` | node / node + outcome / none / defeated node (fire after the state update; `CompleteNode`/`GotoNode` called inside are queued) |
 | Unit | `OnDeath`, `OnReceiveDamage`, `OnReceivedHeal`, `OnStatusAdded/Removed/Triggered` | raw unit-level hooks (the controller installs its own on spawn) |
 
@@ -82,6 +85,8 @@ All events are `std::function` members that may be left empty.
   shared target in CMake, so a client that wants everything static compiles `Grid/Private` too and defines both. The
   fixed-width aliases (`int32`, `uint8`…) and the C4251 pragma are defined once, in `GridTypes.h`.
 * A client needs both DLLs next to its executable (`Battlefield.dll` and `Grid.dll`).
+* `Dialog.dll` (`Dialog/` folder, [dialog.md](dialog.md)) is separate: it depends on neither, and a client that runs
+  conversations copies it too.
 * The API is a C++ API (classes with STL members), so client and DLL must be built with the same compiler and
   the same (dynamic) C runtime. Warning C4251 is silenced for that reason.
 * The tests DLL, by contrast, exposes a flat **C** API (see [testing.md](testing.md)) that any language can call.
