@@ -5,7 +5,7 @@
 
 using namespace MovementInternal;
 
-FMovementSystem::FObject* FMovementSystem::BlockingObjectOn(FCell cell) const
+FMovementCore::FObject* FMovementCore::BlockingObjectOn(FCell cell) const
 {
 	for (const auto& [id, object] : mObjects)
 	{
@@ -17,7 +17,7 @@ FMovementSystem::FObject* FMovementSystem::BlockingObjectOn(FCell cell) const
 	return nullptr;
 }
 
-bool FMovementSystem::SetObjectMovable(FThingId id, bool movable)
+bool FMovementCore::SetObjectMovable(FThingId id, bool movable)
 {
 	const auto it = mObjects.find(id);
 	if (it == mObjects.end())
@@ -28,7 +28,7 @@ bool FMovementSystem::SetObjectMovable(FThingId id, bool movable)
 	return true;
 }
 
-bool FMovementSystem::SetObjectLocked(FThingId id, bool locked)
+bool FMovementCore::SetObjectLocked(FThingId id, bool locked)
 {
 	const auto it = mObjects.find(id);
 	if (it == mObjects.end())
@@ -39,14 +39,14 @@ bool FMovementSystem::SetObjectLocked(FThingId id, bool locked)
 	return true;
 }
 
-void FMovementSystem::SetMaxPushChain(int32 objects)
+void FMovementCore::SetMaxPushChain(int32 objects)
 {
 	mMaxPushChain = std::max(objects, 1);
 }
 
 // The pusher's strength plus that of every helper: another actor that may push, standing still beside the object
 // and facing it, with no lock or script.
-int32 FMovementSystem::PushStrength(const FActor& pusher, FCell object) const
+int32 FMovementCore::PushStrength(const FActor& pusher, FCell object) const
 {
 	int32 strength = pusher.def.strength;
 	for (const auto& [id, other] : mActors)
@@ -63,7 +63,7 @@ int32 FMovementSystem::PushStrength(const FActor& pusher, FCell object) const
 }
 
 // Why this one object cannot go one cell on. Started = it can, as far as it is concerned.
-EMoveResult FMovementSystem::CanShift(const FActor& actor, const FObject& object, EDirection direction) const
+EMoveResult FMovementCore::CanShift(const FActor& actor, const FObject& object, EDirection direction) const
 {
 	const FCell next = object.cell + Offset(direction);
 	if (!object.def.movable)
@@ -98,10 +98,39 @@ EMoveResult FMovementSystem::CanShift(const FActor& actor, const FObject& object
 	return EMoveResult::Started;
 }
 
-// The actor steps into `to`, which the grid says is taken. Started: the objects there were pushed and `to` is free.
+// Interact with nothing to interact with: push the object the actor faces, and step after it.
+FInteractionResult FMovementCore::PushAhead(FActor& actor)
+{
+	const FInteractionResult nothing{EInteractResult::NothingFound, 0};
+	if (!actor.def.canPush || !actor.def.canMove || IsDiagonal(actor.facing) || !OnGrid(actor))
+	{
+		return nothing;
+	}
+	const FCell to = actor.cell + Offset(actor.facing);
+	const FObject* object = mGrid.IsValid(to) ? BlockingObjectOn(to) : nullptr;
+	if (object == nullptr || !object->def.pushable)
+	{
+		return nothing;
+	}
+	const FThingId id = object->def.id;
+	const int64 duration = StepDuration(actor);
+	const EMoveResult result = TryPush(actor, to, actor.facing, duration);
+	if (result == EMoveResult::Started)
+	{
+		BeginStep(actor, to, duration);
+	}
+	Dispatch();
+	if (result == EMoveResult::Blocked)
+	{
+		return nothing; // a floor under the object became a wall
+	}
+	return {result == EMoveResult::Started ? EInteractResult::Pushed : EInteractResult::PushFailed, id};
+}
+
+// The actor moves towards `to`, which the grid says is taken. Started: the objects there were pushed and `to` is free.
 // Blocked: there is nothing this actor can push (a wall, an actor, a fixed object); no event.
 // PushFailed: there is a pushable object, but it cannot move (reported by an event).
-EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration)
+EMoveResult FMovementCore::TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration)
 {
 	// A floor that became impassable under an object still stops the actor, so the object must stay too.
 	FObject* first = BlockingObjectOn(to);
@@ -112,7 +141,7 @@ EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection d
 
 	std::vector<FObject*> chain{first};
 	FObject* failed = first;
-	int32 weight = first->def.weight;
+	int64 weight = first->def.weight;
 	EMoveResult reason = CanShift(actor, *first, direction);
 	while (reason == EMoveResult::Started)
 	{
@@ -130,7 +159,7 @@ EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection d
 		}
 		chain.push_back(following);
 		failed = following;
-		weight = std::max(weight, following->def.weight); // the chain limit already bounds the length
+		weight += following->def.weight;
 		reason = CanShift(actor, *following, direction);
 	}
 	if (reason == EMoveResult::Started && PushStrength(actor, to) < weight)
@@ -166,7 +195,7 @@ EMoveResult FMovementSystem::TryPush(const FActor& actor, FCell to, EDirection d
 	return EMoveResult::Started;
 }
 
-void FMovementSystem::EmitPush(EMovementEvent type, const FActor& actor, FThingId object, FCell from, FCell to,
+void FMovementCore::EmitPush(EMovementEvent type, const FActor& actor, FThingId object, FCell from, FCell to,
                                EMoveResult result)
 {
 	const int32 tag = mGrid.IsValid(to) ? mGrid.GetTileTag(to.x, to.y) : 0;

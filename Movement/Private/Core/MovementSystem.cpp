@@ -4,11 +4,11 @@
 
 using namespace MovementInternal;
 
-FMovementSystem::FMovementSystem(FGrid& grid) : mGrid(grid)
+FMovementCore::FMovementCore(FGrid& grid) : mGrid(grid)
 {
 }
 
-FMovementSystem::~FMovementSystem()
+FMovementCore::~FMovementCore()
 {
 	for (auto& [id, actor] : mActors)
 	{
@@ -20,13 +20,13 @@ FMovementSystem::~FMovementSystem()
 	}
 }
 
-bool FMovementSystem::OnGrid(const FActor& actor) const
+bool FMovementCore::OnGrid(const FActor& actor) const
 {
 	const FGrid::FTileData* tile = mGrid.TryGetTile(actor.cell);
 	return tile != nullptr && tile->unit == &actor.entity;
 }
 
-void FMovementSystem::StopStep(FActor& actor, EMovementEvent event)
+void FMovementCore::StopStep(FActor& actor, EMovementEvent event)
 {
 	if (actor.duration == 0)
 	{
@@ -38,7 +38,7 @@ void FMovementSystem::StopStep(FActor& actor, EMovementEvent event)
 	Emit(event, actor, from, actor.cell);
 }
 
-bool FMovementSystem::RemoveActor(FThingId id)
+bool FMovementCore::RemoveActor(FThingId id)
 {
 	FActor* actor = Find(id);
 	if (actor == nullptr)
@@ -55,7 +55,7 @@ bool FMovementSystem::RemoveActor(FThingId id)
 	return true;
 }
 
-bool FMovementSystem::Teleport(FThingId id, FCell cell)
+bool FMovementCore::Teleport(FThingId id, FCell cell)
 {
 	FActor* actor = Find(id);
 	if (actor == nullptr || !actor->def.canMove || !mGrid.IsValid(cell) ||
@@ -70,70 +70,129 @@ bool FMovementSystem::Teleport(FThingId id, FCell cell)
 	}
 	StopStep(*actor, EMovementEvent::MoveCancelled); // reports the step it cuts, before the new cell is set
 	EndScript(*actor, EMoveResult::Cancelled);
+	actor->queued.reset();
 	actor->cell = actor->from = cell;
 	Emit(EMovementEvent::Teleported, *actor, from, cell);
 	Dispatch();
 	return true;
 }
 
-bool FMovementSystem::SetDurations(FThingId id, double walk, double run)
+bool FMovementCore::SetDurations(FThingId id, double walk, double run)
 {
 	FActor* actor = Find(id);
-	const bool valid = actor != nullptr && walk >= 0.0 && run >= 0.0; // also refuses NaN
+	const bool valid = actor != nullptr && walk >= 0.0 && run >= 0.0 && // also refuses NaN
+		InRange(walk / actor->speed) && InRange(run / actor->speed) && InRange(walk) && InRange(run);
 	if (valid)
 	{
 		actor->def.walkDuration = walk;
 		actor->def.runDuration = run;
+		Retime(*actor);
 	}
 	return valid;
 }
 
-bool FMovementSystem::SetSpeedScale(FThingId id, double scale)
+bool FMovementCore::SetSpeedScale(FThingId id, double scale)
 {
 	FActor* actor = Find(id);
-	const bool valid = actor != nullptr && scale > 0.0 && std::isfinite(scale);
+	const bool valid = actor != nullptr && scale > 0.0 && std::isfinite(scale) &&
+		InRange(actor->def.walkDuration / scale) && InRange(actor->def.runDuration / scale);
 	if (valid)
 	{
 		actor->speed = scale;
+		Retime(*actor);
 	}
 	return valid;
 }
 
-bool FMovementSystem::SetRunning(FThingId id, bool running)
+bool FMovementCore::SetRunning(FThingId id, bool running)
 {
 	FActor* actor = Find(id);
 	if (actor != nullptr)
 	{
 		actor->running = running;
+		Retime(*actor);
 	}
 	return actor != nullptr;
 }
 
-void FMovementSystem::SetPaused(bool paused)
+int64 FMovementCore::StepDuration(const FActor& actor) const
 {
-	mPaused = paused;
+	return ToDuration((actor.running ? actor.def.runDuration : actor.def.walkDuration) / actor.speed);
 }
 
-bool FMovementSystem::IsPaused() const
+void FMovementCore::Retime(FActor& actor)
+{
+	if (actor.duration == 0)
+	{
+		return;
+	}
+	const int64 duration = StepDuration(actor);
+	const auto Scale = [duration](int64& elapsed, int64& total)
+	{
+		elapsed = static_cast<int64>(static_cast<double>(elapsed) / static_cast<double>(total) *
+		                             static_cast<double>(duration));
+		total = duration;
+	};
+	// What the actor is pushing slides with it.
+	for (const auto& [id, object] : mObjects)
+	{
+		if (object->duration != 0 && object->pushedBy == actor.def.id)
+		{
+			Scale(object->elapsed, object->duration);
+			if (duration == 0)
+			{
+				mEvents.push_back({EMovementEvent::PushFinished, object->pushedBy, object->from, object->cell,
+				                   EDirection::Down, EMoveResult::Started, id,
+				                   mGrid.GetTileTag(object->cell.x, object->cell.y)});
+				object->from = object->cell;
+			}
+		}
+	}
+	if (duration == 0)
+	{
+		StopStep(actor, EMovementEvent::MoveFinished);
+	}
+	else
+	{
+		Scale(actor.elapsed, actor.duration);
+	}
+	Dispatch();
+}
+
+void FMovementCore::SetPaused(bool paused)
+{
+	mPaused = paused;
+	if (paused)
+	{
+		for (auto& [id, actor] : mActors)
+		{
+			actor->held.clear(); // the player presses again after the pause
+			actor->queued.reset();
+		}
+	}
+}
+
+bool FMovementCore::IsPaused() const
 {
 	return mPaused;
 }
 
-FMovementSystem::FActor* FMovementSystem::Find(FThingId id)
+FMovementCore::FActor* FMovementCore::Find(FThingId id)
 {
 	const auto it = mActors.find(id);
 	return it == mActors.end() ? nullptr : it->second.get();
 }
 
-const FMovementSystem::FActor* FMovementSystem::Find(FThingId id) const
+const FMovementCore::FActor* FMovementCore::Find(FThingId id) const
 {
 	const auto it = mActors.find(id);
 	return it == mActors.end() ? nullptr : it->second.get();
 }
 
-bool FMovementSystem::AddActor(const FActorDef& def)
+bool FMovementCore::AddActor(const FActorDef& def)
 {
 	if (def.id == 0 || IsUsed(def.id) ||!Supports(def.eightWayFacing, def.facing) ||
+		!InRange(def.walkDuration) || !InRange(def.runDuration) ||
 		!mGrid.IsValid(def.cell) || mGrid.IsBlocked(def.cell))
 	{
 		return false;
@@ -149,7 +208,7 @@ bool FMovementSystem::AddActor(const FActorDef& def)
 	return true;
 }
 
-EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
+EMoveResult FMovementCore::RequestMove(FThingId id, EDirection direction)
 {
 	FActor* actor = Find(id);
 	if (actor == nullptr)
@@ -174,12 +233,13 @@ EMoveResult FMovementSystem::RequestMove(FThingId id, EDirection direction)
 		return EMoveResult::Busy;
 	}
 	EndScript(*actor, EMoveResult::Cancelled);
+	actor->queued.reset();
 	const EMoveResult result = StepActor(*actor, direction);
 	Dispatch();
 	return result;
 }
 
-EMoveResult FMovementSystem::StepActor(FActor& stepping, EDirection direction)
+EMoveResult FMovementCore::StepActor(FActor& stepping, EDirection direction)
 {
 	FActor* actor = &stepping;
 	if (!OnGrid(*actor))
@@ -191,44 +251,44 @@ EMoveResult FMovementSystem::StepActor(FActor& stepping, EDirection direction)
 	Turn(*actor, direction);
 	const FCell from = actor->cell;
 	const FCell to = from + Offset(direction);
-	const int64 duration =
-		ToDuration((actor->running ? actor->def.runDuration : actor->def.walkDuration) / actor->speed);
 	EMoveResult result = EMoveResult::Started;
 	if (!mGrid.IsValid(to))
 	{
 		result = EMoveResult::OutOfBounds;
 	}
-	else if (mGrid.IsBlocked(to))
-	{
-		result = TryPush(*actor, to, direction, duration);
-	}
-	if (result == EMoveResult::Started && !mGrid.MoveUnitToTile(to, &actor->entity))
+	else if (mGrid.IsBlocked(to) || !BeginStep(*actor, to, StepDuration(*actor)))
 	{
 		result = EMoveResult::Blocked;
 	}
-
 	if (result != EMoveResult::Started)
 	{
 		Emit(EMovementEvent::MoveBlocked, *actor, from, to, result);
 	}
-	else
-	{
-		actor->from = from;
-		actor->cell = to;
-		actor->elapsed = 0;
-		actor->lastStep = mClock;
-		actor->duration = duration;
-		Emit(EMovementEvent::MoveStarted, *actor, from, to);
-		if (actor->duration == 0)
-		{
-			actor->from = to;
-			Emit(EMovementEvent::MoveFinished, *actor, from, to);
-		}
-	}
 	return result;
 }
 
-bool FMovementSystem::Turn(FActor& actor, EDirection direction)
+bool FMovementCore::BeginStep(FActor& actor, FCell to, int64 duration)
+{
+	const FCell from = actor.cell;
+	if (!mGrid.MoveUnitToTile(to, &actor.entity))
+	{
+		return false;
+	}
+	actor.from = from;
+	actor.cell = to;
+	actor.elapsed = 0;
+	actor.lastStep = mClock;
+	actor.duration = duration;
+	Emit(EMovementEvent::MoveStarted, actor, from, to);
+	if (duration == 0)
+	{
+		actor.from = to;
+		Emit(EMovementEvent::MoveFinished, actor, from, to);
+	}
+	return true;
+}
+
+bool FMovementCore::Turn(FActor& actor, EDirection direction)
 {
 	if (!Supports(actor.def.eightWayFacing, direction))
 	{
@@ -242,7 +302,7 @@ bool FMovementSystem::Turn(FActor& actor, EDirection direction)
 	return true;
 }
 
-bool FMovementSystem::Face(FThingId id, EDirection direction)
+bool FMovementCore::Face(FThingId id, EDirection direction)
 {
 	FActor* actor = Find(id);
 	const bool turned = actor != nullptr && Turn(*actor, direction);
@@ -250,15 +310,24 @@ bool FMovementSystem::Face(FThingId id, EDirection direction)
 	return turned;
 }
 
-void FMovementSystem::Advance(double seconds)
+bool FMovementCore::Advance(double seconds)
 {
-	if (mPaused || !(seconds > 0.0))
+	if (!(seconds >= 0.0) || !InRange(seconds))
 	{
-		return;
+		return false;
+	}
+	if (mPaused || seconds == 0.0)
+	{
+		return true;
 	}
 	// The total is rounded, not each call, so many small calls end where one large call ends.
-	mSeconds += std::min(seconds, kMaxSeconds);
+	mSeconds += seconds;
 	const int64 target = ToMicros(mSeconds);
+	if (IsIdle())
+	{
+		mClock = target; // nothing to walk: skip the steps through time
+		return true;
+	}
 	StepHeld();
 	while (mClock < target)
 	{
@@ -272,6 +341,10 @@ void FMovementSystem::Advance(double seconds)
 			else if (!actor->held.empty() && actor->nextStep > mClock)
 			{
 				slice = std::min(slice, actor->nextStep - mClock);
+			}
+			else if (actor->queued && actor->lastStep + ToDuration(mInput.minInterval) > mClock)
+			{
+				slice = std::min(slice, actor->lastStep + ToDuration(mInput.minInterval) - mClock);
 			}
 		}
 		for (const auto& [id, object] : mObjects)
@@ -311,9 +384,20 @@ void FMovementSystem::Advance(double seconds)
 		Dispatch(); // before the next held step, so a listener can still stop it
 		StepHeld();
 	}
+	return true;
 }
 
-bool FMovementSystem::GetCell(FThingId id, FCell& cell) const
+bool FMovementCore::IsIdle() const
+{
+	return std::all_of(mActors.begin(), mActors.end(), [](const auto& entry)
+		{
+			const FActor& actor = *entry.second;
+			return actor.duration == 0 && actor.held.empty() && !actor.queued && !actor.scripted;
+		}) &&
+		std::all_of(mObjects.begin(), mObjects.end(), [](const auto& entry) { return entry.second->duration == 0; });
+}
+
+bool FMovementCore::GetCell(FThingId id, FCell& cell) const
 {
 	const FActor* actor = Find(id);
 	if (actor != nullptr)
@@ -323,7 +407,7 @@ bool FMovementSystem::GetCell(FThingId id, FCell& cell) const
 	return actor != nullptr;
 }
 
-bool FMovementSystem::GetFacing(FThingId id, EDirection& facing) const
+bool FMovementCore::GetFacing(FThingId id, EDirection& facing) const
 {
 	const FActor* actor = Find(id);
 	if (actor != nullptr)
@@ -333,13 +417,13 @@ bool FMovementSystem::GetFacing(FThingId id, EDirection& facing) const
 	return actor != nullptr;
 }
 
-bool FMovementSystem::IsMoving(FThingId id) const
+bool FMovementCore::IsMoving(FThingId id) const
 {
 	const FActor* actor = Find(id);
 	return actor != nullptr && actor->duration != 0;
 }
 
-bool FMovementSystem::GetVisualPosition(FThingId id, double& x, double& y) const
+bool FMovementCore::GetVisualPosition(FThingId id, double& x, double& y) const
 {
 	const auto Between = [&x, &y](FCell from, FCell to, int64 elapsed, int64 duration)
 	{
@@ -358,24 +442,24 @@ bool FMovementSystem::GetVisualPosition(FThingId id, double& x, double& y) const
 		        it->second->elapsed, it->second->duration);
 }
 
-uint32 FMovementSystem::Subscribe(FListener listener)
+uint32 FMovementCore::Subscribe(FListener listener)
 {
 	const uint32 handle = mNextListener++;
-	mListeners.emplace(handle, std::move(listener));
+	mListeners.emplace(handle, std::make_shared<const FListener>(std::move(listener)));
 	return handle;
 }
 
-void FMovementSystem::Unsubscribe(uint32 handle)
+void FMovementCore::Unsubscribe(uint32 handle)
 {
 	mListeners.erase(handle);
 }
 
-void FMovementSystem::Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to, EMoveResult result)
+void FMovementCore::Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to, EMoveResult result)
 {
 	mEvents.push_back({type, actor.def.id, from, to, actor.facing, result});
 }
 
-void FMovementSystem::Dispatch()
+void FMovementCore::Dispatch()
 {
 	// A listener may call back into the system: its events join the queue and this loop delivers them.
 	if (mDispatching)
@@ -387,18 +471,18 @@ void FMovementSystem::Dispatch()
 	{
 		const FMovementEvent event = mEvents.front();
 		mEvents.pop_front();
-		std::vector<uint32> handles;
+		mHandles.clear();
 		for (const auto& [handle, listener] : mListeners)
 		{
-			handles.push_back(handle);
+			mHandles.push_back(handle);
 		}
-		for (const uint32 handle : handles)
+		for (const uint32 handle : mHandles) // only this loop changes mHandles: Dispatch does not re-enter
 		{
 			const auto it = mListeners.find(handle);
-			if (it != mListeners.end() && it->second)
+			if (it != mListeners.end() && *it->second)
 			{
-				const FListener listener = it->second; // it may unsubscribe itself
-				listener(event);
+				const std::shared_ptr<const FListener> listener = it->second; // it may unsubscribe itself
+				(*listener)(event);
 			}
 		}
 	}

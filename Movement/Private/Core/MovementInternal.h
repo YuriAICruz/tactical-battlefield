@@ -1,11 +1,12 @@
 #pragma once
-// Shared by the translation units of FMovementSystem.
+// Shared by the translation units of FMovementCore.
 #include "Core/GridEntity.h"
-#include "Core/MovementSystem.h"
+#include "Core/MovementCore.h"
 
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <optional>
 #include <vector>
 
 namespace MovementInternal
@@ -25,6 +26,12 @@ inline int64 ToMicros(double seconds)
 inline int64 ToDuration(double seconds)
 {
 	return ToMicros(std::min(seconds, kMaxSeconds));
+}
+
+// A time the client may set. False for NaN too.
+inline bool InRange(double seconds)
+{
+	return seconds <= kMaxSeconds;
 }
 
 inline bool IsDiagonal(EDirection direction)
@@ -63,7 +70,7 @@ struct FFlag
 };
 }
 
-struct FMovementSystem::FObject
+struct FMovementCore::FObject
 {
 	explicit FObject(const FObjectDef& def) : def(def), entity(def.id), cell(def.cell)
 	{
@@ -78,7 +85,7 @@ struct FMovementSystem::FObject
 	FThingId pushedBy = 0;
 };
 
-struct FMovementSystem::FActor
+struct FMovementCore::FActor
 {
 	explicit FActor(const FActorDef& def) : def(def), entity(def.id), facing(def.facing)
 	{
@@ -96,6 +103,7 @@ struct FMovementSystem::FActor
 
 	// Input.
 	std::vector<EDirection> held; // in the order pressed
+	std::optional<EDirection> queued; // one tap made during a step
 	int64 lastStep = MovementInternal::kNever;
 	int64 nextStep = 0; // when a held direction steps again
 

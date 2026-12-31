@@ -1,9 +1,7 @@
 #pragma once
 #include "Core/MovementTypes.h"
 
-#include <deque>
 #include <functional>
-#include <map>
 #include <memory>
 
 // Walking on an FGrid. The grid stays the only owner of walkability and occupancy: every actor is one FGridEntity on
@@ -11,6 +9,11 @@
 // lags behind until the step's time has passed (Advance). Not thread safe.
 //
 // The grid must outlive the system.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4251) // the private pointer is never used outside the DLL
+#endif
+
 class MOVEMENT_API FMovementSystem
 {
 public:
@@ -35,12 +38,13 @@ public:
 	bool SetObjectBlocking(FThingId id, bool blocking);
 	bool GetObjectCell(FThingId id, FCell& cell) const;
 
-	// Pushing. An actor that may push and steps into a pushable object moves it one cell on; both are committed
-	// together, and the object's cell must be free. Refusals are reported with PushFailed.
+	// Pushing. Walking into a pushable object is just Blocked. Interact pushes it: when there is nothing to interact
+	// with, an actor that may push moves the object it faces one cell on and steps after it; both are committed
+	// together, and the object's far cell must be free. Refusals are reported with PushFailed.
 	// An object also refuses by its own rules (FObjectDef): locked, direction, floor tag, weight, condition. Heavy
 	// objects need helpers: actors standing still beside the object, facing it. With SetMaxPushChain above 1, a row
-	// of up to that many pushable objects moves together; if one cannot, none does. A row needs the strength of its
-	// heaviest object only, not the sum: the chain limit is what bounds how much one push moves.
+	// of up to that many pushable objects moves together; if one cannot, none does. A row weighs the sum of its
+	// objects.
 	bool SetObjectMovable(FThingId id, bool movable);
 	bool SetObjectLocked(FThingId id, bool locked);
 	void SetMaxPushChain(int32 objects);
@@ -56,17 +60,19 @@ public:
 	bool FinishInteraction(FThingId actorId, bool succeeded = true);
 	bool IsInteracting(FThingId actorId) const;
 
-	// Save and restore. Load needs every saved id to be added already and the saved cells to be free; otherwise it
-	// returns false and changes nothing. Held keys and open interactions are dropped, and no event is sent. Things
-	// that are not in the snapshot are left alone.
+	// Save and restore. Load adds the saved things that are missing and replaces the definitions and interactions of
+	// those already here, keeping their functions (condition, handler); add a thing before Load, or SetInteraction
+	// after it, to give it one. The saved cells must be free of other things, or it returns false and changes nothing.
+	// Held keys and open interactions are dropped, and no event is sent. Things not in the snapshot are left alone.
 	FMovementSnapshot Save() const;
 	bool Load(const FMovementSnapshot& snapshot);
 
 	// Input. The client sends presses and releases; Advance walks held directions. A front end that cannot see
 	// releases uses EInputMode::Tap. Changing to Tap releases everything.
-	void SetInputConfig(const FInputConfig& config);
+	bool SetInputConfig(const FInputConfig& config);
 	const FInputConfig& GetInputConfig() const;
-	// Steps at once when it can. Held: nothing to do now (already held, or another direction has priority).
+	// Steps at once when it can. Held: nothing to do now (already held, or another direction has priority). Queued:
+	// tap mode, during a step.
 	EMoveResult Press(FThingId id, EDirection direction);
 	void Release(FThingId id, EDirection direction);
 	void ReleaseAll(FThingId id);
@@ -92,17 +98,18 @@ public:
 	// Puts the actor on a free cell at once, without walking. A step in progress is cancelled.
 	bool Teleport(FThingId id, FCell cell);
 
-	// Speed. Changes apply from the next step. The scale multiplies the speed (2 = twice as fast); it must be positive.
+	// Speed. Changes apply at once, also to the step under way. The scale multiplies the speed (2 = twice as fast); it
+	// must be positive. False when a step would take more than an hour.
 	bool SetDurations(FThingId id, double walk, double run);
 	bool SetSpeedScale(FThingId id, double scale);
 	bool SetRunning(FThingId id, bool running);
 
-	// While paused no time passes and no step starts.
+	// While paused no time passes and no step starts. Pausing forgets held and kept keys.
 	void SetPaused(bool paused);
 	bool IsPaused() const;
 
-	// Moves time forward. Values that are not positive are ignored; one call counts at most an hour.
-	void Advance(double seconds);
+	// Moves time forward. False, and no time passes, for a negative value, NaN or more than an hour (kMaxDuration).
+	bool Advance(double seconds);
 
 	bool GetCell(FThingId id, FCell& cell) const;
 	bool GetFacing(FThingId id, EDirection& facing) const;
@@ -115,59 +122,9 @@ public:
 	void Unsubscribe(uint32 handle);
 
 private:
-	struct FActor;
-	struct FObject;
-
-	struct FSession
-	{
-		FThingId target = 0;
-		int32 kind = 0;
-		bool locked = false;
-	};
-
-	bool IsUsed(FThingId id) const;
-	FObject* BlockingObjectOn(FCell cell) const;
-	int32 PushStrength(const FActor& pusher, FCell object) const;
-	EMoveResult CanShift(const FActor& actor, const FObject& object, EDirection direction) const;
-	EMoveResult TryPush(const FActor& actor, FCell to, EDirection direction, int64 duration);
-	void EmitPush(EMovementEvent type, const FActor& actor, FThingId object, FCell from, FCell to, EMoveResult result);
-	FThingId TargetOn(FCell cell, FThingId self, bool sameCell) const;
-	bool EndSession(FThingId actorId, bool succeeded);
-	void EndSessionsWith(FThingId id);
-	void EmitInteraction(EMovementEvent type, const FActor& actor, FThingId target, int32 kind, EMoveResult result);
-
-	FActor* Find(FThingId id);
-	const FActor* Find(FThingId id) const;
-	bool Turn(FActor& actor, EDirection direction);
-	// Ends the step where the grid already has the actor.
-	void StopStep(FActor& actor, EMovementEvent event);
-	bool OnGrid(const FActor& actor) const;
-	EMoveResult StepActor(FActor& actor, EDirection direction); // no checks of input or pause; no Dispatch
-	EDirection ActiveDirection(const FActor& actor) const;
-	int64 Period(double seconds) const;
-	void StepHeld();
-	EMoveResult Gate(const FActor& actor, bool playerInput) const;
-	bool ScriptHeldBack(const FActor& actor) const;
-	void StepScript(FActor& actor);
-	void EndScript(FActor& actor, EMoveResult result);
-	void Emit(EMovementEvent type, const FActor& actor, FCell from, FCell to,
-	          EMoveResult result = EMoveResult::Started);
-	void Dispatch();
-
-	FGrid& mGrid;
-	std::map<FThingId, std::unique_ptr<FActor>> mActors; // ordered: same result on every run
-	std::map<uint32, FListener> mListeners;
-	std::deque<FMovementEvent> mEvents;
-	std::map<FThingId, std::unique_ptr<FObject>> mObjects;
-	std::map<FThingId, FInteractionDef> mInteractions;
-	std::map<FThingId, FSession> mSessions; // by the interacting actor
-	int32 mMaxPushChain = 1;
-	bool mStarting = false; // inside an interaction handler
-	uint32 mNextListener = 1;
-	bool mDispatching = false;
-	bool mPaused = false;
-	FInputConfig mInput;
-	uint32 mLocks[kLockReasons] = {};
-	double mSeconds = 0.0; // total time given to Advance
-	int64 mClock = 0; // microseconds already simulated
+	std::unique_ptr<class FMovementCore> mCore;
 };
+
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif

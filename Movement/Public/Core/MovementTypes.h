@@ -56,7 +56,8 @@ enum class EMoveResult : uint8
 	// now), Locked, Busy (still sliding), Blocked or OutOfBounds (no room behind it), TooHeavy or NotAllowed.
 	PushFailed,
 	TooHeavy, // PushFailed events only: not enough strength behind it
-	NotAllowed // PushFailed events only: not that way, not onto that floor, or the object's condition said no
+	NotAllowed, // PushFailed events only: not that way, not onto that floor, or the object's condition said no
+	Queued // Press only, tap mode: pressed during a step; it walks when that step ends
 };
 
 // Why an actor may not move. Locks are counted: each Lock needs its own Unlock.
@@ -77,8 +78,8 @@ enum class EControl : uint8
 
 enum class EInputMode : uint8
 {
-	Tap, // one step per press; a press during a step is dropped (Busy); Release does nothing
-	Hold // a held direction keeps walking; a press that cannot step yet (Busy, Throttled, Paused) still holds
+	Tap, // one step per press; one press made during a step is kept for after it (Queued); Release does nothing
+	Hold // a held direction keeps walking; a press that cannot step yet (Busy, Throttled) still holds
 };
 
 // Which held direction walks.
@@ -159,49 +160,6 @@ struct FObjectDef
 	std::function<bool(const FPushContext&)> condition;
 };
 
-// Saved state, plain data for the client to write to its save file. Times are in microseconds. Definitions
-// (FActorDef, FObjectDef, interactions, listeners) are not saved: the client adds its things again, then loads.
-struct FActorState
-{
-	FThingId id = 0;
-	FCell cell;
-	FCell from; // of a step in progress
-	EDirection facing = EDirection::Down;
-	int64 elapsed = 0;
-	int64 duration = 0; // 0 = standing
-	double speed = 1.0;
-	bool running = false;
-	std::array<uint32, kLockReasons> locks{}; // by reason; without the lock of an open interaction, which is not saved
-	std::vector<EDirection> script; // steps still to walk
-	bool scripted = false;
-	bool scriptInterruptible = false;
-};
-
-struct FObjectState
-{
-	FThingId id = 0;
-	FCell cell;
-	FCell from; // while being pushed
-	int64 elapsed = 0;
-	int64 duration = 0; // 0 = at rest
-	bool blocking = true;
-	bool movable = true;
-	bool locked = false;
-	FThingId pushedBy = 0;
-};
-
-// Raised when the saved fields change; Load refuses any other version.
-constexpr int32 kSnapshotVersion = 1;
-
-struct FMovementSnapshot
-{
-	int32 version = kSnapshotVersion;
-	bool paused = false;
-	std::array<uint32, kLockReasons> locks{}; // LockAll counts
-	std::vector<FActorState> actors;
-	std::vector<FObjectState> objects;
-};
-
 struct FInteractionContext
 {
 	FThingId actor = 0;
@@ -230,7 +188,9 @@ enum class EInteractResult : uint8
 	Moving,
 	Locked,
 	Paused,
-	Failed // the handler refused
+	Failed, // the handler refused
+	Pushed, // nothing to interact with, so the object ahead was pushed; target = the object
+	PushFailed // as Pushed, but it cannot move; the PushFailed event says why
 };
 
 struct FInteractionResult
@@ -251,6 +211,59 @@ struct FActorDef
 	EControl control = EControl::Player;
 	bool canMove = true; // false: never steps or teleports
 	int32 interactionRange = 1; // cells in the facing direction
-	bool canPush = true; // may push pushable objects by stepping into them
+	bool canPush = true; // may push pushable objects with Interact
 	int32 strength = 1;
+};
+
+// Saved state, plain data for the client to write to its save file. Times are in microseconds. The definitions of
+// things and interactions are saved too, without their functions (FObjectDef::condition, FInteractionDef::handler):
+// those cannot be written to a file. Listeners, the input configuration and the push chain limit are not saved.
+struct FActorState
+{
+	FActorDef def;
+	FThingId id = 0;
+	FCell cell;
+	FCell from; // of a step in progress
+	EDirection facing = EDirection::Down;
+	int64 elapsed = 0;
+	int64 duration = 0; // 0 = standing
+	double speed = 1.0;
+	bool running = false;
+	std::array<uint32, kLockReasons> locks{}; // by reason; without the lock of an open interaction, which is not saved
+	std::vector<EDirection> script; // steps still to walk
+	bool scripted = false;
+	bool scriptInterruptible = false;
+};
+
+struct FObjectState
+{
+	FThingId id = 0;
+	FCell cell;
+	FCell from; // while being pushed
+	int64 elapsed = 0;
+	int64 duration = 0; // 0 = at rest
+	bool blocking = true;
+	bool movable = true;
+	bool locked = false;
+	FThingId pushedBy = 0;
+	FObjectDef def;
+};
+
+struct FInteractionState
+{
+	FThingId id = 0;
+	FInteractionDef def;
+};
+
+// Raised when the saved fields change; Load refuses any other version.
+constexpr int32 kSnapshotVersion = 2;
+
+struct FMovementSnapshot
+{
+	int32 version = kSnapshotVersion;
+	bool paused = false;
+	std::array<uint32, kLockReasons> locks{}; // LockAll counts
+	std::vector<FActorState> actors;
+	std::vector<FObjectState> objects;
+	std::vector<FInteractionState> interactions;
 };

@@ -14,25 +14,34 @@ bool IsVertical(EDirection direction)
 }
 }
 
-void FMovementSystem::SetInputConfig(const FInputConfig& config)
+bool FMovementCore::SetInputConfig(const FInputConfig& config)
 {
-	mInput = config;
-	if (config.mode == EInputMode::Tap)
+	if (!InRange(config.initialDelay) || !InRange(config.repeatDelay) || !InRange(config.minInterval))
 	{
-		for (auto& [id, actor] : mActors)
+		return false;
+	}
+	mInput = config;
+	for (auto& [id, actor] : mActors)
+	{
+		if (config.mode == EInputMode::Tap)
 		{
 			actor->held.clear();
 		}
+		else
+		{
+			actor->queued.reset();
+		}
 	}
+	return true;
 }
 
-const FInputConfig& FMovementSystem::GetInputConfig() const
+const FInputConfig& FMovementCore::GetInputConfig() const
 {
 	return mInput;
 }
 
 // The held direction that walks, by the priority policy. The held list is never empty here.
-EDirection FMovementSystem::ActiveDirection(const FActor& actor) const
+EDirection FMovementCore::ActiveDirection(const FActor& actor) const
 {
 	const std::vector<EDirection>& held = actor.held;
 	if (mInput.priority == EInputPriority::Oldest)
@@ -53,12 +62,12 @@ EDirection FMovementSystem::ActiveDirection(const FActor& actor) const
 	return held.back();
 }
 
-int64 FMovementSystem::Period(double seconds) const
+int64 FMovementCore::Period(double seconds) const
 {
 	return std::max({ToDuration(seconds), ToDuration(mInput.minInterval), ToDuration(kShortestRepeat)});
 }
 
-EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
+EMoveResult FMovementCore::Press(FThingId id, EDirection direction)
 {
 	FActor* actor = Find(id);
 	if (actor == nullptr)
@@ -77,18 +86,11 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 	}
 	if (mPaused)
 	{
-		// The key is down: remember it, so it walks once time runs again (unless released first).
-		if (hold && std::find(actor->held.begin(), actor->held.end(), direction) == actor->held.end())
-		{
-			actor->held.push_back(direction);
-			actor->nextStep = mClock;
-		}
-		return EMoveResult::Paused;
+		return EMoveResult::Paused; // the key is not kept: the player presses again
 	}
-	// An interruptible script gives way to the player. A tap that could not step anyway leaves it running.
-	const bool wouldDrop = !hold &&
-		(mClock - actor->lastStep < ToDuration(mInput.minInterval) ||
-		 (actor->duration != 0 && !actor->def.interruptible));
+	// An interruptible script gives way to the player. A tap that is too soon to count leaves it running.
+	const bool wouldDrop = !hold && mClock - actor->lastStep < ToDuration(mInput.minInterval) &&
+		(actor->duration == 0 || actor->def.interruptible);
 	if (actor->scripted && !wouldDrop)
 	{
 		EndScript(*actor, EMoveResult::Cancelled);
@@ -121,6 +123,11 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 
 	const bool tooSoon = mClock - actor->lastStep < ToDuration(mInput.minInterval);
 	const bool busy = actor->duration != 0 && !actor->def.interruptible;
+	if (busy && !hold)
+	{
+		actor->queued = direction; // the last tap wins
+		return EMoveResult::Queued;
+	}
 	if (tooSoon || busy)
 	{
 		if (hold)
@@ -140,7 +147,7 @@ EMoveResult FMovementSystem::Press(FThingId id, EDirection direction)
 	return result;
 }
 
-void FMovementSystem::Release(FThingId id, EDirection direction)
+void FMovementCore::Release(FThingId id, EDirection direction)
 {
 	if (FActor* actor = Find(id))
 	{
@@ -148,20 +155,31 @@ void FMovementSystem::Release(FThingId id, EDirection direction)
 	}
 }
 
-void FMovementSystem::ReleaseAll(FThingId id)
+void FMovementCore::ReleaseAll(FThingId id)
 {
 	if (FActor* actor = Find(id))
 	{
 		actor->held.clear();
+		actor->queued.reset();
 	}
 }
 
 // Takes every step that a held direction owes at the current time.
-void FMovementSystem::StepHeld()
+void FMovementCore::StepHeld()
 {
 	for (auto& [id, actor] : mActors)
 	{
 		StepScript(*actor);
+		if (actor->queued && actor->duration == 0 && mClock - actor->lastStep >= ToDuration(mInput.minInterval))
+		{
+			const EDirection direction = *actor->queued;
+			actor->queued.reset();
+			if (!mPaused && Gate(*actor, true) == EMoveResult::Started)
+			{
+				EndScript(*actor, EMoveResult::Cancelled);
+				StepActor(*actor, direction);
+			}
+		}
 		if (actor->held.empty() || actor->duration != 0 || actor->nextStep > mClock ||
 			Gate(*actor, true) != EMoveResult::Started)
 		{
