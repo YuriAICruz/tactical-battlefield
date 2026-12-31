@@ -42,7 +42,7 @@ find_dependency(Grid CONFIG)
 include(\"\${CMAKE_CURRENT_LIST_DIR}/MovementTargets.cmake\")
 ")
 write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/MovementConfigVersion.cmake
-  VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
+  VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion ARCH_INDEPENDENT)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/MovementConfig.cmake
               ${CMAKE_CURRENT_BINARY_DIR}/MovementConfigVersion.cmake
   DESTINATION lib/cmake/Movement)
