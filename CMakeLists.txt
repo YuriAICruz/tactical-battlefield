@@ -28,6 +28,7 @@ option(BATTLEFIELD_BUILD_TESTS "Build BattlefieldTests.dll, GridTests.dll and th
 
 add_subdirectory(Grid)
 add_subdirectory(Battlefield)
+add_subdirectory(Economy)
 add_subdirectory(Movement)
 add_subdirectory(Dialog)
 
