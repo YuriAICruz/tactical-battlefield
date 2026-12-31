@@ -343,6 +343,35 @@ bool MultiResourceIsAtomicTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+ECONOMY_TEST(PartialRewardIsScaledTest) // decision 9
+bool PartialRewardIsScaledTest::RunTest(const FString& Parameters)
+{
+	FEconomy economy;
+	Stocked(economy);
+	// 5 of 8 stone and all of the wood: the reward follows the stone.
+	FExchange request = ForPlayer({Need("stone", 8), Need("wood", 2)}, {{"food", 10}});
+	request.partial = true;
+	const FEconomyResult result = economy.Exchange(request);
+	TestTrue(TEXT("Applied"), bool(result) && Held(economy, "stone") == 0 && Held(economy, "wood") == 8);
+	TestEqual(TEXT("10 * 5/8, rounded down"), Held(economy, "food"), int64_t(6));
+	TestTrue(TEXT("Both shortfalls"), result.left.size() == 2 && result.left[0].amount == 3 &&
+		result.left[1].resource == "food" && result.left[1].amount == 4);
+	// Two lines of one resource are one cost: 8 of 16 wood.
+	FExchange twice = ForPlayer({Need("wood", 8), Need("wood", 8)}, {{"food", 10}});
+	twice.partial = true;
+	TestTrue(TEXT("Applied again"), bool(economy.Exchange(twice)));
+	TestEqual(TEXT("Half"), Held(economy, "food"), int64_t(11));
+	FExchange nothing = ForPlayer({Need("wood", 1)}, {{"food", 10}});
+	nothing.partial = true;
+	TestTrue(TEXT("Nothing to pay with"), bool(economy.Exchange(nothing)));
+	TestEqual(TEXT("No reward"), Held(economy, "food"), int64_t(11));
+	FExchange whole = ForPlayer({Need("coins", 10)}, {{"food", 3}});
+	whole.partial = true;
+	TestTrue(TEXT("Paid in full"), bool(economy.Exchange(whole)));
+	TestEqual(TEXT("Full reward"), Held(economy, "food"), int64_t(14));
+	return true;
+}
+
 ECONOMY_TEST(PartialOnlyWhenConfiguredTest) // T106
 bool PartialOnlyWhenConfiguredTest::RunTest(const FString& Parameters)
 {

@@ -318,9 +318,12 @@ std::vector<FEconomyRow> EconomyRows::Write(const FEconomyState& state, int64_t 
 	{
 		add("unavailable", Join(key.first, key.second), until);
 	}
-	for (size_t i = static_cast<size_t>(std::max<int64_t>(afterId, 0)); i < state.ledger.size(); ++i)
+	for (const FTransaction& transaction : state.ledger) // by id: the ledger may be only the newer part
 	{
-		add("transaction", std::to_string(state.ledger[i].id), state.ledger[i]);
+		if (transaction.id > afterId)
+		{
+			add("transaction", std::to_string(transaction.id), transaction);
+		}
 	}
 	return rows;
 }

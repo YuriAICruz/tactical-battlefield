@@ -1,6 +1,7 @@
 # 38 Economy system: questions, answers and progress
 
-Claude answered each question with its recommended answer while the user was away. Change any of them and say so.
+Claude answered each question with its recommended answer while the user was away. The user then went through all 17:
+the answers below are the ones in force.
 
 ## Questions
 
@@ -10,19 +11,19 @@ Claude answered each question with its recommended answer while the user was awa
 | Q2 | Tax on the price before or after discounts? | after | the buyer is taxed on what they pay |
 | Q3 | Short path first, or all phases in order? | all phases in order | the user asked for every phase |
 | Q4 | Base branches? | `master` (DLL), `develop` (game) | the branches in use |
-| Q5 | Work where? | own git worktrees under `.claude/worktrees/economy` | other models work in the main checkouts |
-| Q6 | Where does the game get `Economy.dll` from? | a `dist` inside this worktree, not the shared `BattlefieldCpp/dist` | installing into the shared one would change what other work builds against |
-
-| Q7 | Seven Haiku reviewers per phase? | seven for E1; from E1b two reviewers that split the seven questions | a full run used about 440,000 reviewer tokens, too much for eleven phases on this plan |
+| Q5 | Work where? | own git worktrees under `.claude/worktrees/economy`, removed after `feature/economy` is merged | other models work in the main checkouts |
+| Q6 | Where does the game get `Economy.dll` from? | a `dist` inside the worktree until the merge; then the shared `BattlefieldCpp/dist` | installing into the shared one earlier would change what other work builds against |
+| Q7 | Seven Haiku reviewers per phase? | seven from now on (a final full run was done); phases E1b to E10 had two that split the seven questions | the user's choice |
 | Q8 | Where do min and max balances apply? | to the account total; one storage cannot be negative unless the resource may be | several storages must not evade a maximum |
-| Q9 | What does a partial transaction do? | each line is applied as far as it can be, independently | the caller asks for it explicitly |
+| Q9 | What does a partial transaction do? | **changed:** costs are paid as far as they can be; every reward is cut to the paid share of the least paid cost, rounded down | a full reward for part of the price gave things away |
 | Q10 | Does spending draw from all storages? | no, from the one named (an account id is its default storage) | predictable; `Move` gathers resources |
 | Q11 | Can a "must hold" requirement be met in part? | no, it refuses even a partial exchange, and must still be held after paying | it is a condition, not a cost |
 | Q12 | How does demand price a trade of many units? | each unit at its own demand step; at most 100,000 units per trade; a merchant never pays more for a unit than it asks | one price for the whole trade let a buy and sell-back make money, forever |
-| Q13 | May discounts take a price below what the merchant pays back? | yes, down to the price line's `min` | a 100% discount is a valid setting; set `min` to stop resale of free goods |
-| Q14 | Does the DLL report every changed record? | no: a client reads new ledger records after the last id it wrote, and rewrites the small tables | one simple path, no second change feed to keep in step |
+| Q13 | May discounts take a price below what the merchant pays back? | **changed:** no; the floor is what selling the goods back would pay, or the line's `min` if higher | buying at a discount and selling back made money without limit |
+| Q14 | Does the DLL report every changed record? | **changed:** no list of changes, but `Export(afterId)` copies only the newer history; the game compares the other records and writes what differs | the history copy was the cost that grows; full change tracking could lose data through a missed mark |
 | Q15 | How does a loan accrue? | at each period: a penalty if the previous installment is short, then interest; repayment pays penalty, interest, principal | matches the plan's order |
-| Q16 | How is the economy stored in the save? | the DLL turns its state into rows (`kind`, `key`, `data` text; `Economy/Rows.h`); the game keeps them in one table `econ_record(book_id, kind, key, data)`, new ledger rows appended, the other rows rewritten | instead of the plan's eleven tables: one serializer, tested in the DLL, and the game needs no code per record type |
+| Q16 | How is the economy stored in the save? | the DLL turns its state into rows (`kind`, `key`, `data` text; `Economy/Rows.h`); the game keeps them in one table `econ_record(book_id, kind, key, data)`, new ledger rows appended, the other rows written when they differ | instead of the plan's eleven tables: one serializer, tested in the DLL, and the game needs no code per record type |
+| Q17 | How did the game's money move? | the economy holds it (`funds` of `company`); the attribute `funds` stays as a copy; rewards, gifts and hires carry a request key | old saves carry over and no existing money test had to change |
 
 ## Changes to existing tests (approved)
 
@@ -32,6 +33,9 @@ Claude answered each question with its recommended answer while the user was awa
 
 Approved on 2026-12-22: `EconomyMarketTests.cpp`, `RoundTripsNeverGainTest` (E4) gives the merchant 10,000 coins before
 the second half and checks that each sale there succeeds. The merchant held too little, so the sale was refused.
+
+Approved on 2026-12-31, for Q13: `EconomyMarketTests.cpp`, `DiscountsTest`: with a 100% discount and with a fixed
+discount of 99, the expected price 0 → 4, what that merchant pays back.
 
 Also approved for the rest of this run: fixing mistakes in tests Claude writes itself that are not merged yet. Each one
 is listed here.
@@ -68,8 +72,6 @@ ledger rows (`EconomyRows::Write(state, lastId)`). Loading reads the rows withou
 **E8, approved by the user:** `Tests/SaveTests.cpp` and `scripts/tests/saves_test.lua`: 11 → 12 tables and 25 → 27
 statements (the new `econ_record`, `upsert_economy`, `select_economy`; the name added to the Lua test's list), and the
 version 1 reset now drops "all tables minus 3" (still 9). The Lua test's title still says "eleven tables".
-
-| Q17 | How did the game's money move? | the economy holds it (`funds` of `company`); the attribute `funds` stays as a copy; rewards, gifts and hires carry a request key | old saves carry over and no existing money test had to change |
 
 **Game phases:** E8, E9 and E10 are merged into `feature/economy` of `BattlefieldGame`; 62 of 62 test programs pass.
 

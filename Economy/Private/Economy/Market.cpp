@@ -255,7 +255,19 @@ FPriceQuote FEconomy::QuoteLocked(bool buying, const std::string& customer, cons
 			// The discount is rounded down, so the price never drops below the exact one.
 			const int64_t off =
 				EconomyMath::MulDiv(total, percent, EconomyMath::kBasisPoints).value_or(0);
-			const int64_t floor = std::min(total, EconomyUtil::MulSaturated(line.min, quantity));
+			int64_t floor = std::min(total, EconomyUtil::MulSaturated(line.min, quantity));
+			// Nor below what selling them straight back would pay, or a discount would make money from nothing.
+			const int64_t after = EconomyUtil::AddSaturated(
+				demand == mState.demand.end() ? 0 : demand->second, quantity);
+			for (const FPriceLine& other : price.sell)
+			{
+				if (total - off - fixed < total && other.resource == line.resource) // only a discount can go below it
+				{
+					const std::optional<int64_t> back =
+						LineTotal(price, other, false, after, quantity, mState.tick, mState.marketSeed);
+					floor = std::max(floor, std::min(total, back.value_or(total)));
+				}
+			}
 			total = std::max(floor, std::max<int64_t>(total - off - fixed, 0));
 		}
 		quote.price.push_back({line.resource, total});
